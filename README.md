@@ -111,17 +111,21 @@ vite.config.js             开发与构建配置
 src/
   main.js                  初始化、导航与模块联动
   style.css                页面布局、对话与知识阅读窗口
-  core/                    渲染、正交摄像机与动画循环
-  world/                   办公家具、角色、书墙及行走路线
-  interaction/             角色射线拾取与拖动区分
   state/                   任务状态与对话持久化
   knowledge/               本地知识检索、知乎链接与资料管理
   ui/                      侧边栏、任务、聊天和状态面板
+packages/tree-js/          独立 Three.js 包（@cityu/tree-js）
+  src/core/                渲染、正交摄像机与动画循环
+  src/world/               办公家具、角色、书墙及行走路线
+  src/interaction/         角色射线拾取与拖动区分
+  examples/                不依赖业务前端和后端的演示页
 scripts/check.mjs          语法与导入检查
 tests/                     自动化测试
 screenshoots/              界面和角色参考素材
 dist/                      构建产物，不纳入 Git
 ```
+
+独立调试 3D 办公室：`npm run dev:tree`。包入口、接入方法和控制点见 [packages/tree-js/README.md](packages/tree-js/README.md)。
 
 ## 常见问题
 
@@ -143,8 +147,8 @@ git remote -v
 
 ## 合并后的前后端边界
 
-唯一前端为根目录 `index.html`、`src/` 和 `vite.config.js`（知乎 / Three.js）。拉取仓库中的 Next.js / React 前端 `apps/web/` 已移除，根目录 npm 命令只运行知乎前端，不再使用 npm workspaces。
+唯一前端为根目录 `index.html`、`src/` 和 `vite.config.js`（知乎 / Three.js）。拉取仓库中的 Next.js / React 前端 `apps/web/` 已移除，根目录 npm 命令运行知乎前端，Three.js 引擎通过 npm workspace 包 `@cityu/tree-js` 引用。
 
-拉取的 FastAPI 后端 `apps/api/`、数据库配置 `infra/` 和相关脚本保留。后端安装与启动见 [本地配置说明](docs/local-setup.md)。当前知乎前端已连接后端聊天、技能提交、运行状态、取消、重试、历史与引用。知识墙仍在本地保存，选中的节选可通过会话附件传给后端；AI 分区可单独调用后端。完整启动见最小框架说明。不要将后端 API_TOKEN、模型密钥或数据库密码放入前端的 VITE 环境变量。
+拉取的 FastAPI 后端 `apps/api/`、数据库配置 `infra/` 和相关脚本保留。后端安装与启动见 [本地配置说明](docs/local-setup.md)。当前知乎前端已连接后端聊天、技能提交、运行状态、取消、重试、历史与引用。主办公室与独立预览已使用带骨骼的刘看山模型；点击伙伴会点头，角色面板支持点头／原地挥手，默认允许自由走动。知识墙仍在本地保存，选中的节选可通过会话附件传给后端；AI 分区可单独调用后端。完整启动见最小框架说明。不要将后端 API_TOKEN、模型密钥或数据库密码放入前端的 VITE 环境变量。
 
 仓库中的 DESIGN.md、PRODUCT.md、UX-CONTRACT.md 及部分 PRD / 验收记录为拉取后端时附带的历史材料，不代表当前知乎界面的实现状态。

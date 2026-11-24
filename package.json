@@ -7,16 +7,21 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node tests/AgentStore.test.js && node tests/World.test.js && node tests/ConversationStore.test.js && node tests/Knowledge.test.js && node --test tests/AgentClient.test.js",
-    "check": "node scripts/check.mjs"
+    "test": "node tests/AgentStore.test.js && node tests/World.test.js && node tests/ConversationStore.test.js && node tests/Knowledge.test.js && node --test tests/AgentClient.test.js && npm run test --workspace @cityu/tree-js",
+    "check": "node scripts/check.mjs",
+    "dev:tree": "npm run dev --workspace @cityu/tree-js"
   },
   "dependencies": {
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "@cityu/tree-js": "file:packages/tree-js"
   },
   "devDependencies": {
     "vite": "^6.1.0"
   },
   "engines": {
     "node": ">=20.19"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

@@ -10,11 +10,11 @@ export class IdleWalkController {
     this.lastId = null;
   }
   update(delta) {
-    if (delta <= 0) return;
-    if ([...this.agents.values()].some(agent => agent.trip)) return;
+    if (delta <= 0 || this.enabled === false) return;
+    if ([...this.agents.values()].some(agent => agent.trip || agent.gesture?.staged)) return;
     this.wait -= delta;
     if (this.wait > 0) return;
-    const available = [...this.agents.values()].filter(agent => agent.state === 'idle' && !agent.selected);
+    const available = [...this.agents.values()].filter(agent => agent.state === 'idle' && !agent.selected && !agent.gesture);
     const different = available.filter(agent => agent.id !== this.lastId);
     const candidates = different.length ? different : available;
     if (!candidates.length) { this.wait = 2; return; }

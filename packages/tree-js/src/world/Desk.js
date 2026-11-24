@@ -35,6 +35,7 @@ export class Desk extends THREE.Group {
     sphere(this, 0.07, [0.34, 1.414, 0.24], white, [0.7, 0.35, 1]);
     // White ergonomic office chair, a darker back to frame the black character.
     const chair = new THREE.Group();
+    this.chair = chair;
     chair.position.set(-0.24, 0, 0.97);
     this.add(chair);
     box(chair, [0.69, 0.12, 0.62], [0, 0.78, 0], white, 0.08);

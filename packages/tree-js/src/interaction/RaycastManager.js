@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
 export class RaycastManager {
-  constructor(canvas, camera, agents, store) {
+  constructor(canvas, camera, agents, onSelect = () => {}) {
     this.canvas = canvas;
     this.camera = camera;
     this.agents = agents;
-    this.store = store;
+    this.onSelect = onSelect;
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.roots = [...agents.values()].map(agent => agent.group);
@@ -27,7 +27,7 @@ export class RaycastManager {
       if (this.dragged || moved) { this.press = null; return; }
       this.press = null;
       this.setPointer(event);
-      this.store.select(this.hitTest());
+      this.onSelect(this.hitTest());
     };
     canvas.addEventListener('pointerdown', this.down);
     canvas.addEventListener('pointermove', this.move);

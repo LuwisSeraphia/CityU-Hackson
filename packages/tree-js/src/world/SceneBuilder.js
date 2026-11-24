@@ -2,9 +2,10 @@ import { Office } from './Office.js';
 
 /** Replace the current procedural office from a validated scene description. */
 export class SceneBuilder {
-  constructor(scene, onCelebrationEnd) {
+  constructor(scene, onCelebrationEnd, options = {}) {
     this.scene = scene;
     this.onCelebrationEnd = onCelebrationEnd;
+    this.options = options;
     this.office = null;
   }
 
@@ -23,7 +24,7 @@ export class SceneBuilder {
       }
       if (agent.position.some(value => Math.abs(value) > 4)) throw new RangeError('工位坐标须在 -4 到 4 之间。');
     }
-    const next = new Office(this.scene, description.agents, this.onCelebrationEnd);
+    const next = new Office(this.scene, description.agents, this.onCelebrationEnd, this.options);
     next.group.position.set(...(description.offset || [0, 0, 0]));
     next.group.rotation.y = Number.isFinite(description.rotationY) ? description.rotationY : 0;
     next.group.scale.setScalar(Number.isFinite(description.scale) ? Math.min(1.3, Math.max(0.8, description.scale)) : 1);

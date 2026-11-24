@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KnowledgeStore } from '../src/knowledge/KnowledgeStore.js';
 import { AgentStore } from '../src/state/AgentStore.js';
-import { Agent } from '../src/world/Agent.js';
-import { BookTrip } from '../src/world/BookTrip.js';
+import { Agent } from '@cityu/tree-js';
+import { BookTrip } from '@cityu/tree-js';
 import * as THREE from 'three';
 
 const memory = () => { const data = new Map(); return { getItem: k => data.get(k), setItem: (k,v) => data.set(k,v) }; };
@@ -62,7 +62,7 @@ test('reset cancels an ongoing trip and restores the work station', () => {
 });
 
 test('idle wandering excludes working or selected agents and yields to new tasks', async () => {
-  const { IdleWalkController } = await import('../src/world/IdleWalkController.js');
+  const { IdleWalkController } = await import('@cityu/tree-js');
   const definitions = new AgentStore().getSnapshot().agents;
   const agents = new Map(definitions.map(d => [d.id, new Agent(d)]));
   agents.get('browser').setState('working');
@@ -80,7 +80,7 @@ test('idle wandering excludes working or selected agents and yields to new tasks
 });
 
 test('wandering returns with the whole body facing the desk and no book', async () => {
-  const { IdleWalkController } = await import('../src/world/IdleWalkController.js');
+  const { IdleWalkController } = await import('@cityu/tree-js');
   const agent = new Agent(new AgentStore().getSnapshot().agents[0]);
   const controller = new IdleWalkController(new Map([[agent.id, agent]]), () => 0);
   controller.update(7);
@@ -96,7 +96,7 @@ test('wandering returns with the whole body facing the desk and no book', async 
 });
 
 test('bookshelf is parallel to the right edge with its book face pointing inward', async () => {
-  const { LibraryWall } = await import('../src/world/LibraryWall.js');
+  const { LibraryWall } = await import('@cityu/tree-js');
   const library = new LibraryWall();
   assert.equal(library.position.x, 5);
   assert.equal(library.position.z, -2.4);

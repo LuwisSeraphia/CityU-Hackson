@@ -7,7 +7,7 @@ import { IdleWalkController } from './IdleWalkController.js';
 import { box, sphere, mesh, material, createContactTexture, contactShadow } from './primitives.js';
 
 export class Office {
-  constructor(scene, definitions, onCelebrationEnd) {
+  constructor(scene, definitions, onCelebrationEnd, { createAgent = (definition, onDone) => new Agent(definition, onDone) } = {}) {
     this.group = new THREE.Group();
     this.group.name = '刘看山的知识星球 Office';
     scene.add(this.group);
@@ -22,9 +22,13 @@ export class Office {
       this.group.add(desk);
       this.desks.set(definition.id, desk);
       contactShadow(this.group, this.contactTexture, definition.position[0], definition.position[2] + 0.2, 3.5, 2.5);
-      const agent = new Agent(definition, onCelebrationEnd);
+      const agent = createAgent(definition, onCelebrationEnd);
+      agent.setWorkstation?.(desk);
       this.group.add(agent.group);
       this.agents.set(definition.id, agent);
+    });
+    this.agents.forEach(agent => {
+      agent.canUseAisle = () => [...this.agents.values()].every(other => other === agent || (!other.trip && !other.gesture?.staged));
     });
     this.walkController = new IdleWalkController(this.agents);
     this.createCoffeeCorner();
@@ -81,8 +85,10 @@ export class Office {
 
   retrieve(id, onDone) {
     const agent = this.agents.get(id);
+    if (agent?.gesture) return false;
     if (agent?.trip?.kind === 'wander') agent.trip.finish(false);
     if (!agent || agent.trip) return false;
+    if (agent.startRetrieval) return agent.startRetrieval(this.library.destination, onDone, { pickupYaw: this.library.pickupYaw });
     agent.trip = new BookTrip(agent, this.library.destination, onDone, { pickupYaw: this.library.pickupYaw });
     return true;
   }
@@ -95,12 +101,18 @@ export class Office {
   dispose() {
     const geometries = new Set();
     const materials = new Set();
+    const textures = new Set();
+    this.agents.forEach(agent => agent.dispose?.());
     this.group.traverse(object => {
       if (object.geometry) geometries.add(object.geometry);
-      if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(item => materials.add(item));
+      if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(item => {
+        materials.add(item);
+        for (const value of Object.values(item)) if (value?.isTexture) textures.add(value);
+      });
     });
     geometries.forEach(geometry => geometry.dispose());
     materials.forEach(surface => surface.dispose());
+    textures.forEach(texture => texture.dispose());
     this.contactTexture.dispose();
     this.group.removeFromParent();
   }

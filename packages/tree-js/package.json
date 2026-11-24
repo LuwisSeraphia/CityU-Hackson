@@ -1,0 +1,29 @@
+{
+  "name": "@cityu/tree-js",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "独立的 Three.js 办公室场景、角色、动画和交互包",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "examples",
+    "assets",
+    "vite.config.js",
+    "刘看山素材/*.glb"
+  ],
+  "scripts": {
+    "dev": "vite --config vite.config.js",
+    "build:demo": "vite build --config vite.config.js",
+    "test": "node --test tests/rigged-model.test.js"
+  },
+  "peerDependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "source": "45cee7f10c6c998a92d26ec713a292a2.glb",
+  "output": "liukanshan-rigged.glb",
+  "bones": 17,
+  "vertices": 25126,
+  "animation": "Wave",
+  "animations": [
+    "Wave",
+    "Nod"
+  ],
+  "nod_head_movement": 0.061202469383316485,
+  "nod_torso_movement": 0.0,
+  "duration_seconds": 3.0416666666666665,
+  "initial_weighted_vertices": {
+    "root": 0,
+    "pelvis": 6345,
+    "spine": 4461,
+    "head": 8951,
+    "upper_arm.L": 622,
+    "forearm.L": 1338,
+    "hand.L": 1102,
+    "upper_arm.R": 733,
+    "forearm.R": 1351,
+    "hand.R": 1079,
+    "thigh.L": 905,
+    "shin.L": 955,
+    "foot.L": 1592,
+    "thigh.R": 926,
+    "shin.R": 946,
+    "foot.R": 1537,
+    "tail": 2199
+  },
+  "maximum_weight_sum_error": 0.0,
+  "hand_movement": 0.4258615304349688,
+  "belly_movement": 0.0,
+  "white_torso_movement": 0.0,
+  "shoulder_height": 0.61,
+  "arm_surface_parts": {
+    "0": {
+      "vertices": 21038,
+      "caps": 2
+    },
+    "1": {
+      "vertices": 1995,
+      "caps": 2
+    },
+    "-1": {
+      "vertices": 2093,
+      "caps": 1
+    }
+  }
+}
