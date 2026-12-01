@@ -1,7 +1,9 @@
+import { graphPair } from './knowledgeGraphData.js';
 import { MORE_EXAMPLE_KNOWLEDGE, STARTER_KNOWLEDGE } from './exampleKnowledge.js';
 const KEY = 'office-knowledge-v1';
 const EXAMPLE_KEY = 'office-knowledge-examples-v2';
 const LEGACY_EXAMPLE_KEY = 'office-knowledge-examples-v1';
+const RELATIONS_KEY = 'office-knowledge-relations-v1';
 const CATEGORY_KEY = 'office-knowledge-categories-v1';
 export const CATEGORY_COLORS = ['#5b8def', '#c29a73', '#6c9d78', '#b394ba', '#baae70', '#7ba9ad'];
 export const DEFAULT_CATEGORIES = ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理'];
@@ -42,6 +44,14 @@ export class KnowledgeStore {
       const saved = JSON.parse(storage?.getItem(CATEGORY_KEY) || 'null');
       if (Array.isArray(saved)) this.categories = [...new Set([...saved.filter(c => typeof c === 'string' && c.trim()), '待整理'])];
     } catch { /* optional storage */ }
+    this.graphOverrides = new Map();
+    try {
+      for (const [a, b, linked] of JSON.parse(storage?.getItem(RELATIONS_KEY) || '[]')) {
+        if (typeof a === 'string' && typeof b === 'string' && a !== b && typeof linked === 'boolean') {
+          this.graphOverrides.set(graphPair(a, b), linked);
+        }
+      }
+    } catch { /* Legacy libraries have no manual relations. */ }
     this.documents.forEach((d, i) => {
       d.category ||= '待整理'; d.tags = Array.isArray(d.tags) ? d.tags.filter(t => typeof t === 'string') : [];
       d.createdAt ||= i + 1; d.updatedAt ||= d.createdAt; d.lastViewedAt ||= 0;
@@ -84,11 +94,26 @@ export class KnowledgeStore {
   }
   save() {
     let persisted = true;
-    try { this.storage?.setItem(KEY, JSON.stringify(this.documents)); this.storage?.setItem(CATEGORY_KEY, JSON.stringify(this.categories)); } catch { persisted = false; }
+    try { this.storage?.setItem(KEY, JSON.stringify(this.documents)); this.storage?.setItem(CATEGORY_KEY, JSON.stringify(this.categories));
+      this.storage?.setItem(RELATIONS_KEY, JSON.stringify([...this.graphOverrides].map(([key, value]) => [...JSON.parse(key), value]))); } catch { persisted = false; }
     // Keep the spatial view current even when browser persistence is unavailable.
     this.persisted = persisted;
     const stats = this.getCategoryStats(); this.listeners.forEach(listener => listener(stats));
     return persisted;
+  }
+  setGraphRelation(a, b, linked) {
+    if (a === b) throw new Error('请选择另一个节点');
+    this.graphOverrides.set(graphPair(a, b), linked);
+    this.save();
+  }
+  remapGraphNode(id, replacement) {
+    for (const [key, linked] of [...this.graphOverrides]) {
+      const pair = JSON.parse(key);
+      if (!pair.includes(id)) continue;
+      this.graphOverrides.delete(key);
+      const other = pair.find(item => item !== id);
+      if (replacement && replacement !== other) this.graphOverrides.set(graphPair(other, replacement), linked);
+    }
   }
   addCategory(name) {
     name = String(name).trim().slice(0, 30);
@@ -102,12 +127,14 @@ export class KnowledgeStore {
     if (previous === '待整理') throw new Error('默认待整理分区需要保留');
     if (!this.categories.includes(previous)) throw new Error('分区不存在');
     if (next !== previous && this.categories.includes(next)) throw new Error('已有同名分区');
+    this.remapGraphNode('category:' + previous, 'category:' + next);
     this.categories = this.categories.map(c => c === previous ? next : c);
     this.documents.forEach(d => { if (d.category === previous) d.category = next; });
     this.persisted = this.save();
   }
   removeCategory(name) {
     if (name === '待整理') throw new Error('默认待整理分区需要保留');
+    this.remapGraphNode('category:' + name);
     this.categories = this.categories.filter(c => c !== name);
     this.documents.forEach(d => { if (d.category === name) d.category = '待整理'; });
     this.persisted = this.save();
@@ -201,7 +228,7 @@ export class KnowledgeStore {
     this.persisted = true;
     return { doc, duplicate: false };
   }
-  remove(id) { this.documents = this.documents.filter(d => d.id !== id); this.persisted = this.save(); }
+  remove(id) { this.remapGraphNode('document:' + id); this.documents = this.documents.filter(d => d.id !== id); this.persisted = this.save(); }
   search(query, limit = 3) {
     const terms = tokens(query); if (!terms.length) return [];
     const hits = [];

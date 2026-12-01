@@ -275,7 +275,7 @@ export class KnowledgePanel {
       return `${d.title} ${d.text} ${d.tags.join(' ')} ${d.category}`.toLowerCase().includes(q);
     });
   }
-  renderView() {
+  renderView(selectedNode, dome = false) {
     const target = this.root.querySelector('.knowledge-view'); if (!target) return;
     this.graph?.dispose();
     this.graph = null;
@@ -304,8 +304,14 @@ export class KnowledgePanel {
     if (this.view === 'graph') {
       this.graphPage = Math.min(this.graphPage, Math.ceil(docs.length / graphPageSize) - 1);
       this.graph = new KnowledgeGraphView(target, docs, this.graphPage, {
+        dome,
+        overrides: this.knowledge.graphOverrides,
+        setRelation: (a, b, linked) => {
+          this.knowledge.setGraphRelation(a, b, linked);
+          this.persistNotice();
+        },
         openDocument: id => this.openKnowledgeDetail(id),
-        turnPage: page => { this.graphPage = page; this.renderView(); },
+        turnPage: (page, id, mode = this.graph.dome) => { this.graphPage = page; this.renderView(id, mode); },
         filterTag: label => {
           this.query = label;
           this.graphTag = graphTagKey(label);
@@ -315,6 +321,7 @@ export class KnowledgePanel {
           this.root.querySelector('[data-open-crystal]').focus();
         },
       });
+      if (selectedNode && this.graph.nodes.has(selectedNode)) this.graph.select(selectedNode);
       return;
     }
     const categories = this.category ? [this.category] : this.knowledge.categories;

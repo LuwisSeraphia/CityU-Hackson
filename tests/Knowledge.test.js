@@ -386,3 +386,42 @@ test('orbit inertia continues after release, decays to rest and respects reduced
     else delete globalThis.requestAnimationFrame;
   }
 });
+
+test('graph links can override automatic edges, survive reloads and follow category renames', async () => {
+  const { editedGraphEdges } = await import('../src/knowledge/knowledgeGraphData.js');
+  const storage = memory();
+  const store = new KnowledgeStore(storage);
+  const a = store.add('A', 'alpha', '工作'), b = store.add('B', 'beta');
+  const id = 'document:' + a.id, peer = 'document:' + b.id, group = 'category:工作';
+  store.setGraphRelation(id, group, false);
+  store.setGraphRelation(peer, id, true);
+  const reload = new KnowledgeStore(storage);
+  const nodes = [id, peer, group].map(id => ({ id }));
+  const base = [{ from: group, to: id, type: 'category' }];
+  let edges = editedGraphEdges(nodes, base, reload.graphOverrides);
+  assert.equal(edges.length, 1);
+  assert.deepEqual([edges[0].from, edges[0].to].sort(), [id, peer].sort());
+  reload.setGraphRelation(id, group, true);
+  reload.setGraphRelation(id, peer, false);
+  edges = editedGraphEdges(nodes, base, reload.graphOverrides);
+  assert.deepEqual(edges, base);
+  reload.renameCategory('工作', '任务');
+  assert.ok([...reload.graphOverrides.keys()].some(key => JSON.parse(key).includes('category:任务')));
+  reload.remove(a.id);
+  assert.equal(reload.graphOverrides.size, 0);
+});
+
+test('dome projects the viewing direction to center, culls the back and rotates through a full turn', async () => {
+  const { KnowledgeGraphView } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const graph = Object.assign(Object.create(KnowledgeGraphView.prototype), {
+    dome: true, viewport: { clientWidth: 800, clientHeight: 600 },
+    camera: { yaw: 0, pitch: 0, scale: 1, depth: 1 },
+  });
+  assert.equal(graph.project({ x: 0, y: 0, z: -100 }).behind, true);
+  const p = { x: 0, y: 0, z: 100 };
+  assert.equal(graph.project(p).x, 0);
+  assert.equal(graph.project(p).behind, false);
+  const rotated = graph.limitCamera({ ...graph.camera, yaw: 2 * Math.PI, x: 50, y: -30 });
+  assert.equal(rotated.x, 0);
+  assert.ok(Math.abs(graph.project(p, rotated).x) < .0001);
+});

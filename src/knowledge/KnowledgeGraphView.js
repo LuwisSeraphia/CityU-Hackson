@@ -1,5 +1,5 @@
 import { escapeText } from '../ui/WorkspacePanel.js';
-import { graphPageSize, graphRequest, localKnowledgeGraph, requestKnowledge } from './knowledgeGraphData.js';
+import { editedGraphEdges, graphPageSize, graphRequest, localKnowledgeGraph, requestKnowledge } from './knowledgeGraphData.js';
 
 function projectSpace(point, yaw, pitch, depth) {
   const z = point.z * depth;
@@ -68,10 +68,28 @@ function displayLabel(node, document) {
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const orientation = { yaw: -0.38, pitch: 0.28, depth: 1 };
 
+function skyPoint(longitude, latitude) {
+  const ring = Math.cos(latitude);
+  return { x: ring * Math.sin(longitude), y: Math.sin(latitude), z: ring * Math.cos(longitude) };
+}
+
+const skyMeridians = Array.from({ length: 12 }, (_, line) => Array.from({ length: 49 }, (_, i) =>
+  skyPoint(line * Math.PI / 6, (i / 48 - .5) * Math.PI)));
+const skyParallels = [-60, -30, 0, 30, 60].map(degrees => Array.from({ length: 97 }, (_, i) =>
+  skyPoint(i * Math.PI / 48, degrees * Math.PI / 180)));
+const stars = Array.from({ length: 180 }, (_, i) =>
+  skyPoint(i * 2.399963, Math.asin(1 - (2 * i + 1) / 180)));
+
 export class KnowledgeGraphView {
-  constructor(root, docs, page, { openDocument, turnPage, filterTag }) {
+  constructor(root, docs, page, { openDocument, turnPage, filterTag, overrides = new Map(), setRelation, dome = false }) {
     this.root = root;
     this.documents = new Map(docs.map(doc => [doc.id, doc]));
+    this.turnPage = turnPage;
+    this.overrides = overrides;
+    this.setRelation = setRelation;
+    this.dome = dome;
+    this.catalog = localKnowledgeGraph(graphRequest(docs, docs));
+    this.docPages = new Map(docs.map((doc, i) => [doc.id, Math.floor(i / graphPageSize)]));
     this.openDocument = openDocument;
     this.filterTag = filterTag;
     this.abort = new AbortController();
@@ -86,6 +104,7 @@ export class KnowledgeGraphView {
           <div class="knowledge-graph-nodes"></div>
           <div class="knowledge-graph-preview" role="tooltip" hidden></div>
         </div>
+        <button type="button" class="atlas-dome-toggle" data-dome aria-pressed="false" title="双击背景切换视角">穹顶星图</button>
         <div class="knowledge-graph-controls" role="group" aria-label="缩放图谱">
           <button type="button" aria-label="缩小图谱" data-zoom="0.8">−</button>
           <button type="button" data-reset>全览</button>
@@ -112,6 +131,9 @@ export class KnowledgeGraphView {
       button.onclick = () => this.zoom(Number(button.dataset.zoom));
     });
     root.querySelector('[data-reset]').onclick = () => this.reset(true);
+    this.modeButton = root.querySelector('[data-dome]');
+    this.modeButton.onclick = () => this.toggleDome();
+    this.updateMode();
     this.bindPointer();
     const body = graphRequest(visible, docs);
     const localGraph = localKnowledgeGraph(body);
@@ -138,12 +160,9 @@ export class KnowledgeGraphView {
 
   mountGraph({ nodes, edges }) {
     this.nodes = new Map(nodes.map(node => [node.id, node]));
-    this.edges = edges;
-    this.neighbors = new Map(nodes.map(node => [node.id, new Set()]));
-    for (const { from, to } of edges) {
-      this.neighbors.get(from).add(to);
-      this.neighbors.get(to).add(from);
-    }
+    this.baseEdges = edges;
+    this.catalogNodes = new Map([...this.catalog.nodes, ...nodes].map(n => [n.id, n]));
+    this.refreshEdges();
     this.points = layoutKnowledgeNodes(nodes, this.documents);
     this.initialPoints = new Map([...this.points].map(([id, point]) => [id, { ...point }]));
     const positions = [...this.points.values()];
@@ -189,6 +208,24 @@ export class KnowledgeGraphView {
     this.reset(false);
   }
 
+  refreshEdges() {
+    this.edges = editedGraphEdges([...this.nodes.values()], this.baseEdges, this.overrides);
+    const edges = editedGraphEdges([...this.catalogNodes.values()], [...this.catalog.edges, ...this.baseEdges], this.overrides);
+    this.neighbors = new Map([...this.catalogNodes.keys()].map(id => [id, new Set()]));
+    for (const { from, to } of edges) {
+      this.neighbors.get(from).add(to);
+      this.neighbors.get(to).add(from);
+    }
+  }
+
+  followNode(id) {
+    if (this.nodes.has(id)) return this.select(id);
+    const node = this.catalogNodes.get(id);
+    const doc = node.documentId || [...this.documents.values()].find(d => d.category === node.label ||
+      d.tags.some(t => 'tag:' + t.normalize('NFKC').trim().toLowerCase() === id))?.id;
+    if (doc) this.turnPage(this.docPages.get(doc), id, this.dome);
+  }
+
   showPreview(node) {
     if (node.id === this.selected) return;
     this.hovered = node.id;
@@ -212,23 +249,52 @@ export class KnowledgeGraphView {
     this.selected = id;
     const node = this.nodes.get(id);
     const point = this.points.get(id);
-    const scale = Math.min(this.zoomRange().max, Math.max(1.05, this.overviewScale() * 1.45));
+    const scale = Math.min(this.zoomRange().max, Math.max(this.camera.scale, 1.05, this.overviewScale() * 1.8));
     const linked = [...this.neighbors.get(id)];
     this.focus.hidden = false;
     this.focus.innerHTML = `<header><div><small>${typeName[node.type]}</small><h3>${escapeText(node.label)}</h3></div>${node.documentId ? '<button type="button" class="knowledge-secondary" data-open>查看知识详情 ↗</button>' : node.type === 'tag' ? '<button type="button" class="knowledge-secondary" data-filter>按此标签筛选</button>' : ''}<button type="button" data-dismiss aria-label="关闭节点卡片">×</button></header>
-      <div class="knowledge-graph-neighbors"><span>当前页关联</span>${linked.map(other => `<button type="button" data-linked="${escapeText(other)}">${escapeText(this.nodes.get(other).label)}</button>`).join('')}</div>`;
+      <div class="knowledge-graph-neighbors"><span>直接关联</span>${linked.map(other => `<button type="button" data-linked="${escapeText(other)}">${escapeText(this.catalogNodes.get(other).label)}</button>`).join('')}</div>`;
+    const choices = [...this.catalogNodes.values()].filter(n => n.id !== id);
+    if (choices.length) {
+      const options = choices.map(n => `<option value="${escapeText(n.id)}">${typeName[n.type]} · ${escapeText(n.label)}</option>`).join('');
+      this.focus.insertAdjacentHTML('beforeend', `<details class="atlas-relations"><summary>编辑关联</summary><select aria-label="关联目标">${options}</select><button type="button" data-relation></button></details>`);
+      const picker = this.focus.querySelector('select');
+      const action = this.focus.querySelector('[data-relation]');
+      const sync = () => { action.textContent = this.neighbors.get(id).has(picker.value) ? '断开关联' : '建立关联'; };
+      picker.onchange = sync;
+      sync();
+      action.onclick = () => {
+        const other = picker.value;
+        this.setRelation(id, other, !this.neighbors.get(id).has(other));
+        this.refreshEdges();
+        this.select(id);
+        this.focus.querySelector('details').open = true;
+        const next = this.focus.querySelector('select');
+        next.value = other;
+        next.onchange();
+        this.focus.querySelector('[data-relation]').focus();
+      };
+    }
     this.focus.querySelector('[data-dismiss]').onclick = () => { this.buttons.get(id)?.focus(); this.dismissSelection(); };
     this.focus.querySelectorAll('[data-linked]').forEach(button => button.onclick = () => {
-      this.select(button.dataset.linked);
-      this.focus.querySelector('button')?.focus();
+      this.followNode(button.dataset.linked);
+      if (this.focus.isConnected) this.focus.querySelector('button')?.focus();
     });
     this.focus.querySelector('[data-open]')?.addEventListener('click', () => this.openDocument(node.documentId));
     this.focus.querySelector('[data-filter]')?.addEventListener('click', () => this.filterTag(node.label));
+    if (this.dome) {
+      const yaw = -Math.atan2(point.x, point.z);
+      const delta = yaw - this.camera.yaw;
+      this.moveCamera({ ...this.camera, yaw: this.camera.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)),
+        pitch: Math.atan2(point.y, Math.hypot(point.x, point.z)), scale });
+      return;
+    }
     const projected = this.project(point, { ...this.camera, scale });
     this.moveCamera({ ...this.camera, x: -projected.x, y: -projected.y, scale });
   }
 
   overviewScale() {
+    if (this.dome) return 1;
     return Math.min(1.65, this.viewport.clientWidth * 0.86 / (this.overviewWidth * this.spread()),
       this.viewport.clientHeight * 0.60 / this.overviewHeight);
   }
@@ -240,6 +306,7 @@ export class KnowledgeGraphView {
 
   limitCamera(camera) {
     const { min, max } = this.zoomRange();
+    if (this.dome) return { ...camera, x: 0, y: 0, pitch: clamp(camera.pitch, -Math.PI / 2, Math.PI / 2), scale: clamp(camera.scale, min, max) };
     const limited = {
       ...camera,
       scale: clamp(camera.scale, min, max),
@@ -267,6 +334,18 @@ export class KnowledgeGraphView {
 
   project(point, camera = this.camera) {
     const { yaw, pitch, depth, scale } = camera;
+    if (this.dome) {
+      // Azimuthal equidistant projection keeps the whole forward hemisphere continuous.
+      const horizontal = Math.cos(yaw) * point.x + Math.sin(yaw) * point.z;
+      const forward = -Math.sin(yaw) * point.x + Math.cos(yaw) * point.z;
+      const vertical = Math.cos(pitch) * point.y - Math.sin(pitch) * forward;
+      const facing = Math.sin(pitch) * point.y + Math.cos(pitch) * forward;
+      const transverse = Math.hypot(horizontal, vertical);
+      const angle = Math.atan2(transverse, facing);
+      const radius = Math.min(this.viewport.clientWidth, this.viewport.clientHeight) * .34 * angle * scale;
+      const factor = transverse ? radius / transverse : 0;
+      return { x: horizontal * factor, y: vertical * factor, lens: 1, distance: facing, behind: angle > Math.PI * .56 };
+    }
     const p = projectSpace(point, yaw, pitch, depth);
     return { ...p, x: p.x * scale * this.spread(), y: p.y * scale };
   }
@@ -376,9 +455,31 @@ export class KnowledgeGraphView {
     this.frame = requestAnimationFrame(tick);
   }
 
+  updateMode() {
+    this.viewport.classList.toggle('is-dome', this.dome);
+    this.modeButton.setAttribute('aria-pressed', String(this.dome));
+    this.modeButton.textContent = this.dome ? '返回外部图谱' : '穹顶星图';
+  }
+
+  toggleDome() {
+    cancelAnimationFrame(this.frame);
+    this.dome = !this.dome;
+    this.updateMode();
+    this.clearPreview();
+    this.selected = null;
+    this.focus.hidden = true;
+    this.camera = { x: 0, y: 0, ...orientation, scale: this.overviewScale() };
+    this.cameraTouched = true;
+    this.paint();
+  }
+
   bindPointer() {
     const { viewport } = this;
     const options = { signal: this.abort.signal };
+    let previousTap, lastTouchSwitch = -Infinity;
+    viewport.addEventListener('dblclick', e => {
+      if (!e.target.closest('[data-node]') && e.timeStamp - lastTouchSwitch > 400) this.toggleDome();
+    }, options);
     let drag;
     let suppressClick = false;
     viewport.addEventListener('pointerdown', e => {
@@ -401,7 +502,7 @@ export class KnowledgeGraphView {
         cancelAnimationFrame(this.frame);
       }
       this.cameraTouched = true;
-      if (drag.node) {
+      if (drag.node && !this.dome) {
         this.dragNode(drag.node, dx, dy);
       } else {
         const gain = 2 / Math.max(320, Math.min(this.width, this.height));
@@ -421,9 +522,16 @@ export class KnowledgeGraphView {
     const endDrag = e => {
       if (drag?.pointer !== e.pointerId) return;
       if (e.type === 'pointerleave' && viewport.hasPointerCapture(e.pointerId)) return;
-      if (e.type === 'pointerup' && this.dragging && !drag.node && e.timeStamp - drag.time < 90) {
+      if (e.type === 'pointerup' && this.dragging && (!drag.node || this.dome) && e.timeStamp - drag.time < 90) {
         this.coast(drag.vx, drag.vy);
       }
+      if (e.type === 'pointerup' && e.pointerType === 'touch' && !drag.node && !this.dragging) {
+        if (previousTap && e.timeStamp - previousTap.time < 340 && Math.hypot(e.clientX - previousTap.x, e.clientY - previousTap.y) < 20) {
+          this.toggleDome();
+          lastTouchSwitch = e.timeStamp;
+          previousTap = null;
+        } else previousTap = { x: e.clientX, y: e.clientY, time: e.timeStamp };
+      } else previousTap = null;
       drag = null;
       this.dragging = false;
       viewport.classList.remove('is-dragging');
@@ -451,6 +559,35 @@ export class KnowledgeGraphView {
     }, { ...options, passive: false });
   }
 
+  paintSky(context) {
+    context.save();
+    context.translate(this.width / 2, this.sceneCenterY());
+    context.setLineDash([]);
+    context.shadowBlur = 0;
+    context.globalAlpha = 1;
+    context.strokeStyle = '#b5d1bb30';
+    context.lineWidth = .7;
+    context.beginPath();
+    for (const line of [...skyMeridians, ...skyParallels]) {
+      let visible = false;
+      for (const direction of line) {
+        const p = this.project(direction);
+        if (!p.behind) {
+          if (visible) context.lineTo(p.x, p.y);
+          else context.moveTo(p.x, p.y);
+        }
+        visible = !p.behind;
+      }
+    }
+    context.stroke();
+    context.fillStyle = '#e2d7ad88';
+    for (const star of stars) {
+      const p = this.project(star);
+      if (!p.behind) context.fillRect(p.x, p.y, 1.2, 1.2);
+    }
+    context.restore();
+  }
+
   paint() {
     const { canvas, context, viewport } = this;
     this.width = viewport.clientWidth;
@@ -472,15 +609,17 @@ export class KnowledgeGraphView {
       if (button.disabled !== limit) button.disabled = limit;
     }
     const projected = new Map();
-    const current = this.hovered || this.selected;
+    const current = this.selected || this.hovered;
     const adjacent = this.neighbors.get(current);
     let index = 0;
     for (const [id, point] of this.points) {
       const drift = this.dragging || current ? 0 : Math.sin((this.phase || 0) * 0.72 + index++ * 2.9) * 3;
       const position = this.project(point);
       const p = { x: this.width / 2 + x + position.x + drift, y: this.sceneCenterY() + y + position.y + drift * 0.65 };
-      projected.set(id, p);
       const button = this.buttons.get(id);
+      button.hidden = Boolean(position.behind);
+      if (button.hidden) continue;
+      projected.set(id, p);
       const displayScale = Math.max(0.72, Math.min(1.55, Math.max(0.8, scale) * position.lens));
       button.style.zIndex = Math.max(2, Math.round(position.distance + 400)) + (current === id ? 2000 : 0);
       button.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${displayScale})`;
@@ -492,7 +631,7 @@ export class KnowledgeGraphView {
       button.classList.toggle('is-dimmed', Boolean(current && !related));
       button.classList.toggle('is-highlighted', current === id);
     }
-    if (this.hovered) {
+    if (projected.has(this.hovered)) {
       const { x: left, y: top } = projected.get(this.hovered);
       const { offsetWidth, offsetHeight } = this.preview;
       const nextX = left + 24 + offsetWidth <= this.width ? left + 24 : left - 24 - offsetWidth;
@@ -501,9 +640,11 @@ export class KnowledgeGraphView {
     if (!context) return;
     context.setTransform(density, 0, 0, density, 0, 0);
     context.clearRect(0, 0, this.width, this.height);
+    if (this.dome) this.paintSky(context);
     for (const edge of this.edges) {
       const a = projected.get(edge.from);
       const b = projected.get(edge.to);
+      if (!a || !b) continue;
       const selected = edge.from === current || edge.to === current;
       if (edge.type === 'tag' && !selected) continue;
       context.beginPath();

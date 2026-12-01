@@ -64,3 +64,19 @@ export async function requestKnowledge(path, body, signal) {
   if (!response.ok) throw new Error(data.error?.message || '知识服务暂时无法连接');
   return data;
 }
+
+export function graphPair(a, b) {
+  return JSON.stringify([a, b].sort());
+}
+
+export function editedGraphEdges(nodes, edges, overrides) {
+  const ids = new Set(nodes.map(node => node.id));
+  const result = new Map(edges.map(edge => [graphPair(edge.from, edge.to), edge]));
+  for (const [key, linked] of overrides) {
+    const [from, to] = JSON.parse(key);
+    if (!ids.has(from) || !ids.has(to)) continue;
+    if (!linked) result.delete(key);
+    else if (!result.has(key)) result.set(key, { from, to, type: 'manual' });
+  }
+  return [...result.values()];
+}
