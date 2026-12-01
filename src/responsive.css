@@ -148,8 +148,6 @@ body.sidebar-collapsed { --nav-width:72px; }
   .library-intro { flex-wrap:wrap; }
   .knowledge-card-grid,.library-shelves { grid-template-columns:minmax(0,1fr); }
   .knowledge-card { min-width:0; padding:18px; }
-  .knowledge-page.is-inspiration>.knowledge-searchbox { left:50%; width:calc(100% - 32px); bottom:max(14px,env(safe-area-inset-bottom,0px)); padding:14px 18px; }
-  .knowledge-page.is-inspiration { padding-bottom:100px; }
   .knowledge-detail { max-height:none; width:100%; }
   .knowledge-page.zhihu-web-window { padding:18px 14px; }
   .zhihu-web-window .zhihu-web-header { flex-wrap:wrap; gap:10px; }

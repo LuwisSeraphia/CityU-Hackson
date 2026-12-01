@@ -9,19 +9,20 @@ import { MiniMeCardStore } from './MiniMeCards.js';
 import { MiniMeView } from './MiniMeView.js';
 import { bindMiniMeSelection } from './MiniMeSelection.js';
 import { ZhihuReadingLauncher } from './ZhihuReadingLauncher.js';
-import { InspirationField } from './InspirationField.js';
+import { KnowledgeGraphView } from './KnowledgeGraphView.js';
+import { graphPageSize, graphTagKey, requestKnowledge } from './knowledgeGraphData.js';
 import { escapeText } from '../ui/WorkspacePanel.js';
 import { categoryColor, suggestCategory } from './KnowledgeStore.js';
 
 const symbols = {
-  inspiration: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="10" r="6"/><circle cx="18" cy="17" r="3"/><circle cx="19" cy="5" r="1.5"/></svg>',
+  graph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 10 8-4M8 14l8 4"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h4v15H4zM10 4h4v15h-4zM16 5l3-1 4 14-3 1zM2 21h21"/></svg>',
 };
 export const knowledgeReuseRoute = '#knowledge-reuse';
 
 export class KnowledgePanel {
   constructor(knowledge, agents, onRetrieve, notify, readingMemory) {
-    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'inspiration', query: '', category: '', cycle: 0 });
+    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'graph', query: '', category: '', graphPage: 0 });
     this.miniMe = new MiniMeView({
       cards: new MiniMeCardStore(knowledge, readingMemory), notify,
       onTab: tab => this.showLibraryTab(tab),
@@ -33,11 +34,6 @@ export class KnowledgePanel {
     Object.defineProperty(this.root, 'open', { get: () => !this.root.hidden });
     this.root.close = () => this.close();
     document.querySelector('.app-shell').append(this.root);
-    this.timer = setInterval(() => {
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && this.root.open && this.mode !== 'zhihu' && this.view === 'inspiration' && !this.selectedId && !this.editor && !this.root.querySelector('input:focus, textarea:focus, select:focus') && !this.root.querySelector('.inspiration-field')?.matches(':hover, :focus-within')) {
-        this.cycle++; this.renderView();
-      }
-    }, 14000);
   }
   open(mode = 'all', readingId) {
     this.stopReading();
@@ -55,7 +51,7 @@ export class KnowledgePanel {
   }
   openCategory(category) {
     if (!this.knowledge.categories.includes(category)) return false;
-    this.category = category; this.query = ''; this.view = 'library'; this.cycle = 0;
+    this.category = category; this.query = ''; this.graphTag = null; this.view = 'library'; this.graphPage = 0;
     this.open(); return true;
   }
   close() {
@@ -63,7 +59,8 @@ export class KnowledgePanel {
     this.updateReuseRoute(false);
     this.stopReading();
     this.cancelLibraryImport?.();
-    this.fieldMotion?.dispose();
+    this.graph?.dispose();
+    this.graph = null;
     this.root.hidden = true; document.body.classList.remove('knowledge-mode');
     this.onClose?.();
     if (this.previousFocus?.isConnected) this.previousFocus.focus();
@@ -75,18 +72,18 @@ export class KnowledgePanel {
     this.cancelLibraryImport?.();
     this.cancelLibraryImport = null;
     this.stopReading();
-    this.fieldMotion?.dispose();
-    this.root.classList.toggle('is-inspiration', this.mode !== 'zhihu' && this.view === 'inspiration');
+    this.graph?.dispose();
+    this.graph = null;
     this.root.classList.toggle('zhihu-web-window', this.mode === 'zhihu');
     if (this.mode === 'zhihu') { this.renderZhihu(); return; }
     this.root.innerHTML = `<header class="knowledge-header"><div><span class="knowledge-eyebrow">A LITTLE KNOWLEDGE, EVERY DAY</span><h1>知识书墙<span>${this.knowledge.documents.length} 份收藏</span></h1><p>让每一次好奇，都有自己的栖息地。</p></div><button data-close class="knowledge-exit" aria-label="返回办公室">返回办公室 ↗</button></header>
-      <div class="knowledge-toolbar"><div class="knowledge-modes" role="group" aria-label="知识展示模式">${['inspiration', 'library'].map(v => `<button data-view="${v}" aria-pressed="${this.view === v}" title="${v === 'inspiration' ? '灵感模式' : '图书馆模式'}">${symbols[v]}<span>${v === 'inspiration' ? '灵感' : '图书馆'}</span></button>`).join('')}</div><label class="knowledge-searchbox"><span>⌕</span><input type="search" aria-label="搜索知识" placeholder="寻找一束灵感…" value="${escapeText(this.query)}"></label><button data-import aria-label="导入 TXT 或 Markdown" class="knowledge-secondary">↥ <span>导入</span></button><button data-add class="knowledge-primary">＋ 添加知识</button></div>
+      <div class="knowledge-toolbar"><div class="knowledge-modes" role="group" aria-label="知识展示模式">${['graph', 'library'].map(v => `<button data-view="${v}" aria-pressed="${this.view === v}" title="${v === 'graph' ? '知识图谱' : '图书馆模式'}">${symbols[v]}<span>${v === 'graph' ? '知识图谱' : '图书馆'}</span></button>`).join('')}</div><label class="knowledge-searchbox"><span>⌕</span><input type="search" aria-label="搜索知识" placeholder="搜索标题、正文或标签…" value="${escapeText(this.query)}"></label><button data-import aria-label="导入 TXT 或 Markdown" class="knowledge-secondary">↥ <span>导入</span></button><button data-add class="knowledge-primary">＋ 添加知识</button></div>
       <div class="knowledge-filter-summary" aria-live="polite" hidden></div><div class="knowledge-body"><div class="knowledge-main"><div class="knowledge-categories" aria-label="知识分区"></div><div class="knowledge-view"></div>
       <details class="knowledge-retrieval"><summary>⌕ 让伙伴帮你查找资料</summary><form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div></details></div><aside class="knowledge-detail" hidden aria-label="知识详情"></aside></div>
       <footer class="knowledge-footnote"><span>◌ 保存在此浏览器 · 随时回来继续探索</span><span data-mode-note></span></footer>`;
     this.root.querySelector('[data-close]').onclick = () => this.close();
-    this.root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { this.view = b.dataset.view; this.cycle = 0; this.render(); });
-    this.root.querySelector('input[type="search"]').oninput = e => { this.query = e.target.value; this.cycle = 0; this.renderView(); };
+    this.root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { this.view = b.dataset.view; this.graphPage = 0; this.render(); });
+    this.root.querySelector('input[type="search"]').oninput = e => { this.query = e.target.value; this.graphTag = null; this.graphPage = 0; this.renderView(); };
     this.root.querySelector('[data-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
     this.root.querySelector('[data-import]').onclick = () => this.importFiles();
     this.root.querySelector('#knowledge-search').onsubmit = e => {
@@ -94,7 +91,6 @@ export class KnowledgePanel {
       const result = this.onRetrieve(data.get('agent'), data.get('query'));
       if (result?.hits?.length) { this.close(); this.showResults(result.hits); }
     };
-    if (this.view === 'inspiration') this.root.append(this.root.querySelector('.knowledge-searchbox'));
     this.renderCategories(); this.renderView(); this.renderDetail();
     if (this.lastHits) this.showResults(this.lastHits);
   }
@@ -103,49 +99,67 @@ export class KnowledgePanel {
     if (this.category && !this.knowledge.categories.includes(this.category)) this.category = '';
     this.onCategoryChange?.(this.category);
     target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">全部 <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}<button data-manage title="编辑分区">＋ 管理分区</button>`;
-    target.querySelectorAll('[data-category]').forEach(b => b.onclick = () => { this.category = b.dataset.category; this.cycle = 0; this.renderCategories(); this.renderView(); });
+    target.querySelectorAll('[data-category]').forEach(b => b.onclick = () => { this.category = b.dataset.category; this.graphPage = 0; this.renderCategories(); this.renderView(); });
     target.querySelector('[data-manage]').onclick = () => { this.editor = 'categories'; this.selectedId = null; this.renderDetail(); };
   }
   filtered() {
     const q = this.query.trim().toLowerCase();
-    return this.knowledge.recent(Infinity).filter(d => (!this.category || d.category === this.category) && `${d.title} ${d.text} ${d.tags.join(' ')} ${d.category}`.toLowerCase().includes(q));
+    return this.knowledge.recent(Infinity).filter(d => {
+      if (this.category && d.category !== this.category) return false;
+      if (this.graphTag) return d.tags.some(tag => graphTagKey(tag) === this.graphTag);
+      return `${d.title} ${d.text} ${d.tags.join(' ')} ${d.category}`.toLowerCase().includes(q);
+    });
   }
   renderView() {
     const target = this.root.querySelector('.knowledge-view'); if (!target) return;
-    this.fieldMotion?.dispose();
+    this.graph?.dispose();
+    this.graph = null;
     const docs = this.filtered();
     const summary = this.root.querySelector('.knowledge-filter-summary');
     summary.hidden = !this.category;
     if (this.category) {
       summary.innerHTML = `<span>知识墙 / <strong>${escapeText(this.category)}</strong> · ${docs.length} 份${this.query ? '匹配知识' : '知识'}</span><button data-clear-filter>查看全部分区 ↗</button>`;
-      summary.querySelector('button').onclick = () => { this.category = ''; this.cycle = 0; this.renderCategories(); this.renderView(); };
+      summary.querySelector('button').onclick = () => { this.category = ''; this.graphPage = 0; this.renderCategories(); this.renderView(); };
     }
-    this.root.querySelector('[data-mode-note]').textContent = this.view === 'inspiration' ? '最近新增 / 阅读优先 · 停留时暂停轮换' : '按分区收纳 · 点击卡片展开阅读';
+    this.root.querySelector('[data-mode-note]').textContent = this.view === 'graph' ? '每页最多 24 个知识点 · 优先展示关联最多的 12 个共享标签' : '按分区收纳 · 点击卡片展开阅读';
     if (!docs.length) {
-      target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? '还没有找到这束灵感' : '给好奇心留一个位置'}</h2><p>${this.query ? '换个关键词，或查看其他分区。' : '添加第一份知识，让它在这里慢慢生长。'}</p><button class="knowledge-primary" data-empty-add>＋ 添加知识</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>体验示例泡泡</button>' : ''}</div>`;
+      target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? '没有匹配的知识' : '给好奇心留一个位置'}</h2><p>${this.query ? '换个关键词，或查看其他分区。' : '添加第一份知识，让它在这里慢慢生长。'}</p><button class="knowledge-primary" data-empty-add>＋ 添加知识</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>加载示例知识</button>' : ''}</div>`;
       target.querySelector('[data-empty-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
       const examples = target.querySelector('[data-examples]');
-      if (examples) examples.onclick = () => { const count = this.knowledge.addExamples(); this.query = ''; this.category = ''; this.render(); this.persistNotice(); this.notify(`已添加 ${count} 份示例知识，可以自由编辑或删除`); };
+      if (examples) examples.onclick = () => { const count = this.knowledge.addExamples(); this.query = ''; this.graphTag = null; this.category = ''; this.render(); this.persistNotice(); this.notify(`已添加 ${count} 份示例知识，可以自由编辑或删除`); };
       return;
     }
-    if (this.view === 'inspiration') {
-      // Keep six recent items visible; rotate older knowledge into the remaining six slots.
-      const older = docs.slice(6); const start = older.length ? (this.cycle * 6) % older.length : 0;
-      const ranked = [...docs.slice(0, 6), ...older.slice(start), ...older.slice(0, start)].slice(0, 12);
-      const shift = ranked.length ? this.cycle % ranked.length : 0;
-      const shown = [...ranked.slice(shift), ...ranked.slice(0, shift)];
-      target.innerHTML = `<div class="inspiration-caption"><span>灵感在此相遇</span><small>${docs.length} 份知识 · 当前浮现 ${shown.length} 份</small><button data-refresh aria-label="换一组灵感">换一组 ↻</button></div><div class="inspiration-field">${shown.map((d, i) => `<div class="bubble-slot" style="--delay:${i * -.7}s"><button class="knowledge-bubble" data-doc="${escapeText(d.id)}" style="--bubble-color:${this.color(d.category)};--bubble-size:${136 + Math.min(70, Math.sqrt(d.text.length) * 1.8)}px;--enter-delay:${i * 45}ms"><small>${escapeText(d.category)}</small><strong>${escapeText(d.title)}</strong><span>${escapeText(d.tags[0] || (docs.indexOf(d) < 3 ? '最近的灵感' : '点击探索'))} ↗</span></button></div>`).join('')}</div>`;
-      this.fieldMotion = new InspirationField(target.querySelector('.inspiration-field'));
-      target.querySelector('[data-refresh]').onclick = () => { this.cycle++; this.renderView(); };
-    } else {
-      const categories = this.category ? [this.category] : this.knowledge.categories;
-      target.innerHTML = `<div class="library-intro"><div><h2>你的私人图书馆</h2><p>把零散的发现，整理成有迹可循的收藏。</p></div><span>${docs.length} 份知识</span></div><div class="library-shelves">${categories.map(c => {
-        const items = docs.filter(d => d.category === c);
-        if (this.query && !items.length) return '';
-        return `<section class="library-section" style="--category-color:${this.color(c)}"><h3><i></i>${escapeText(c)}<small>${items.length.toString().padStart(2, '0')}</small></h3><div class="knowledge-card-grid">${items.map(d => `<button class="knowledge-card" data-doc="${escapeText(d.id)}"><span class="card-topline">${d.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}<span>↗</span></span><h4>${escapeText(d.title)}</h4><p>${escapeText(d.text.slice(0, 95) || '仅保存链接，点击查看来源。')}</p><footer><span>${escapeText(d.tags.slice(0, 2).map(t => '#' + t).join(' ') || c)}</span><small>${d.text.length} 字</small></footer></button>`).join('') || '<p class="category-empty">一层空书架，等待下一次发现。</p>'}</div></section>`;
-      }).join('')}</div>`;
+    if (this.view === 'graph') {
+      this.graphPage = Math.min(this.graphPage, Math.ceil(docs.length / graphPageSize) - 1);
+      this.graph = new KnowledgeGraphView(target, docs, this.graphPage, {
+        color: category => this.color(category),
+        openDocument: id => this.openKnowledgeDetail(id),
+        turnPage: page => { this.graphPage = page; this.renderView(); },
+        filterTag: label => {
+          this.query = label;
+          this.graphTag = graphTagKey(label);
+          this.graphPage = 0;
+          this.root.querySelector('input[type="search"]').value = label;
+          this.renderView();
+          this.root.querySelector('input[type="search"]').focus();
+        },
+      });
+      return;
     }
-    target.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { this.selectedId = b.dataset.doc; this.editor = null; this.knowledge.touch(this.selectedId); this.persistNotice(); this.renderDetail(); });
+    const categories = this.category ? [this.category] : this.knowledge.categories;
+    target.innerHTML = `<div class="library-intro"><div><h2>你的私人图书馆</h2><p>把零散的发现，整理成有迹可循的收藏。</p></div><span>${docs.length} 份知识</span></div><div class="library-shelves">${categories.map(c => {
+      const items = docs.filter(d => d.category === c);
+      if (this.query && !items.length) return '';
+      return `<section class="library-section" style="--category-color:${this.color(c)}"><h3><i></i>${escapeText(c)}<small>${items.length.toString().padStart(2, '0')}</small></h3><div class="knowledge-card-grid">${items.map(d => `<button class="knowledge-card" data-doc="${escapeText(d.id)}"><span class="card-topline">${d.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}<span>↗</span></span><h4>${escapeText(d.title)}</h4><p>${escapeText(d.text.slice(0, 95) || '仅保存链接，点击查看来源。')}</p><footer><span>${escapeText(d.tags.slice(0, 2).map(t => '#' + t).join(' ') || c)}</span><small>${d.text.length} 字</small></footer></button>`).join('') || '<p class="category-empty">一层空书架，等待下一次发现。</p>'}</div></section>`;
+    }).join('')}</div>`;
+    target.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => this.openKnowledgeDetail(b.dataset.doc));
+  }
+  openKnowledgeDetail(id) {
+    this.selectedId = id;
+    this.editor = null;
+    this.knowledge.touch(id);
+    this.persistNotice();
+    this.renderDetail();
   }
   renderDetail() {
     this.stopReading();
@@ -162,10 +176,11 @@ export class KnowledgePanel {
       target.querySelectorAll('[data-delete-category]').forEach(b => b.onclick = () => this.tryAction(() => { const c = this.knowledge.categories[Number(b.dataset.deleteCategory)]; this.knowledge.removeCategory(c); if (this.category === c) this.category = ''; this.refresh(); }));
       target.querySelector('[data-new-category]').onsubmit = e => { e.preventDefault(); this.tryAction(() => { this.knowledge.addCategory(new FormData(e.target).get('name')); this.refresh(); }); };
     } else if (this.editor) {
-      target.innerHTML = `${close}<small class="knowledge-eyebrow">COLLECT SOMETHING GOOD</small><h2>${doc ? '编辑知识' : '一份新的发现'}</h2><form class="workspace-form" id="knowledge-add"><label>资料名称<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>知识正文<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>所属分区<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>✧ 本地分类建议</button><button type="button" data-ai>✦ AI 识别分区</button></div><p class="classification-status" role="status">AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。</p><label>标签 · 用逗号分隔<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感, 阅读"></label><button class="knowledge-primary" type="submit">${doc ? '保存修改' : '放入书墙'} ↗</button></form>`;
+      target.innerHTML = `${close}<small class="knowledge-eyebrow">COLLECT SOMETHING GOOD</small><h2>${doc ? '编辑知识' : '一份新的发现'}</h2><form class="workspace-form" id="knowledge-add"><label>资料名称<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>知识正文<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>所属分区<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>✧ 本地分类建议</button><button type="button" data-ai>✦ AI 识别分区</button></div><p class="classification-status" role="status">AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。</p><label>标签 · 用逗号分隔<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感, 阅读"></label><div class="classification-actions"><button type="button" data-suggest-tags>建议标签</button></div><div data-tag-suggestions class="knowledge-tag-suggestions"></div><p class="classification-status" role="status" data-tag-status>根据标题和前 6000 字正文匹配已有标签，点击建议后加入。</p><button class="knowledge-primary" type="submit">${doc ? '保存修改' : '放入书墙'} ↗</button></form>`;
       const form = target.querySelector('form');
       if (doc?.structuredBlocks) form.elements.text.readOnly = true;
-      form.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const data = Object.fromEntries(new FormData(form)); const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags); this.selectedId = saved.id; this.editor = null; this.category = saved.category; this.query = ''; this.render(); this.notify('已保存到知识书墙'); }); };
+      form.querySelector('[data-suggest-tags]').onclick = () => this.suggestTags(form);
+      form.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const data = Object.fromEntries(new FormData(form)); const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags); this.selectedId = saved.id; this.editor = null; this.category = saved.category; this.query = ''; this.graphTag = null; this.graphPage = 0; this.render(); this.notify('已保存到知识书墙'); }); };
       target.querySelector('[data-suggest]').onclick = () => { const data = new FormData(form); this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), '本地关键词建议，可手动调整。'); };
       target.querySelector('[data-ai]').onclick = async e => {
         const button = e.currentTarget; const data = new FormData(form);
@@ -190,6 +205,60 @@ export class KnowledgePanel {
     }
     target.querySelector('[data-detail-close]').onclick = () => { this.editor = null; this.selectedId = null; this.renderDetail(); };
     target.querySelector('input, textarea, [data-detail-close]')?.focus();
+  }
+  async suggestTags(form) {
+    const status = form.querySelector('[data-tag-status]');
+    const target = form.querySelector('[data-tag-suggestions]');
+    const button = form.querySelector('[data-suggest-tags]');
+    const input = form.elements.tags;
+    const readTags = () => input.value.split(/[,，]/).map(tag => tag.trim().slice(0, 24)).filter(Boolean);
+    const vocabulary = new Map();
+    for (const doc of this.knowledge.recent(Infinity)) {
+      for (const tag of doc.tags) {
+        const label = tag.trim().slice(0, 24);
+        const key = graphTagKey(label);
+        if (key && key !== '示例' && !vocabulary.has(key)) vocabulary.set(key, label);
+      }
+      if (vocabulary.size >= 160) break;
+    }
+    target.replaceChildren();
+    if (!vocabulary.size) { status.textContent = '先为一些知识添加标签，供后续整理时复用。'; return; }
+    button.disabled = true;
+    status.textContent = '正在匹配已有标签…';
+    const title = form.elements.title.value;
+    const text = form.elements.text.value.slice(0, 6000);
+    try {
+      const { suggestions } = await requestKnowledge('suggest-tags', {
+        title, text,
+        vocabulary: [...vocabulary.values()].slice(0, 160), existing_tags: readTags().slice(0, 8),
+      }, AbortSignal.timeout(6000));
+      if (!form.isConnected) return;
+      if (title !== form.elements.title.value || text !== form.elements.text.value.slice(0, 6000)) {
+        status.textContent = '内容已修改，请重新获取标签建议。';
+        return;
+      }
+      status.textContent = suggestions.length ? '点击建议加入标签，再保存知识。' : '没有可添加的匹配标签。';
+      for (const { label, matched_in } of suggestions) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = `＋ ${label} · ${matched_in}`;
+        option.onclick = () => {
+          const tags = readTags();
+          if (tags.length >= 8) { status.textContent = '最多保存 8 个标签。'; return; }
+          if (!tags.some(tag => graphTagKey(tag) === graphTagKey(label))) {
+            const next = [...tags, label].join(', ');
+            if (next.length > input.maxLength) { status.textContent = '标签总长度已达上限。'; return; }
+            input.value = next;
+          }
+          option.remove();
+          status.textContent = '标签已加入表单，保存知识后生效。';
+          input.focus();
+        };
+        target.append(option);
+      }
+    } catch {
+      if (form.isConnected) status.textContent = '标签建议服务暂不可用，可以手动填写。';
+    } finally { button.disabled = false; }
   }
   setSuggestion(form, category, message) {
     const select = form.elements.category;
@@ -415,5 +484,5 @@ export class KnowledgePanel {
     if (!results) return;
     results.innerHTML = '<h3>最近检索来源</h3>' + hits.map((h, i) => `<article><strong>[${i + 1}] ${escapeText(h.title)} · 第 ${h.offset + 1} 字起</strong><p>${escapeText(h.excerpt)}</p>${this.sourceLink(h.sourceUrl)}</article>`).join('');
   }
-  dispose() { this.readingLauncher?.dispose(); this.fieldMotion?.dispose(); clearInterval(this.timer); this.close(); this.root.remove(); }
+  dispose() { this.readingLauncher?.dispose(); this.close(); this.root.remove(); }
 }

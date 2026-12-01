@@ -157,6 +157,16 @@ def create_app(settings=default_settings, *, database=None, provider=None):
     async def classify_local_note(body: ClassificationInput, owner=Depends(authenticate)):
         return await classify_knowledge(body, cloud)
 
+    from app.domain.knowledge.graph import GraphInput, TagSuggestionInput, build_graph, suggest_tags
+
+    @app.post("/api/knowledge/graph")
+    def graph_local_knowledge(body: GraphInput, owner=Depends(authenticate)):
+        return build_graph(body)
+
+    @app.post("/api/knowledge/suggest-tags")
+    def suggest_local_knowledge_tags(body: TagSuggestionInput, owner=Depends(authenticate)):
+        return suggest_tags(body)
+
     from app.api.reading_reconnection import ReconnectionInput, ReconnectionResponse, reconnect_reading
 
     @app.post("/api/knowledge/reconnect", response_model=ReconnectionResponse)

@@ -198,7 +198,7 @@ test('legacy notes gain metadata without losing text and categories survive relo
   assert.throws(() => restored.removeCategory('待整理'));
 });
 
-test('recently read notes rise in inspiration without changing creation dates', () => {
+test('recently read notes rise in recency order without changing creation dates', () => {
   const store = new KnowledgeStore(memory());
   const first = store.add('第一本', '资料一');
   const second = store.add('第二本', '资料二');
@@ -228,26 +228,23 @@ test('classification suggestions and edits validate content and keep failures at
   assert.equal(bookmark.sourceUrl, 'https://www.zhihu.com/question/1');
 });
 
-test('free bubble field has varied sizes and independent positions inside narrow and wide bounds', async () => {
-  const { createBubbleLayout, advanceBubbles } = await import('../src/knowledge/InspirationField.js');
-  let seed = 29;
-  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (const [width, height] of [[275, 990], [1050, 650]]) {
-    const bubbles = createBubbleLayout(width, height, 10, random);
-    assert.ok(new Set(bubbles.map(b => Math.round(b.radius))).size > 4);
-    assert.ok(new Set(bubbles.map(b => Math.round(b.y))).size > 6);
-    const original = bubbles.map(b => ({ x: b.x, y: b.y }));
-    for (let frame = 0; frame < 1800; frame++) advanceBubbles(bubbles, width, height, 1 / 60, frame / 60, 0);
-    assert.deepEqual({ x: bubbles[0].x, y: bubbles[0].y }, original[0]);
-    assert.ok(bubbles.slice(1).every((b, i) => Math.hypot(b.x - original[i + 1].x, b.y - original[i + 1].y) > 1));
-    for (const b of bubbles) {
-      assert.ok(b.x >= b.radius && b.x <= width - b.radius);
-      assert.ok(b.y >= b.radius && b.y <= height - b.radius);
-    }
-  }
+test('graph projects category memberships and normalized shared tags across pages', async () => {
+  const { graphRequest, localKnowledgeGraph } = await import('../src/knowledge/knowledgeGraphData.js');
+  const documents = [
+    { id: 'one', title: '植物观察', category: '自然知识', tags: ['ＡI', '示例', 'ai'], text: '私有正文' },
+    { id: 'two', title: '技术观察', category: '技术与创造', tags: ['ai', '示例'] },
+  ];
+  const visible = graphRequest(documents.slice(0, 1), documents);
+  assert.deepEqual(visible.shared_tags, ['ai']);
+  assert.ok(!Object.hasOwn(visible.documents[0], 'text'));
+  const partial = localKnowledgeGraph(visible);
+  assert.deepEqual(partial.edges.map(edge => edge.to), ['document:one', 'document:one']);
+  const graph = localKnowledgeGraph(graphRequest(documents, documents));
+  assert.deepEqual(graph.nodes.filter(node => node.type === 'tag').map(node => node.id), ['tag:ai']);
+  assert.equal(graph.edges.filter(edge => edge.type === 'tag').length, 2);
 });
 
-test('starter bubbles seed an empty library once, preserve real notes and stay removed after deletion', () => {
+test('starter notes seed an empty library once, preserve real notes and stay removed after deletion', () => {
   const storage = memory();
   const store = new KnowledgeStore(storage);
   assert.equal(store.addExamples({ automatic: true }), 8);
@@ -294,7 +291,7 @@ test('wall subscriptions stay current when persistence fails, and both page mode
   store.add('桌面整理', '生活知识', '生活常识');
   assert.equal(store.persisted, false); assert.equal(latest.find(c => c.name === '自然知识').count, 1);
   const { KnowledgePanel } = await import('../src/knowledge/KnowledgePanel.js');
-  for (const view of ['inspiration', 'library']) {
+  for (const view of ['graph', 'library']) {
     const context = { knowledge: store, category: '自然知识', query: '', view };
     assert.deepEqual(KnowledgePanel.prototype.filtered.call(context).map(d => d.title), ['叶片观察']);
     context.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);

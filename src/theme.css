@@ -14,7 +14,7 @@
   background:var(--page);
   accent-color:var(--accent);
 }
-.sidebar,.knowledge-page,.workspace-dialog,.knowledge-detail,.knowledge-page.is-inspiration { background-color:var(--surface); }
+.sidebar,.knowledge-page,.workspace-dialog,.knowledge-detail { background-color:var(--surface); }
 .nav-link.active,.toolbar-trigger[aria-expanded=true],.more-trigger[aria-expanded=true] { background:var(--accent-soft); color:var(--accent); }
 .nav-link.active .icon,.toolbar-trigger:hover>.icon,.toolbar-trigger[aria-expanded=true]>.icon,.toolbar-trigger:hover>span:not(.toolbar-hint),.toolbar-trigger[aria-expanded=true]>span:not(.toolbar-hint) { color:var(--accent); }
 .connection-dot,.stage-topline i { background:var(--accent); }
@@ -29,9 +29,6 @@
 .radial-tool:hover .radial-tool-label,.radial-tool:focus-visible .radial-tool-label { color:var(--accent); box-shadow:0 5px 16px #2563eb12; }
 .radial-orbit { stroke:#aec9f5; }
 .radial-center { color:#85a9e3; }
-.knowledge-page.is-inspiration { background-image:radial-gradient(ellipse at 75% 25%,#eaf3ff80,transparent 48%),radial-gradient(ellipse at 20% 75%,#f0f5ff80,transparent 50%); }
-.knowledge-page.is-inspiration>.knowledge-searchbox:focus-within { border-color:#90b5ff; box-shadow:0 12px 40px #2563eb14,0 0 0 4px #2563eb0a; }
-.knowledge-page.is-inspiration>.knowledge-searchbox>span { color:var(--accent); }
 .chat-bubble.user { background:#edf4ff; border:1px solid #dce8ff; }
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible { outline-color:var(--accent); }
 .knowledge-toggle input { accent-color:var(--accent); }

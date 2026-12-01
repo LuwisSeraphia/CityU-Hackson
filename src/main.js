@@ -2,6 +2,7 @@ import './style.css';
 import './theme.css';
 import './responsive.css';
 import './knowledge/miniMeReuse.css';
+import './knowledge/knowledgeGraph.css';
 import * as THREE from 'three';
 import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels, KNOWLEDGE_ZONES } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
