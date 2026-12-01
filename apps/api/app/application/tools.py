@@ -32,7 +32,16 @@ class NoArguments(Strict):
     pass
 
 
+class WorldCommandInput(Strict):
+    world_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=64)
+    arguments: dict = Field(default_factory=dict)
+    command_id: str | None = Field(default=None, min_length=1, max_length=128)
+    expected_revision: int | None = Field(default=None, ge=0)
+
+
 REGISTRY = {
+    "world_command": (WorldCommandInput, "在当前绑定星球调用语义化世界工具。参数结构见系统提供的世界工具目录；必须等待浏览器真实回执，不得把 moving 或 demo 当作任务完成。"),
     "search_knowledge": (Query, "搜索用户在当前会话选择的长期知识集合，返回资料和已确认思想。"),
     "search_memory": (Query, "检索当前个人事实和事件；回忆个人信息必须查证，计划不等于已经发生。"),
     "get_memory_history": (Identifier, "按事实版本 id 读取该事实的历史版本，需明确标注历史。"),
@@ -70,7 +79,8 @@ def tool_schemas():
 
 
 class ToolController:
-    def __init__(self, db, provider, memory, retriever, files):
+    def __init__(self, db, provider, memory, retriever, files, world_hub=None):
+        self.world_hub = world_hub
         self.db, self.provider, self.memory, self.retriever, self.files = (
             db,
             provider,
@@ -93,6 +103,14 @@ class ToolController:
             "get_source",
         ):
             raise AppError("MEMORY_USE_DENIED", "本轮没有读取个人记忆的许可。", 403)
+        if name == "world_command":
+            if not self.world_hub or scope.get("world_id") != args.world_id:
+                raise AppError("WORLD_SCOPE", "当前运行未绑定此世界。", 403)
+            result = await self.world_hub.submit(owner, args.world_id, args.name, args.arguments, args.command_id, args.expected_revision)
+            if not result.get("ok"):
+                error = result.get("error", {})
+                raise AppError(error.get("code", "WORLD_EXECUTION_FAILED"), error.get("message", "世界执行失败。"), 409)
+            return result
         if name == "search_memory" and args.query in scope.get("prefetched_queries", {}):
             return {
                 "items": [],

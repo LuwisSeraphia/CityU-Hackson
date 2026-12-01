@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const selectionRoots = agents => [...agents.values()].flatMap(agent => [agent.group, agent.workstation].filter(Boolean));
+
 export class RaycastManager {
   constructor(canvas, camera, agents, onSelect = () => {}) {
     this.canvas = canvas;
@@ -8,7 +10,7 @@ export class RaycastManager {
     this.onSelect = onSelect;
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
-    this.roots = [...agents.values()].map(agent => agent.group);
+    this.roots = selectionRoots(agents);
     this.pointerInside = false;
     this.hoveredId = null;
     this.move = event => { this.setPointer(event); this.pointerInside = true; };
@@ -66,7 +68,7 @@ export class RaycastManager {
 
   setAgents(agents) {
     this.agents = agents;
-    this.roots = [...agents.values()].map(agent => agent.group);
+    this.roots = selectionRoots(agents);
   }
 
   update() {

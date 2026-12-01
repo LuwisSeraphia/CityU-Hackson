@@ -208,6 +208,7 @@ class Database:
 
     def migrate(self):
         from app.domain.knowledge import models  # noqa: F401
+        from app.domain.world import models as world_models  # noqa: F401
         from app.domain.memory import models as memory_v2_models  # noqa: F401
 
         with self.engine.begin() as conn:

@@ -1,0 +1,175 @@
+{
+  "bone_count": 19,
+  "mesh_count": 16,
+  "checks": [
+    "Exact 19-bone hierarchy and left/right parent relationships",
+    "All mesh bindings reference valid bones; skin weights sum to one",
+    "Root translation propagates to every mesh with error below 1e-5"
+  ],
+  "poses": [
+    {
+      "name": "Spine",
+      "max_rigid_transform_error": 2.394640249012142e-07,
+      "movement": {
+        "Character_Nose": 0.11912233376408772,
+        "Left_Eye": 0.08491450032733673,
+        "Right_Eye": 0.08486944237699888,
+        "Character_Body": 0.07063734668114778,
+        "Character_Neck": 0.07859760033255847,
+        "Character_Head": 0.1226031565650648,
+        "Left_UpperLeg": 0.0,
+        "Left_Ankle": 0.0,
+        "Left_Foot": 0.0,
+        "Right_UpperLeg": 0.0,
+        "Right_Ankle": 0.0,
+        "Right_Foot": 0.0,
+        "Left_Hand": 0.030950432513491024,
+        "Right_Hand": 0.03095041732117098,
+        "Left_UpperArm": 0.03577354751187492,
+        "Right_UpperArm": 0.03577354374281633
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-01-spine.png"
+    },
+    {
+      "name": "Head",
+      "max_rigid_transform_error": 6.664001874625056e-08,
+      "movement": {
+        "Character_Nose": 0.12789288668989898,
+        "Left_Eye": 0.06864814392744253,
+        "Right_Eye": 0.06828543376598896,
+        "Character_Body": 0.0,
+        "Character_Neck": 0.08842370268876941,
+        "Character_Head": 0.100574293087565,
+        "Left_UpperLeg": 0.0,
+        "Left_Ankle": 0.0,
+        "Left_Foot": 0.0,
+        "Right_UpperLeg": 0.0,
+        "Right_Ankle": 0.0,
+        "Right_Foot": 0.0,
+        "Left_Hand": 0.0,
+        "Right_Hand": 0.0,
+        "Left_UpperArm": 0.0,
+        "Right_UpperArm": 0.0
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-02-head.png"
+    },
+    {
+      "name": "LeftArm",
+      "max_rigid_transform_error": 8.462232866585662e-08,
+      "movement": {
+        "Character_Nose": 0.0,
+        "Left_Eye": 0.0,
+        "Right_Eye": 0.0,
+        "Character_Body": 0.0,
+        "Character_Neck": 0.0,
+        "Character_Head": 0.0,
+        "Left_UpperLeg": 0.0,
+        "Left_Ankle": 0.0,
+        "Left_Foot": 0.0,
+        "Right_UpperLeg": 0.0,
+        "Right_Ankle": 0.0,
+        "Right_Foot": 0.0,
+        "Left_Hand": 0.464124379383374,
+        "Right_Hand": 0.0,
+        "Left_UpperArm": 0.3075023739614573,
+        "Right_UpperArm": 0.0
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-03-leftarm.png"
+    },
+    {
+      "name": "RightArm",
+      "max_rigid_transform_error": 1.3374777936202467e-07,
+      "movement": {
+        "Character_Nose": 0.0,
+        "Left_Eye": 0.0,
+        "Right_Eye": 0.0,
+        "Character_Body": 0.0,
+        "Character_Neck": 0.0,
+        "Character_Head": 0.0,
+        "Left_UpperLeg": 0.0,
+        "Left_Ankle": 0.0,
+        "Left_Foot": 0.0,
+        "Right_UpperLeg": 0.0,
+        "Right_Ankle": 0.0,
+        "Right_Foot": 0.0,
+        "Left_Hand": 0.0,
+        "Right_Hand": 0.4641243472774076,
+        "Left_UpperArm": 0.0,
+        "Right_UpperArm": 0.3075022255566936
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-04-rightarm.png"
+    },
+    {
+      "name": "Knees",
+      "max_rigid_transform_error": 6.664001874625056e-08,
+      "movement": {
+        "Character_Nose": 0.0,
+        "Left_Eye": 0.0,
+        "Right_Eye": 0.0,
+        "Character_Body": 0.0,
+        "Character_Neck": 0.0,
+        "Character_Head": 0.0,
+        "Left_UpperLeg": 0.042687813036117565,
+        "Left_Ankle": 0.05399672866248573,
+        "Left_Foot": 0.05699291406423657,
+        "Right_UpperLeg": 0.042187980897809,
+        "Right_Ankle": 0.05394631364253606,
+        "Right_Foot": 0.05695542768288917,
+        "Left_Hand": 0.0,
+        "Right_Hand": 0.0,
+        "Left_UpperArm": 0.0,
+        "Right_UpperArm": 0.0
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-05-knees.png"
+    },
+    {
+      "name": "Feet",
+      "max_rigid_transform_error": 6.664001874625056e-08,
+      "movement": {
+        "Character_Nose": 0.0,
+        "Left_Eye": 0.0,
+        "Right_Eye": 0.0,
+        "Character_Body": 0.0,
+        "Character_Neck": 0.0,
+        "Character_Head": 0.0,
+        "Left_UpperLeg": 0.0,
+        "Left_Ankle": 0.04011933516350571,
+        "Left_Foot": 0.040862242565992184,
+        "Right_UpperLeg": 0.0,
+        "Right_Ankle": 0.04008446276857885,
+        "Right_Foot": 0.04085183363956708,
+        "Left_Hand": 0.0,
+        "Right_Hand": 0.0,
+        "Left_UpperArm": 0.0,
+        "Right_UpperArm": 0.0
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-06-feet.png"
+    },
+    {
+      "name": "Hierarchy",
+      "max_rigid_transform_error": 1.812804499357408e-07,
+      "movement": {
+        "Character_Nose": 0.1048002325963776,
+        "Left_Eye": 0.03750803389986224,
+        "Right_Eye": 0.08297952527622444,
+        "Character_Body": 0.042416912967678896,
+        "Character_Neck": 0.07992190945058872,
+        "Character_Head": 0.10574248344118854,
+        "Left_UpperLeg": 0.03067967424046792,
+        "Left_Ankle": 0.026693991135033082,
+        "Left_Foot": 0.011809356706203268,
+        "Right_UpperLeg": 0.1105827003902936,
+        "Right_Ankle": 0.11946169786899995,
+        "Right_Foot": 0.13283147264402892,
+        "Left_Hand": 0.3851918263724178,
+        "Right_Hand": 0.30662120156800965,
+        "Left_UpperArm": 0.2562465872093017,
+        "Right_UpperArm": 0.2036432338292593
+      },
+      "screenshot": "/Users/liyijun/Desktop/CityU-Hackson/packages/tree-js/art/humanoid-rig/previews/05-07-hierarchy.png"
+    }
+  ],
+  "root_translation_error": 1.2753339684474237e-07,
+  "animation": "Rig_Test",
+  "passed": true
+}

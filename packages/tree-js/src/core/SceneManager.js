@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CameraManager } from './CameraManager.js';
+import { PerspectiveCameraController } from '../IslandOfficeScene/Camera/PerspectiveCameraController.js';
 
 export class SceneManager {
-  constructor(container) {
+  constructor(container, { cameraMode = 'orthographic', environment = 'studio' } = {}) {
     this.container = container;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#f7faff');
-    this.cameraManager = new CameraManager();
+    this.scene.background = new THREE.Color(environment === 'island' ? '#b5e0e3' : '#f7faff');
+    if (environment === 'island') this.scene.fog = new THREE.Fog('#b5e0e3', 65, 140);
+    this.cameraManager = cameraMode === 'perspective' ? new PerspectiveCameraController() : new CameraManager();
     this.camera = this.cameraManager.camera;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -25,6 +27,7 @@ export class SceneManager {
     this.controls.maxPolarAngle = Math.PI / 2.15;
     this.controls.minZoom = 0.6;
     this.controls.maxZoom = 2.5;
+    this.cameraManager.configureControls?.(this.controls);
     this.controls.update();
     this.controls.saveState();
     this.scene.add(new THREE.HemisphereLight('#ffffff', '#d8d5ce', 2.4));
@@ -44,7 +47,14 @@ export class SceneManager {
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.2;
     ground.receiveShadow = true;
-    this.scene.add(ground);
+    if (environment === 'island') {
+      ground.geometry.dispose(); ground.material.dispose();
+      this.renderer.toneMappingExposure = 1;
+      sun.intensity = 2.6;
+      Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, far: 55 });
+      sun.position.set(-10, 20, 12);
+      sun.shadow.camera.updateProjectionMatrix();
+    } else this.scene.add(ground);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(container);
     this.resize();

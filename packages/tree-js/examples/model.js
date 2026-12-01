@@ -3,11 +3,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SceneManager, AnimationLoop } from '../src/index.js';
 
 const assets = {
+  wave: new URL('../assets/models/liukanshan-wave.glb', import.meta.url).href,
   original: new URL('../刘看山素材/45cee7f10c6c998a92d26ec713a292a2.glb', import.meta.url).href,
   rigged: new URL('../assets/models/liukanshan-rigged.glb', import.meta.url).href,
 };
 const asset = document.querySelector('#asset');
-asset.value = new URLSearchParams(location.search).get('asset') === 'original' ? 'original' : 'rigged';
+const requestedAsset = new URLSearchParams(location.search).get('asset');
+asset.value = Object.hasOwn(assets, requestedAsset) ? requestedAsset : 'wave';
 const modelUrl = assets[asset.value];
 asset.onchange = () => { const url = new URL(location.href); url.searchParams.set('asset', asset.value); location.href = url.href; };
 const container = document.querySelector('#scene');
@@ -115,7 +117,8 @@ try {
         if (action) time.max = String(action.getClip().duration);
         playing = true; updatePlay();
       };
-      clips.value = String(Math.max(0, gltf.animations.findIndex(clip => clip.name === 'Nod'))); clips.onchange();
+      const preferredClip = asset.value === 'wave' ? 'Wave' : 'Nod';
+      clips.value = String(Math.max(0, gltf.animations.findIndex(clip => clip.name === preferredClip))); clips.onchange();
     }
     motion.disabled = false; reset.disabled = false;
     reset.onclick = () => manager.controls.reset();

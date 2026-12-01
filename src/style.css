@@ -1258,7 +1258,7 @@ h1,h2,h3,p {
     padding-right:0
   }
   .account-button>span,.notification-button {
-    display:none!important
+    display:none
   }
   .sidebar nav {
     margin-top:16px

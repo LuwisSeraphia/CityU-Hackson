@@ -8,6 +8,7 @@ from app.domain.memory.legacy_schemas import Candidate as Candidate, Extraction 
 
 
 class ChatInput(Strict):
+    world_id: str | None = Field(default=None, min_length=1, max_length=64)
     response_options: ResponseOptions | None = None
     knowledge_collection_ids: list[str] = Field(default_factory=list, max_length=32)
     conversation_id: str

@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Left_Hand",
+    "vertices": 14038,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "geometry_islands": 1,
+    "digits": 5
+  },
+  {
+    "name": "Right_Hand",
+    "vertices": 14038,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "geometry_islands": 1,
+    "digits": 5
+  },
+  {
+    "name": "Left_UpperArm",
+    "vertices": 960,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "geometry_islands": 1,
+    "digits": null
+  },
+  {
+    "name": "Right_UpperArm",
+    "vertices": 960,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "geometry_islands": 1,
+    "digits": null
+  }
+]

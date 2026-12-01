@@ -18,12 +18,14 @@ export class Office {
     box(this.group, [11.4, 0.16, 12.4], [0, -0.105, 0.7], white, 0.12);
     definitions.forEach(definition => {
       const desk = new Desk(definition.color);
+      desk.userData.agentId = definition.id;
       desk.position.set(...definition.position);
       this.group.add(desk);
       this.desks.set(definition.id, desk);
       contactShadow(this.group, this.contactTexture, definition.position[0], definition.position[2] + 0.2, 3.5, 2.5);
       const agent = createAgent(definition, onCelebrationEnd);
       agent.setWorkstation?.(desk);
+      agent.workstation ??= desk;
       this.group.add(agent.group);
       this.agents.set(definition.id, agent);
     });

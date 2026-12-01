@@ -1,4 +1,5 @@
 import { icon } from './icons.js';
+import { mountSidebarLayout } from './SidebarLayout.js';
 const navigation = [
   ['chat', '新建对话'],
   ['knowledge', '知识书墙'], ['zhihu', '知乎网页'], ['office', '办公室'],
@@ -10,9 +11,10 @@ const shortcuts = APPLICATION_TOOLS;
 
 export function Sidebar(container, notify, onNavigate) {
   container.innerHTML = `
-    <a class="brand" href="#office" aria-label="知乎知识星球办公室"><span class="zhihu-mark">知</span><span class="brand-name">知乎</span><span class="brand-caption">知识星球</span></a>
+    <div class="sidebar-header"><a class="brand" href="#office" aria-label="知乎知识星球办公室"><span class="zhihu-mark">知</span><span class="brand-name">知乎</span><span class="brand-caption">知识星球</span></a><button class="sidebar-toggle" data-sidebar-toggle aria-label="折叠侧边栏" aria-expanded="true" aria-controls="sidebar-navigation">${icon('sidebar')}</button></div>
+    <button class="sidebar-search-shortcut" aria-label="搜索导航" title="搜索导航">${icon('search')}</button>
     <label class="sidebar-search">${icon('search')}<input placeholder="搜索" aria-label="搜索导航"><kbd>⌘ K</kbd></label>
-    <nav aria-label="主导航">${navigation.map(([symbol, title]) => `
+    <nav id="sidebar-navigation" aria-label="主导航">${navigation.map(([symbol, title]) => `
       ${symbol === 'knowledge' ? '<p class="nav-caption">本地知识库</p>' : ''}
       ${symbol === 'office' ? `<button class="nav-link toolbar-trigger" aria-label="工具栏" aria-expanded="false" aria-controls="radial-toolbar">${icon('apps')}<span>工具栏</span><span class="toolbar-hint">⌁</span></button><button class="nav-link more-trigger" aria-label="更多小插件" aria-expanded="false" aria-controls="sidebar-plugins">${icon('more')}<span>更多</span></button><div id="sidebar-plugins" class="sidebar-plugins" hidden>${plugins.map(([id, label]) => `<button class="nav-link plugin-link" data-nav="${id}" aria-label="${label}">${icon(id)}<span>${label}</span></button>`).join('')}</div><p class="nav-caption">对话</p>` : ''}
       <button class="nav-link ${symbol === 'office' ? 'active' : ''}" data-nav="${symbol}" aria-label="${title}" ${symbol === 'office' ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${title}</span></button>`).join('')}
@@ -77,13 +79,15 @@ export function Sidebar(container, notify, onNavigate) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen) { e.preventDefault(); e.stopImmediatePropagation(); hide(); trigger.focus(); } }, { capture: true, signal });
   window.addEventListener('resize', position, { signal });
   window.addEventListener('scroll', position, { capture: true, signal });
-  function navigate(page) { hide(); onNavigate(page); setActive(page); }
+  function navigate(page) { hide(); layout.closeMobile(); onNavigate(page); setActive(page); }
   radial.querySelectorAll('[data-shortcut]').forEach(button => button.onclick = () => navigate(button.dataset.shortcut));
   more.onclick = () => { hide(); extras.hidden = !extras.hidden; more.setAttribute('aria-expanded', String(!extras.hidden)); };
   container.querySelectorAll('[data-nav]').forEach(button => { button.onclick = () => navigate(button.dataset.nav); });
   container.querySelector('.account-button').onclick = () => navigate('settings');
   container.querySelector('.notification-button').onclick = () => navigate('notifications');
   const search = container.querySelector('input');
+  const layout = mountSidebarLayout(container, { onCloseTools: hide, searchInput: search });
+  container.querySelector('.sidebar-search-shortcut').onclick = () => layout.focusSearch();
   search.oninput = () => {
     const query = search.value.trim().toLowerCase();
     container.querySelectorAll('[data-nav], .history-conversation').forEach(button => { button.hidden = !button.textContent.toLowerCase().includes(query); });
@@ -91,6 +95,7 @@ export function Sidebar(container, notify, onNavigate) {
     more.setAttribute('aria-expanded', String(!extras.hidden));
   };
   function setActive(page) {
+    layout.setTitle([...navigation, ...plugins, ...shortcuts, ['settings', '设置'], ['notifications', '通知']].find(([id]) => id === page)?.[1] || '知识星球');
     container.querySelectorAll('[data-nav]').forEach(button => {
       button.classList.toggle('active', button.dataset.nav === page);
       if (button.dataset.nav === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
@@ -99,5 +104,5 @@ export function Sidebar(container, notify, onNavigate) {
     trigger.classList.toggle('active', shortcuts.some(([id]) => id === page));
   }
   container.querySelector('.brand').onclick = event => { event.preventDefault(); navigate('office'); };
-  return { focusSearch: () => search.focus(), setActive, dispose: () => { clearTimeout(timer); clearTimeout(closeTimer); cancelAnimationFrame(openFrame); cleanup.abort(); radial.remove(); } };
+  return { focusSearch: () => layout.focusSearch(), setActive, dispose: () => { clearTimeout(timer); clearTimeout(closeTimer); cancelAnimationFrame(openFrame); cleanup.abort(); layout.dispose(); radial.remove(); } };
 }

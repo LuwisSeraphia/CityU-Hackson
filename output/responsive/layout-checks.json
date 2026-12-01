@@ -1,0 +1,104 @@
+{
+  "office": [
+    {
+      "height": 568,
+      "mainWidth": 320,
+      "phoneMenu": true,
+      "scrollWidth": 320,
+      "width": 320
+    },
+    {
+      "height": 667,
+      "mainWidth": 375,
+      "phoneMenu": true,
+      "scrollWidth": 375,
+      "width": 375
+    },
+    {
+      "height": 844,
+      "mainWidth": 390,
+      "phoneMenu": true,
+      "scrollWidth": 390,
+      "width": 390
+    },
+    {
+      "height": 932,
+      "mainWidth": 430,
+      "phoneMenu": true,
+      "scrollWidth": 430,
+      "width": 430
+    },
+    {
+      "height": 1024,
+      "mainWidth": 648,
+      "phoneMenu": false,
+      "scrollWidth": 768,
+      "width": 768
+    },
+    {
+      "height": 390,
+      "mainWidth": 724,
+      "phoneMenu": false,
+      "scrollWidth": 844,
+      "width": 844
+    },
+    {
+      "height": 900,
+      "mainWidth": 1320,
+      "phoneMenu": false,
+      "scrollWidth": 1440,
+      "width": 1440
+    }
+  ],
+  "chat": [
+    {
+      "chatWidth": 320,
+      "height": 568,
+      "overflowY": "auto",
+      "scrollWidth": 320,
+      "width": 320
+    },
+    {
+      "chatWidth": 375,
+      "height": 667,
+      "overflowY": "auto",
+      "scrollWidth": 375,
+      "width": 375
+    },
+    {
+      "chatWidth": 390,
+      "height": 844,
+      "overflowY": "hidden",
+      "scrollWidth": 390,
+      "width": 390
+    },
+    {
+      "chatWidth": 430,
+      "height": 932,
+      "overflowY": "hidden",
+      "scrollWidth": 430,
+      "width": 430
+    },
+    {
+      "chatWidth": 696,
+      "height": 1024,
+      "overflowY": "auto",
+      "scrollWidth": 768,
+      "width": 768
+    },
+    {
+      "chatWidth": 772,
+      "height": 390,
+      "overflowY": "auto",
+      "scrollWidth": 844,
+      "width": 844
+    }
+  ],
+  "checks": [
+    "Desktop collapse persists after reload",
+    "Drawer focus stays inside navigation",
+    "Escape closes drawer and restores focus",
+    "Knowledge page and small-screen settings fit",
+    "Agent sheet spans the phone viewport"
+  ]
+}

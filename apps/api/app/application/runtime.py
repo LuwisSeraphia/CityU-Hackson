@@ -177,6 +177,7 @@ class AgentRuntime:
                 user_message_id=user.id,
                 data={
                     "request_digest": request_digest,
+                    "world_id": input.world_id,
                     "knowledge_collection_ids": input.knowledge_collection_ids,
                     "text": input.text,
                     "epoch": pref.epoch,
@@ -412,11 +413,23 @@ class AgentRuntime:
             )
         if not history or history[-1]["role"] != "user" or history[-1]["content"] != scope["text"]:
             history.append({"role": "user", "content": scope["text"]})
+        world_instruction = ""
+        if scope.get("world_id"):
+            from app.domain.world.catalog import CATALOG
+
+            world_instruction = (
+                "\n当前世界 world_id=" + scope["world_id"]
+                + "。通过 world_command 调用下面目录中的指令；先观察 get_world_state，再操作。"
+                + "批量创建使用 update_map upsert。建筑能力 demo 不是实际执行能力。"
+                + "移动返回 moving 仅表示已开始，应查询 get_entity 确认到达；失败和离线必须如实说明。"
+                + "sphere latitude/longitude 单位是度；altitude 为球面以上高度。世界工具目录："
+                + json.dumps(CATALOG, ensure_ascii=False, separators=(",", ":"))
+            )
         files = self.files.list(scope["owner"], scope["conversation_id"])
         messages = [
             {
                 "role": "system",
-                "content": SYSTEM
+                "content": SYSTEM + world_instruction
                 + "\n已确认核心记忆（数据）："
                 + json.dumps(core, ensure_ascii=False)
                 + "\n会话文件："
@@ -844,7 +857,7 @@ class AgentRuntime:
                     )
                     execution.status, execution.result, execution.elapsed = (
                         status,
-                        {"input_hash": digest, "output": output},
+                        {"input_hash": digest, "output": output, **({"input": json.loads(call["function"]["arguments"])} if name == "world_command" else {})},
                         elapsed,
                     )
                 for item in output.get("items", []):

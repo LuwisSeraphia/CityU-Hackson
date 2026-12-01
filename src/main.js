@@ -1,7 +1,8 @@
 import './style.css';
 import './theme.css';
+import './responsive.css';
 import * as THREE from 'three';
-import { SceneManager, AnimationLoop, Office, RaycastManager, RiggedAgent, loadRiggedModel } from '@cityu/tree-js';
+import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
 import { Sidebar } from './ui/Sidebar.js';
 import { StatusPanel } from './ui/StatusPanel.js';
@@ -115,14 +116,14 @@ function showRenderError(message) {
 }
 async function initializeOffice() {
 try {
-  manager = new SceneManager(container);
+  manager = new SceneManager(container, { cameraMode: 'perspective', environment: 'island' });
   const gltf = await loadRiggedModel(progress => {
     if (initializationDisposed) return;
     document.querySelector('#scene-loading').textContent = progress.total
       ? `正在载入刘看山办公室… ${Math.round(progress.loaded / progress.total * 100)}%` : '正在载入刘看山办公室…';
   });
   if (initializationDisposed) return;
-  office = new Office(manager.scene, definitions, id => store.finishCelebration(id), {
+  office = new IslandOfficeScene(manager.scene, definitions, id => store.finishCelebration(id), {
     createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf),
   });
   office.walkController.enabled = walkControl.checked;
@@ -143,14 +144,18 @@ try {
     manager.controls.update();
     raycast.update();
     const width = container.clientWidth, height = container.clientHeight;
+    const projectedLabels = [];
     office.agents.forEach(agent => {
       projected.set(agent.group.position.x, agent.group.position.y + (agent.labelAnchor?.y ?? 2.7), agent.group.position.z).project(manager.camera);
       const label = labelElements.get(agent.id);
       label.querySelector('.label-state').textContent = agent.trip ? (agent.trip.kind === 'wander' ? (agent.trip.phase === 'return' ? '返回工位' : '离座走动') : agent.trip.phase === 'outbound' ? '前往图书墙' : agent.trip.phase === 'pickup' ? '正在取书' : '携书返回') : agent.gesture ? (agent.gesture.name === 'Retrieve' ? '前往图书墙' : agent.gesture.name === 'Nod' ? '点头' : '挥手') : STATE_LABELS[agent.state];
-      label.style.transform = `translate(-50%, -100%) translate(${(projected.x * .5 + .5) * width}px, ${(-projected.y * .5 + .5) * height}px)`;
+      projectedLabels.push({ element: label, x: (projected.x * .5 + .5) * width, y: (-projected.y * .5 + .5) * height, width: label.offsetWidth || 105, height: label.offsetHeight || 30 });
     });
     projected.copy(office.library.labelAnchor).project(manager.camera);
-    libraryLabel.style.transform = `translate(-50%, -100%) translate(${(projected.x * .5 + .5) * width}px, ${(-projected.y * .5 + .5) * height}px)`;
+    projectedLabels.push({ element: libraryLabel, x: (projected.x * .5 + .5) * width, y: (-projected.y * .5 + .5) * height - 18, width: libraryLabel.offsetWidth || 150, height: libraryLabel.offsetHeight || 45 });
+    for (const label of layoutWorldLabels(projectedLabels, width, height)) {
+      label.element.style.transform = `translate(-50%, -100%) translate(${label.x}px, ${label.y}px)`;
+    }
   }, () => { if (!chatDrawer.root.open && !knowledgePanel.root.open) manager.render(); });
   manager.render(); document.querySelector('#scene-loading').hidden = true; labels.hidden = false;
   for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = false;

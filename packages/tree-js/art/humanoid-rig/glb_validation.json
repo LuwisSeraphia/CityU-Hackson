@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "meshes": 16,
+  "bones": 19,
+  "skinnedNodes": 7,
+  "rigidNodes": 9,
+  "embeddedImages": 3,
+  "animation": "Rig_Test",
+  "animationDuration": 14,
+  "hierarchyValidated": true,
+  "weightsNormalized": true,
+  "independentSkeletonClone": true,
+  "textureRenderingTested": false,
+  "poses": [
+    {
+      "name": "Spine",
+      "changes": {
+        "Character_Body": 0.06476975101858437,
+        "Character_Head": 0.11241893533035655,
+        "Left_UpperArm": 0.03312592670578849,
+        "Right_UpperArm": 0.03312592670578849,
+        "Left_UpperLeg": 0,
+        "Right_UpperLeg": 0,
+        "Left_Foot": 0,
+        "Right_Foot": 0
+      }
+    },
+    {
+      "name": "Head",
+      "changes": {
+        "Character_Body": 0,
+        "Character_Head": 0.09226174022727633,
+        "Left_UpperArm": 0,
+        "Right_UpperArm": 0,
+        "Left_UpperLeg": 0,
+        "Right_UpperLeg": 0,
+        "Left_Foot": 0,
+        "Right_Foot": 0
+      }
+    },
+    {
+      "name": "LeftArm",
+      "changes": {
+        "Character_Body": 0,
+        "Character_Head": 0,
+        "Left_UpperArm": 0.28988066690784653,
+        "Right_UpperArm": 0,
+        "Left_UpperLeg": 0,
+        "Right_UpperLeg": 0,
+        "Left_Foot": 0,
+        "Right_Foot": 0
+      }
+    },
+    {
+      "name": "RightArm",
+      "changes": {
+        "Character_Body": 0,
+        "Character_Head": 0,
+        "Left_UpperArm": 0,
+        "Right_UpperArm": 0.2898806392055423,
+        "Left_UpperLeg": 0,
+        "Right_UpperLeg": 0,
+        "Left_Foot": 0,
+        "Right_Foot": 0
+      }
+    },
+    {
+      "name": "Knees",
+      "changes": {
+        "Character_Body": 0,
+        "Character_Head": 0,
+        "Left_UpperArm": 0,
+        "Right_UpperArm": 0,
+        "Left_UpperLeg": 0.038582941513248016,
+        "Right_UpperLeg": 0.03798758164725833,
+        "Left_Foot": 0.053082447896202346,
+        "Right_Foot": 0.05306140126774762
+      }
+    },
+    {
+      "name": "Feet",
+      "changes": {
+        "Character_Body": 0,
+        "Character_Head": 0,
+        "Left_UpperArm": 0,
+        "Right_UpperArm": 0,
+        "Left_UpperLeg": 0,
+        "Right_UpperLeg": 0,
+        "Left_Foot": 0.03748494892944048,
+        "Right_Foot": 0.03747539426932018
+      }
+    },
+    {
+      "name": "Hierarchy",
+      "changes": {
+        "Character_Body": 0.038886258637396955,
+        "Character_Head": 0.0968774469309378,
+        "Left_UpperArm": 0.24066182217576318,
+        "Right_UpperArm": 0.19059097603831227,
+        "Left_UpperLeg": 0.0278256505628366,
+        "Right_UpperLeg": 0.10139306843233273,
+        "Left_Foot": 0.010338828161602273,
+        "Right_Foot": 0.12211648147701076
+      }
+    }
+  ]
+}

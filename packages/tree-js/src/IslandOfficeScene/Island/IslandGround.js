@@ -1,0 +1,39 @@
+import * as THREE from 'three';
+
+export const ISLAND_CENTER_Z = .7;
+/** Shared coastline keeps the sand, wet edge, and water animation aligned. */
+export function shoreline(angle, scale = 1) {
+  const wobble = 1 + .045 * Math.sin(angle * 3 + .4) + .025 * Math.sin(angle * 5 - .6);
+  return new THREE.Vector3(Math.cos(angle) * 11.8 * wobble * scale, 0, ISLAND_CENTER_Z + Math.sin(angle) * 11.2 * wobble * scale);
+}
+
+export function radialSurface(profiles, segments = 112) {
+  const positions = [], colors = [], indices = [];
+  for (const [radius, y, color] of profiles) {
+    const tint = new THREE.Color(color);
+    for (let i = 0; i <= segments; i++) {
+      const a = i / segments * Math.PI * 2;
+      const point = shoreline(a, radius);
+      positions.push(point.x, y, point.z);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  const stride = segments + 1;
+  for (let row = 0; row < profiles.length - 1; row++) for (let i = 0; i < segments; i++) {
+    const a = row * stride + i, b = a + stride;
+    indices.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices); geometry.computeVertexNormals();
+  return geometry;
+}
+
+export class IslandGround extends THREE.Mesh {
+  constructor() {
+    super(radialSurface([[0, -1.5, '#b69b75'], [.93, -1.5, '#b69b75'], [1.02, -1.12, '#dbc29a'], [.78, -.3, '#e2ca9d']]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    this.name = 'Island foundation'; this.receiveShadow = true;
+    this.userData = { kind: 'terrain', surface: 'sand', futureCollider: 'heightfield' };
+  }
+}

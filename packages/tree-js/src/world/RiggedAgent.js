@@ -4,7 +4,19 @@ import { Agent } from './Agent.js';
 import { BookTrip } from './BookTrip.js';
 import { walkingRoute } from './WalkingRoute.js';
 
-const boneKey = name => name.replace(/[._]/g, '').toLowerCase();
+const humanoidBoneKeys = {
+  hips: 'pelvis',
+  leftupperarm: 'upperarml', rightupperarm: 'upperarmr',
+  leftlowerarm: 'forearml', rightlowerarm: 'forearmr',
+  lefthand: 'handl', righthand: 'handr',
+  leftupperleg: 'thighl', rightupperleg: 'thighr',
+  leftlowerleg: 'shinl', rightlowerleg: 'shinr',
+  leftfoot: 'footl', rightfoot: 'footr',
+};
+const boneKey = name => {
+  const key = name.replace(/[._]/g, '').toLowerCase();
+  return humanoidBoneKeys[key] || key;
+};
 const ease = t => { t = THREE.MathUtils.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const turn = (from, to, t) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
 const stageTimes = { chairOut: .35, stepBack: .55, stepAside: .7, turnOut: .3, turnHome: .3, returnAside: .7, returnHome: .55, chairIn: .35 };
@@ -57,6 +69,17 @@ export class RiggedAgent extends Agent {
     this.arms = [new THREE.Object3D(), new THREE.Object3D()];
     this.legs = [new THREE.Object3D(), new THREE.Object3D()];
     this.clips = new Map(gltf.animations.map(clip => [clip.name, clip]));
+    // The new humanoid includes Wave. Preserve the office's click-to-nod
+    // behavior with a head-only clip in this skeleton's bind coordinates.
+    const headBone = this.bones.get('head');
+    if (!this.clips.has('Nod') && headBone) {
+      const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(headBone.worldRotation.clone().invert());
+      const values = [0, .10, 0, .10, 0, 0].flatMap(angle =>
+        headBone.rotation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)).toArray());
+      this.clips.set('Nod', new THREE.AnimationClip('Nod', 1.7, [
+        new THREE.QuaternionKeyframeTrack(`${headBone.object.name}.quaternion`, [0, .35, .65, 1, 1.35, 1.7], values),
+      ]));
+    }
     this.mixer = new THREE.AnimationMixer(this.model);
     this.gesture = null;
     this.completionSent = false;

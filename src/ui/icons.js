@@ -1,5 +1,7 @@
 /** Small inline SVG icon set; no font or image requests. */
 const paths = {
+  sidebar: 'M3 4h18v16H3ZM9 4v16m7-12-4 4 4 4',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   web: 'M3 4h18v16H3ZM3 9h18M6 6.5h.01M9 6.5h.01M7 13h10M7 16h6',
   workflow: 'M9 2h6v5H9ZM2 17h6v5H2Zm14 0h6v5h-6ZM12 7v5M5 17v-5h14v5',
   archive: 'M3 4h18v5H3Zm2 5v12h14V9M9 13h6',

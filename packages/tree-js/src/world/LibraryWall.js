@@ -8,7 +8,7 @@ export class LibraryWall extends THREE.Group {
     this.rotation.y = -Math.PI / 2;
     const front = new THREE.Vector3(-1, 0, 0);
     const wood = material('#e2dfd3'), white = material('#fafaf6');
-    box(this, [4.75, 2.9, 0.12], [0, 1.45, -0.28], wood);
+    this.backPanel = box(this, [4.75, 2.9, 0.12], [0, 1.45, -0.28], wood);
     for (const x of [-2.4, 2.4]) box(this, [0.1, 3.05, 0.65], [x, 1.52, 0], white);
     for (const y of [0.12, 0.85, 1.58, 2.31, 3.02]) box(this, [4.9, 0.08, 0.65], [0, y, 0], white);
     const colors = ['#83b4ae', '#b2a0ce', '#a8b48e', '#c8b498', '#b0c0cd'];

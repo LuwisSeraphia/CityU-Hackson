@@ -1,0 +1,1077 @@
+{
+  "schemaVersion": 1,
+  "worldId": "planet-local",
+  "revision": 17,
+  "planet": {
+    "name": "我的小小星球",
+    "radius": 30,
+    "center": [
+      0,
+      0,
+      0
+    ],
+    "gravity": 9.81,
+    "gravityEnabled": true
+  },
+  "map": {
+    "id": "09e3fab6-e42a-423f-b5e2-2868de22717c",
+    "name": "工作星球",
+    "version": 21,
+    "navigationRevision": 21,
+    "zones": [
+      {
+        "id": "1b3764d6-f5f6-41e8-83be-ca054ab25623",
+        "name": "北部办公室",
+        "type": "office",
+        "surface": {
+          "latitude": 45,
+          "longitude": 35,
+          "altitude": 1.4516198218682832,
+          "heading": 0
+        },
+        "radius": 2.2671568097509267,
+        "entityId": "d9a9c8bd-fa43-4d7a-aa2c-48206cb13da4",
+        "capabilityStatus": "demo"
+      },
+      {
+        "id": "3fd12db0-3c22-4b15-a04a-f00a61b60776",
+        "name": "星球图书馆",
+        "type": "library",
+        "surface": {
+          "latitude": 37,
+          "longitude": 69,
+          "altitude": 1.6579814994221058,
+          "heading": 0
+        },
+        "radius": 2.3430749027719964,
+        "entityId": "2ebf8f78-3296-4445-8856-b43ee1707190",
+        "capabilityStatus": "demo"
+      },
+      {
+        "id": "96894f86-f004-4ec2-8954-1062e0a4d719",
+        "name": "协作会议室",
+        "type": "meeting",
+        "surface": {
+          "latitude": 19,
+          "longitude": 39,
+          "altitude": 1.2399436332430809,
+          "heading": 0
+        },
+        "radius": 2.121320343559643,
+        "entityId": "1b5f4641-7b49-46ea-9d90-24e1edf98fb3",
+        "capabilityStatus": "demo"
+      },
+      {
+        "id": "2e4dea5a-69cb-44ef-a920-c45c3eac4861",
+        "name": "实验室",
+        "type": "laboratory",
+        "surface": {
+          "latitude": 19,
+          "longitude": 5,
+          "altitude": 1.5956068191975916,
+          "heading": 0
+        },
+        "radius": 2.193171219946131,
+        "entityId": "82055274-f97c-4be9-89d1-0c817f80b24e",
+        "capabilityStatus": "demo"
+      }
+    ],
+    "terrain": {
+      "type": "smooth-sphere"
+    }
+  },
+  "entities": [
+    {
+      "id": "d9a9c8bd-fa43-4d7a-aa2c-48206cb13da4",
+      "name": "北部办公室",
+      "kind": "building",
+      "assetId": "office",
+      "transform": {
+        "position": [
+          12.756141289313902,
+          22.2396536553443,
+          18.217657756054436
+        ],
+        "rotation": [
+          0.3134759159373915,
+          0,
+          -0.21949819938655485,
+          0.9238795325112867
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 45,
+        "longitude": 35,
+        "altitude": 1.4516198218682832,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "compound",
+          "children": [
+            {
+              "type": "box",
+              "size": [
+                3.4,
+                2.4,
+                3
+              ]
+            },
+            {
+              "type": "box",
+              "size": [
+                3.8,
+                0.25161982186828313,
+                3.4
+              ],
+              "position": [
+                0,
+                -1.3258099109341415,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "foundation": 0.25161982186828313
+    },
+    {
+      "id": "2ebf8f78-3296-4445-8856-b43ee1707190",
+      "name": "星球图书馆",
+      "kind": "building",
+      "assetId": "library",
+      "transform": {
+        "position": [
+          23.603889624700297,
+          19.05224886902183,
+          9.060684313868045
+        ],
+        "rotation": [
+          0.15990299537575936,
+          0,
+          -0.41656154466517414,
+          0.8949343616020252
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 37,
+        "longitude": 69,
+        "altitude": 1.6579814994221058,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "compound",
+          "children": [
+            {
+              "type": "box",
+              "size": [
+                3.6,
+                2.8,
+                3
+              ]
+            },
+            {
+              "type": "box",
+              "size": [
+                4,
+                0.257981499422106,
+                3.4
+              ],
+              "position": [
+                0,
+                -1.5289907497110529,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "foundation": 0.257981499422106
+    },
+    {
+      "id": "1b5f4641-7b49-46ea-9d90-24e1edf98fb3",
+      "name": "协作会议室",
+      "kind": "building",
+      "assetId": "meeting",
+      "transform": {
+        "position": [
+          18.588832360566734,
+          10.170730794020551,
+          22.955296225370606
+        ],
+        "rotation": [
+          0.4512909568368831,
+          0,
+          -0.3654482111718051,
+          0.8141155183563192
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 19,
+        "longitude": 39,
+        "altitude": 1.2399436332430809,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "compound",
+          "children": [
+            {
+              "type": "box",
+              "size": [
+                3,
+                2,
+                3
+              ]
+            },
+            {
+              "type": "box",
+              "size": [
+                3.4,
+                0.23994363324308096,
+                3.4
+              ],
+              "position": [
+                0,
+                -1.1199718166215404,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "foundation": 0.23994363324308096
+    },
+    {
+      "id": "82055274-f97c-4be9-89d1-0c817f80b24e",
+      "name": "实验室",
+      "kind": "building",
+      "assetId": "laboratory",
+      "transform": {
+        "position": [
+          2.6037109796306104,
+          10.286523401080116,
+          29.76055267845185
+        ],
+        "rotation": [
+          0.578493205645444,
+          0,
+          -0.05061159742074741,
+          0.8141155183563193
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 19,
+        "longitude": 5,
+        "altitude": 1.5956068191975916,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "compound",
+          "children": [
+            {
+              "type": "box",
+              "size": [
+                3.2,
+                2.7,
+                3
+              ]
+            },
+            {
+              "type": "box",
+              "size": [
+                3.6,
+                0.2456068191975916,
+                3.4
+              ],
+              "position": [
+                0,
+                -1.4728034095987959,
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "foundation": 0.2456068191975916
+    },
+    {
+      "id": "2c1931f4-f872-4b41-90a8-7b826a785b05",
+      "name": "刘看山",
+      "kind": "character",
+      "assetId": "liukanshan",
+      "transform": {
+        "position": [
+          16.44740867614746,
+          21.793031692504883,
+          14.297514915466309
+        ],
+        "rotation": [
+          0.25106292963027954,
+          7.510604747356929e-18,
+          -0.28881484270095825,
+          0.9238795042037964
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 45.00000137022653,
+        "longitude": 48.99999864707944,
+        "altitude": 0.8200002477078918,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "kinematic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "capsule",
+          "radius": 0.35,
+          "halfHeight": 0.45
+        }
+      },
+      "character": {
+        "state": "Idle",
+        "speed": 2,
+        "path": [],
+        "navigationStatus": "idle"
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "2087e0e1-10af-4315-a3e2-cc4c1a853938",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          2.9470708495874374,
+          25.161290327045517,
+          16.71366933039055
+        ],
+        "rotation": [
+          0.28792992157234715,
+          0,
+          -0.05076981372647709,
+          0.9563047559630357
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 56,
+        "longitude": 10,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "9fb7a505-7d3d-401f-b072-30f95a27a932",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          26.27986784399489,
+          15.174999999999999,
+          0.4587167995219105
+        ],
+        "rotation": [
+          0.0087262032186418,
+          0,
+          -0.49992384757819563,
+          0.8660254037844386
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 30,
+        "longitude": 89,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "b9fe2d70-b8d8-412d-8603-2b3a9d6baa0e",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          24.493854283504263,
+          2.1171089781342034,
+          17.795826811732123
+        ],
+        "rotation": [
+          0.4008685781323887,
+          0,
+          -0.5517482634264058,
+          0.7313537016191706
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 4,
+        "longitude": 54,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "eefe9ab9-4e15-4244-a041-d30cf7d21441",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          27.712519700309265,
+          -11.36931011017293,
+          -4.886464926579387
+        ],
+        "rotation": [
+          -0.14396086369159852,
+          0,
+          -0.816442628990626,
+          0.5591929034707469
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -22,
+        "longitude": 100,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "ef224eba-74f4-47d8-938a-f31a166cfb15",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          -21.13465469371258,
+          -21.46069080901172,
+          3.7266098504583285
+        ],
+        "rotation": [
+          0.16042999720436057,
+          0,
+          0.9098437264664097,
+          0.38268343236508967
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -45,
+        "longitude": -80,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3f1c677-3da4-48aa-9e38-49b405576c7b",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          -26.7997244243305,
+          10.380311349934047,
+          9.754301976993238
+        ],
+        "rotation": [
+          0.1961746949690112,
+          0,
+          0.5389855446957563,
+          0.8191520442889919
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 20,
+        "longitude": -70,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "08198c1d-1388-45c7-9815-2ab7ccab83c1",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          -12.631601431057877,
+          27.506441336562325,
+          -2.2272921418511604
+        ],
+        "rotation": [
+          -0.03758434453528549,
+          0,
+          0.21315140986521286,
+          0.9762960071199334
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 65,
+        "longitude": -100,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "9664e508-7312-4651-ad45-b428179246ad",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          5.0906437257194,
+          -7.855158018861506,
+          -28.870475211823408
+        ],
+        "rotation": [
+          -0.7813005203969412,
+          0,
+          -0.13776436178754503,
+          0.6087614290087207
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -15,
+        "longitude": 170,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "806a04f0-99d1-449e-b53e-edacf80910b2",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          -17.34180197699323,
+          2.6451767923914256,
+          -24.766659926759353
+        ],
+        "rotation": [
+          -0.5534110996699927,
+          0,
+          0.38750262371785377,
+          0.7372773368101241
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 5,
+        "longitude": -145,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "ca7d1e3f-70c5-4f3c-8bd3-cc31b90bd5f7",
+      "name": "星球植物",
+      "kind": "object",
+      "assetId": "plant",
+      "transform": {
+        "position": [
+          17.341801976993235,
+          24.8612645441709,
+          1.5172110780983643
+        ],
+        "rotation": [
+          0.026208237304323295,
+          0,
+          -0.2995615231515963,
+          0.9537169507482269
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 55,
+        "longitude": 85,
+        "altitude": 0.35,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            0.8,
+            1.4,
+            0.8
+          ]
+        }
+      }
+    },
+    {
+      "id": "9f67f673-d9ba-484b-a7a3-f553c07a347b",
+      "name": "连接道路",
+      "kind": "road",
+      "assetId": "road",
+      "transform": {
+        "position": [
+          15.654745549697125,
+          20.78180208787811,
+          15.094768754588555
+        ],
+        "rotation": [
+          0.27288312419649435,
+          0,
+          -0.28300638079029383,
+          0.9194793031714962
+        ],
+        "scale": [
+          0.65,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 43.7001558743615,
+        "longitude": 46.043293256192754,
+        "altitude": 0.08,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            2,
+            0.08,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "60186e13-3834-4b46-85f7-3592dc345169",
+      "name": "连接道路",
+      "kind": "road",
+      "assetId": "road",
+      "transform": {
+        "position": [
+          16.741886469573583,
+          20.528637080570356,
+          14.250989335977373
+        ],
+        "rotation": [
+          0.25827286518702464,
+          0,
+          -0.30341577592908214,
+          0.9171880908654659
+        ],
+        "scale": [
+          0.65,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 43.03680266398008,
+        "longitude": 49.59498472257517,
+        "altitude": 0.08,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            2,
+            0.08,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "49a158f0-3e01-494b-aa28-fe9f4dd9ced8",
+      "name": "连接道路",
+      "kind": "road",
+      "assetId": "road",
+      "transform": {
+        "position": [
+          17.792799232029733,
+          20.23104967814418,
+          13.376371870172578
+        ],
+        "rotation": [
+          0.24313793892145655,
+          0,
+          -0.3234138954050453,
+          0.9144875039692781
+        ],
+        "scale": [
+          0.65,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 42.26610070645386,
+        "longitude": 53.06467841287471,
+        "altitude": 0.08,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            2,
+            0.08,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "13cdb8fb-e25e-4e95-b523-4011785b4844",
+      "name": "连接道路",
+      "kind": "road",
+      "assetId": "road",
+      "transform": {
+        "position": [
+          18.80520974250268,
+          19.88968383689932,
+          12.472808962245368
+        ],
+        "rotation": [
+          0.22748724751609095,
+          0,
+          -0.34298171456276294,
+          0.9113797757757962
+        ],
+        "scale": [
+          0.65,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 41.393456291849745,
+        "longitude": 56.44513621714615,
+        "altitude": 0.08,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            2,
+            0.08,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "id": "42f5bfdd-36e9-47c1-89dc-4b12e55bb7fc",
+      "name": "连接道路",
+      "kind": "road",
+      "assetId": "road",
+      "transform": {
+        "position": [
+          19.776927222347847,
+          19.505278246317197,
+          11.542255852982201
+        ],
+        "rotation": [
+          0.21132963640609687,
+          0,
+          -0.36209999954634126,
+          0.907867487635176
+        ],
+        "scale": [
+          0.65,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 40.42459560937954,
+        "longitude": 59.7312110840019,
+        "altitude": 0.08,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "fixed",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.2,
+        "collider": {
+          "type": "box",
+          "size": [
+            2,
+            0.08,
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "joints": [],
+  "paused": false,
+  "assets": []
+}

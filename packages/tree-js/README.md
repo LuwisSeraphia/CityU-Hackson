@@ -74,7 +74,7 @@ office.sync({ agents, selectedId: null });
 ## 刘看山 GLB 测试
 
 运行 `npm run dev:tree`，打开 `http://127.0.0.1:5174/model.html`（若端口占用，以终端地址为准）。
-测试页默认加载 `assets/models/liukanshan-rigged.glb`：17 根骨骼、3 个蒙皮材质分组、`Wave` 挥手和 `Nod` 点头动画。默认播放点头，支持暂停、拖动时间、显示骨架；模型选择器可以切回原始静态 GLB。
+测试页默认加载 `assets/models/liukanshan-wave.glb`：新版完整五指手掌、19 根骨骼，以及 `Wave` 挥手动画，自动循环播放。支持暂停、拖动时间、显示骨架。模型选择器可切回旧版 17 骨骼模型（点头／挥手）或原始静态 GLB；链接参数分别为 `?asset=wave`、`?asset=rigged`、`?asset=original`。
 可手动旋转视角、缩放，或选择整体旋转、整体上下浮动。整体运动是测试页施加的变换，和骨骼动画分开。
 
 原始 GLB 约 21.2 MiB，只有一个网格节点，没有 skin、骨骼、动画或 morph target，原文件保留。
