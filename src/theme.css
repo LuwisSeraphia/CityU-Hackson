@@ -1,13 +1,13 @@
 /* White surfaces with teal actions and gold selection accents. */
 :root {
   --font-ui:'Avenir Next','PingFang SC','Noto Sans CJK SC','Segoe UI',system-ui,sans-serif;
-  --accent:#385958;
-  --accent-hover:#284341;
+  --accent:#233f40;
+  --accent-hover:#172c2e;
   --accent-soft:#ecf3ef;
   --accent-line:#c9dcd4;
   --accent-warm:#805d30;
-  --accent-warm-soft:#f6efe2;
-  --accent-warm-line:#dbc7a3;
+  --accent-warm-soft:#fff3d7;
+  --accent-warm-line:#e7bb70;
   --surface:#fff;
   --page:#f8faf8;
   --ink:#263b3c;
@@ -15,6 +15,7 @@
   --line:#e1e9e4;
   --green:var(--accent);
   font-family:var(--font-ui);
+  font-weight:350;
   color:var(--ink);
   background:var(--page);
   accent-color:var(--accent);

@@ -19,7 +19,7 @@ import { categoryColor, suggestCategory } from './KnowledgeStore.js';
 const symbols = {
   filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="1.4" fill="currentColor"/><circle cx="15" cy="12" r="1.4" fill="currentColor"/></svg>',
   import: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>',
-  add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 20 4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20ZM14.5 7l3 3M12 20h8"/></svg>',
   graph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 10 8-4M8 14l8 4"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h4v15H4zM10 4h4v15h-4zM16 5l3-1 4 14-3 1zM2 21h21"/></svg>',
 };
@@ -98,11 +98,14 @@ export class KnowledgePanel {
         <div class="atlas-actions">
           <details class="atlas-categories">
             <summary class="atlas-icon" aria-label="知识分区" title="知识分区">${symbols.filter}</summary>
-            <div class="knowledge-categories" aria-label="知识分区"></div>
+            <div class="knowledge-categories atlas-menu" aria-label="知识分区"></div>
           </details>
           <button data-depth type="button" class="atlas-icon atlas-depth" aria-label="3D 视图" aria-pressed="${Boolean(this.spatial)}" title="3D 视图">3D</button>
           <button data-import class="atlas-icon" aria-label="导入 TXT 或 Markdown" title="导入">${symbols.import}</button>
-          <button data-add class="atlas-icon" aria-label="添加知识" title="添加知识">${symbols.add}</button>
+          <details class="atlas-categories">
+            <summary class="atlas-icon" aria-label="登记或整理知识" title="登记或整理知识">${symbols.pen}</summary>
+            <div class="atlas-menu"><button type="button" data-add>手动登记</button><button type="button" data-organize>整理分区</button></div>
+          </details>
           <div class="knowledge-modes" role="group" aria-label="知识展示模式">
             ${['graph', 'library'].map(v => {
               const label = v === 'graph' ? '知识图谱' : '图书馆';
@@ -114,6 +117,7 @@ export class KnowledgePanel {
       </header>
       <div class="knowledge-body">
         <div class="knowledge-main"><div class="knowledge-view"></div></div>
+        <div class="atlas-reader-veil" aria-hidden="true"></div>
         <aside class="knowledge-detail" hidden aria-label="知识详情"></aside>
       </div>
       <button type="button" class="atlas-crystal" data-open-crystal aria-expanded="false" aria-controls="atlas-search-tray" aria-label="打开知识搜索" title="搜索知识"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
@@ -148,7 +152,11 @@ export class KnowledgePanel {
       setSearchOpen(false);
     };
     this.root.onkeydown = event => {
-      if (event.key === 'Escape' && !tray.hidden) {
+      if (event.key === 'Escape' && this.root.classList.contains('has-detail')) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.root.querySelector('[data-detail-close]')?.click();
+      } else if (event.key === 'Escape' && !tray.hidden) {
         event.stopPropagation();
         setSearchOpen(false);
       }
@@ -176,8 +184,17 @@ export class KnowledgePanel {
       this.graphTag = null;
       this.graphPage = 0;
       this.renderView();
+      this.renderDetail();
     };
-    this.root.querySelector('[data-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
+    for (const [selector, editor] of [['[data-add]', 'new'], ['[data-organize]', 'categories']]) {
+      const action = this.root.querySelector(selector);
+      action.onclick = () => {
+        action.closest('details').open = false;
+        this.editor = editor;
+        this.selectedId = null;
+        this.renderDetail();
+      };
+    }
     this.root.querySelector('[data-import]').onclick = () => this.importFiles();
     this.root.querySelector('#knowledge-search').onsubmit = e => {
       e.preventDefault(); const data = new FormData(e.target);
@@ -188,7 +205,11 @@ export class KnowledgePanel {
     if (this.lastHits) this.showResults(this.lastHits);
   }
   async switchAtlasView(view) {
-    if (view === this.view || this.atlasTransition) return;
+    if (this.atlasTransition) {
+      this.pendingView = view;
+      return;
+    }
+    if (view === this.view) return;
     const applyView = () => {
       this.view = view;
       this.graphPage = 0;
@@ -203,11 +224,12 @@ export class KnowledgePanel {
       return;
     }
     const sweep = this.root.querySelector('.atlas-sweep');
+    sweep.dataset.direction = view;
     sweep.classList.add('is-running');
     let animation = sweep.animate([
-      { opacity: 0, clipPath: 'inset(48% 50%)', transform: 'scale(1.06)' },
-      { opacity: 0.9, clipPath: 'inset(0 0)', transform: 'scale(1)' },
-    ], { duration: 290, easing: 'ease-in', fill: 'forwards' });
+      { opacity: 0 },
+      { opacity: 1 },
+    ], { duration: 460, easing: 'ease-in', fill: 'forwards' });
     this.atlasTransition = animation;
     try {
       await animation.finished;
@@ -224,14 +246,19 @@ export class KnowledgePanel {
     } finally {
       animation.cancel();
       sweep.classList.remove('is-running');
-      if (this.atlasTransition === animation) this.atlasTransition = null;
+      if (this.atlasTransition === animation) {
+        this.atlasTransition = null;
+        const pending = this.pendingView;
+        this.pendingView = null;
+        if (pending && this.root.open && sweep.isConnected) this.switchAtlasView(pending);
+      }
     }
   }
   renderCategories() {
     const target = this.root.querySelector('.knowledge-categories');
     if (this.category && !this.knowledge.categories.includes(this.category)) this.category = '';
     this.onCategoryChange?.(this.category);
-    target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">全部 <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}<button data-manage title="编辑分区">＋ 管理分区</button>`;
+    target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">全部 <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}`;
     const menu = target.closest('details');
     target.querySelectorAll('[data-category]').forEach(button => button.onclick = () => {
       this.category = button.dataset.category;
@@ -241,7 +268,6 @@ export class KnowledgePanel {
       this.renderView();
       menu.querySelector('summary').focus();
     });
-    target.querySelector('[data-manage]').onclick = () => { menu.open = false; this.editor = 'categories'; this.selectedId = null; this.renderDetail(); };
   }
   filtered() {
     const q = this.query.trim().toLowerCase();
@@ -293,13 +319,53 @@ export class KnowledgePanel {
         if (this.query && !items.length) return '';
         return `<section class="library-section atlas-shelf" style="--shelf-index:${Math.min(index, 7)}">
           <h3>${escapeText(category)}<small>${items.length}</small></h3>
-          <div class="atlas-books">${items.map((doc, bookIndex) => `<button type="button" class="atlas-book" data-doc="${escapeText(doc.id)}" title="${escapeText(doc.title)}" style="--book-style:${bookIndex % 4}">
-            <span class="atlas-book-type">${doc.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}</span>
-            <strong>${escapeText(doc.title)}</strong><small>${escapeText(doc.tags[0] || category)}</small>
-          </button>`).join('') || '<p class="category-empty">这个分区暂无收藏</p>'}</div>
+          <div class="atlas-bookcase">
+            <i class="atlas-case-face atlas-case-left" aria-hidden="true"></i><i class="atlas-case-face atlas-case-right" aria-hidden="true"></i><i class="atlas-case-face atlas-case-top" aria-hidden="true"></i>
+            <div class="atlas-books">${items.map((doc, bookIndex) => `<button type="button" class="atlas-book" data-doc="${escapeText(doc.id)}" aria-label="${escapeText(doc.title)}" style="--book-style:${bookIndex % 4}">
+              <span class="atlas-book-model" aria-hidden="true"><span class="atlas-book-spine">${escapeText(doc.title)}</span><i class="atlas-book-cover"></i><i class="atlas-book-pages"></i></span>
+            </button>`).join('') || '<p class="category-empty">这个分区暂无收藏</p>'}</div>
+          </div>
         </section>`;
-      }).join('')}</div></div>`;
-    target.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => this.openKnowledgeDetail(b.dataset.doc));
+      }).join('')}</div></div>
+      <div class="atlas-open-book" aria-live="polite" hidden>
+        <div class="atlas-open-book-leaf"><small data-book-category></small><strong data-book-title></strong></div>
+        <div class="atlas-open-book-leaf"><p data-book-excerpt></p></div>
+      </div>`;
+    const preview = target.querySelector('.atlas-open-book');
+    const byId = new Map(docs.map(doc => [doc.id, doc]));
+    const title = preview.querySelector('[data-book-title]');
+    const category = preview.querySelector('[data-book-category]');
+    const excerpt = preview.querySelector('[data-book-excerpt]');
+    let activeBook;
+    target.querySelectorAll('[data-doc]').forEach(button => {
+      const doc = byId.get(button.dataset.doc);
+      const show = () => {
+        activeBook?.classList.remove('is-extracted');
+        activeBook = button;
+        activeBook.classList.add('is-extracted');
+        title.textContent = doc.title;
+        category.textContent = doc.category;
+        const text = doc.text.trim().replace(/\s+/g, ' ');
+        excerpt.textContent = text.length > 145 ? text.slice(0, 144) + '…' : text || '打开资料可查看来源。';
+        preview.hidden = false;
+      };
+      const hide = () => {
+        if (activeBook !== button || button.matches(':hover, :focus-visible')) return;
+        button.classList.remove('is-extracted');
+        activeBook = null;
+        preview.hidden = true;
+      };
+      button.onpointerenter = event => { if (event.pointerType !== 'touch') show(); };
+      button.onpointerleave = hide;
+      button.onfocus = () => { if (button.matches(':focus-visible')) show(); };
+      button.onblur = hide;
+      button.onclick = () => {
+        button.classList.remove('is-extracted');
+        activeBook = null;
+        preview.hidden = true;
+        this.openKnowledgeDetail(doc.id);
+      };
+    });
   }
   openKnowledgeDetail(id) {
     this.selectedId = id;
@@ -312,6 +378,9 @@ export class KnowledgePanel {
     this.stopReading();
     const target = this.root.querySelector('.knowledge-detail'); if (!target) return;
     const doc = this.knowledge.documents.find(d => d.id === this.selectedId);
+    const reading = this.view === 'library' && Boolean(doc) && !this.editor;
+    this.root.classList.toggle('is-library-reading', reading);
+    for (const element of this.root.querySelectorAll('.knowledge-main, .atlas-header, .atlas-crystal, .atlas-search-tray')) element.inert = reading;
     target.hidden = !doc && !this.editor;
     this.root.classList.toggle('has-detail', !target.hidden);
     if (target.hidden) return;
@@ -350,7 +419,14 @@ export class KnowledgePanel {
       target.querySelector('[data-cancel-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = true; };
       target.querySelector('[data-confirm-remove]').onclick = () => { this.removeDocument(doc.id); this.selectedId = null; this.persistNotice(); this.refresh(); };
     }
-    target.querySelector('[data-detail-close]').onclick = () => { this.editor = null; this.selectedId = null; this.renderDetail(); };
+    const closeDetail = () => {
+      this.editor = null;
+      this.selectedId = null;
+      this.renderDetail();
+      if (reading) this.root.querySelector('[data-doc="' + CSS.escape(doc.id) + '"]')?.focus({ preventScroll: true });
+    };
+    target.querySelector('[data-detail-close]').onclick = closeDetail;
+    this.root.querySelector('.atlas-reader-veil').onclick = closeDetail;
     target.querySelector('input, textarea, [data-detail-close]')?.focus();
   }
   async suggestTags(form) {

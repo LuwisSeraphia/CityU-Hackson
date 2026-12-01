@@ -244,10 +244,28 @@ test('graph projects category memberships and normalized shared tags across page
   assert.equal(graph.edges.filter(edge => edge.type === 'tag').length, 2);
 });
 
+test('graph camera keeps zoom, rotation and translation within the atlas bounds', async () => {
+  const { KnowledgeGraphView } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const graph = Object.assign(Object.create(KnowledgeGraphView.prototype), {
+    viewport: { clientWidth: 720, clientHeight: 640 },
+    overviewWidth: 650,
+    overviewHeight: 410,
+    points: new Map([['west', { x: -190, y: 12, z: 0 }], ['east', { x: 180, y: -12, z: 0 }]]),
+  });
+  const camera = { x: 100000, y: -100000, scale: 100, yaw: 6, pitch: -5, depth: 1 };
+  const clamped = graph.limitCamera(camera);
+  assert.equal(clamped.scale, graph.zoomRange().max);
+  assert.equal(clamped.yaw, 1);
+  assert.equal(clamped.pitch, -0.72);
+  assert.ok(clamped.x >= 0 && clamped.x < 648);
+  assert.ok(clamped.y <= 0 && clamped.y > -531);
+  assert.equal(graph.limitCamera({ ...camera, scale: 0 }).scale, graph.zoomRange().min);
+});
+
 test('starter notes seed an empty library once, preserve real notes and stay removed after deletion', () => {
   const storage = memory();
   const store = new KnowledgeStore(storage);
-  assert.equal(store.addExamples({ automatic: true }), 8);
+  assert.equal(store.addExamples({ automatic: true }), 21);
   assert.equal(new Set(store.documents.map(d => d.category)).size, 5);
   assert.ok(store.documents.every(d => d.isExample && d.text && d.tags.includes('示例')));
   const first = store.documents[0];
@@ -257,7 +275,7 @@ test('starter notes seed an empty library once, preserve real notes and stay rem
   assert.equal(restored.documents[0].title, '我修改过的示例');
   for (const d of [...restored.documents]) restored.remove(d.id);
   assert.equal(new KnowledgeStore(storage).addExamples({ automatic: true }), 0);
-  assert.equal(restored.addExamples(), 8);
+  assert.equal(restored.addExamples(), 21);
   assert.equal(restored.addExamples(), 0);
   const userStore = new KnowledgeStore(memory());
   userStore.add('自己的资料', '自己的正文');
@@ -265,6 +283,25 @@ test('starter notes seed an empty library once, preserve real notes and stay rem
   assert.equal(userStore.documents.length, 1);
 });
 
+
+test('expanded examples supplement an intact starter library once and respect removals', async () => {
+  const { STARTER_KNOWLEDGE } = await import('../src/knowledge/exampleKnowledge.js');
+  const storage = memory();
+  storage.setItem('office-knowledge-examples-v1', 'loaded');
+  const saved = STARTER_KNOWLEDGE.map(doc => ({ ...doc, isExample: true }));
+  saved[0].title = '我编辑过的标题';
+  storage.setItem('office-knowledge-v1', JSON.stringify(saved));
+  const store = new KnowledgeStore(storage);
+  assert.equal(store.addExamples({ automatic: true }), 13);
+  assert.equal(store.documents[0].title, '我编辑过的标题');
+  store.remove(store.documents.at(-1).id);
+  assert.equal(new KnowledgeStore(storage).addExamples({ automatic: true }), 0);
+
+  const curated = memory();
+  curated.setItem('office-knowledge-examples-v1', 'loaded');
+  curated.setItem('office-knowledge-v1', JSON.stringify(saved.slice(1)));
+  assert.equal(new KnowledgeStore(curated).addExamples({ automatic: true }), 0);
+});
 
 test('spatial category subscriptions track adds, edits, imports, renames and removals without inventing records', () => {
   const storage = memory(), store = new KnowledgeStore(storage); let latest, events = 0;
@@ -295,5 +332,57 @@ test('wall subscriptions stay current when persistence fails, and both page mode
     const context = { knowledge: store, category: '自然知识', query: '', view };
     assert.deepEqual(KnowledgePanel.prototype.filtered.call(context).map(d => d.title), ['叶片观察']);
     context.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);
+  }
+});
+
+test('volume layout keeps knowledge points distinct, uses depth and preserves positions on insertion', async () => {
+  const { layoutKnowledgeNodes } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const nodes = [{ type: 'category', id: 'category:books' }];
+  const documents = new Map();
+  for (let i = 0; i < 24; i++) {
+    documents.set(i, { createdAt: i + 1 });
+    nodes.push({ type: 'document', id: 'document:' + i, documentId: i, category: 'books' });
+  }
+  const first = layoutKnowledgeNodes(nodes.slice(0, -1), documents);
+  const full = layoutKnowledgeNodes(nodes.reverse(), documents);
+  for (const [id, point] of first) assert.deepEqual(full.get(id), point);
+  const points = [...full.values()];
+  for (const axis of ['x', 'y', 'z']) {
+    assert.ok(Math.min(...points.map(p => p[axis])) < -160);
+    assert.ok(Math.max(...points.map(p => p[axis])) > 160);
+  }
+  for (const [i, a] of points.entries()) for (const b of points.slice(i + 1)) {
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 50);
+  }
+});
+
+test('orbit inertia continues after release, decays to rest and respects reduced motion', async () => {
+  const { KnowledgeGraphView } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const graph = Object.assign(Object.create(KnowledgeGraphView.prototype), {
+    reducedMotion: { matches: false }, points: new Map(), camera: { yaw: 0, pitch: 0 },
+    limitCamera: c => c, paint() {},
+  });
+  const previous = globalThis.requestAnimationFrame;
+  let frame;
+  globalThis.requestAnimationFrame = fn => { frame = fn; };
+  try {
+    graph.coast(0.001, -0.0005);
+    let now = performance.now(), delta = Infinity;
+    for (let i = 0; i < 100 && frame; i++) {
+      const tick = frame, before = graph.camera.yaw;
+      frame = null;
+      tick(now += 16);
+      const step = graph.camera.yaw - before;
+      assert.ok(step > 0 && step < delta);
+      delta = step;
+    }
+    assert.ok(graph.camera.yaw > 0.15 && graph.camera.pitch < 0);
+    assert.equal(frame, null);
+    graph.reducedMotion.matches = true;
+    graph.coast(0.001, 0);
+    assert.equal(frame, null);
+  } finally {
+    if (previous) globalThis.requestAnimationFrame = previous;
+    else delete globalThis.requestAnimationFrame;
   }
 });

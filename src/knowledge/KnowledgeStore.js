@@ -1,5 +1,7 @@
-import { EXAMPLE_KNOWLEDGE } from './exampleKnowledge.js';
+import { MORE_EXAMPLE_KNOWLEDGE, STARTER_KNOWLEDGE } from './exampleKnowledge.js';
 const KEY = 'office-knowledge-v1';
+const EXAMPLE_KEY = 'office-knowledge-examples-v2';
+const LEGACY_EXAMPLE_KEY = 'office-knowledge-examples-v1';
 const CATEGORY_KEY = 'office-knowledge-categories-v1';
 export const CATEGORY_COLORS = ['#5b8def', '#c29a73', '#6c9d78', '#b394ba', '#baae70', '#7ba9ad'];
 export const DEFAULT_CATEGORIES = ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理'];
@@ -47,13 +49,21 @@ export class KnowledgeStore {
     });
   }
   addExamples({ automatic = false } = {}) {
+    let samples = [...STARTER_KNOWLEDGE, ...MORE_EXAMPLE_KNOWLEDGE];
     if (automatic) {
-      if (this.documents.length) return 0;
-      try { if (this.storage?.getItem('office-knowledge-examples-v1') === 'loaded') return 0; } catch { /* optional storage */ }
+      try {
+        if (this.storage?.getItem(EXAMPLE_KEY) === 'loaded') return 0;
+        if (!this.documents.length && this.storage?.getItem(LEGACY_EXAMPLE_KEY) === 'loaded') return 0;
+      } catch { /* optional storage */ }
+      if (this.documents.length) {
+        const prior = new Set(this.documents.filter(doc => doc.isExample).map(doc => doc.id));
+        if (!STARTER_KNOWLEDGE.every(sample => prior.has(sample.id))) return 0;
+        samples = MORE_EXAMPLE_KNOWLEDGE;
+      }
     }
     const existing = new Set(this.documents.map(d => d.id));
     const now = Date.now(); let added = 0;
-    EXAMPLE_KNOWLEDGE.forEach((sample, index) => {
+    samples.forEach((sample, index) => {
       if (existing.has(sample.id)) return;
       if (!this.categories.includes(sample.category)) this.categories.push(sample.category);
       this.documents.push({ ...sample, tags: [...sample.tags], isExample: true, createdAt: now - index * 60000, updatedAt: now - index * 60000, lastViewedAt: 0 });
@@ -61,7 +71,10 @@ export class KnowledgeStore {
     });
     this.persisted = this.save();
     if (this.persisted) {
-      try { this.storage?.setItem('office-knowledge-examples-v1', 'loaded'); } catch { /* optional storage */ }
+      try {
+        this.storage?.setItem(EXAMPLE_KEY, 'loaded');
+        this.storage?.setItem(LEGACY_EXAMPLE_KEY, 'loaded');
+      } catch { /* optional storage */ }
     }
     return added;
   }
