@@ -7,7 +7,7 @@ import { IdleWalkController } from './IdleWalkController.js';
 import { box, sphere, mesh, material, createContactTexture, contactShadow } from './primitives.js';
 
 export class Office {
-  constructor(scene, definitions, onCelebrationEnd, { createAgent = (definition, onDone) => new Agent(definition, onDone) } = {}) {
+  constructor(scene, definitions, onCelebrationEnd, { createAgent = (definition, onDone) => new Agent(definition, onDone), createLibrary = () => new LibraryWall(), coffeePosition = [-3.9, 0, -3.45], plantPosition = [-4.5, 3.5] } = {}) {
     this.group = new THREE.Group();
     this.group.name = '刘看山的知识星球 Office';
     scene.add(this.group);
@@ -33,15 +33,15 @@ export class Office {
       agent.canUseAisle = () => [...this.agents.values()].every(other => other === agent || (!other.trip && !other.gesture?.staged));
     });
     this.walkController = new IdleWalkController(this.agents);
-    this.createCoffeeCorner();
-    this.library = new LibraryWall();
+    this.createCoffeeCorner(coffeePosition);
+    this.library = createLibrary();
     this.group.add(this.library);
-    this.createPlant(-4.5, 3.5, 0.72);
+    this.createPlant(...plantPosition, 0.72);
   }
 
-  createCoffeeCorner() {
+  createCoffeeCorner(position) {
     const corner = new THREE.Group();
-    corner.position.set(-3.9, 0, -3.45);
+    corner.position.set(...position);
     this.group.add(corner);
     const white = material('#f4f4ef');
     const grey = material('#d8dcd9', { metalness: 0.25 });
@@ -56,7 +56,7 @@ export class Office {
       const handle = mesh(new THREE.TorusGeometry(0.05, 0.012, 8, 16), cup.material, [x + 0.09, 1.27, 0.08], corner);
       handle.rotation.y = Math.PI / 2;
     }
-    contactShadow(this.group, this.contactTexture, -3.9, -3.45, 2.5, 1.5);
+    contactShadow(this.group, this.contactTexture, position[0], position[2], 2.5, 1.5);
   }
 
   createPlant(x, z, scale = 1) {
@@ -106,6 +106,7 @@ export class Office {
     const textures = new Set();
     this.agents.forEach(agent => agent.dispose?.());
     this.group.traverse(object => {
+      if (object.isInstancedMesh) object.dispose();
       if (object.geometry) geometries.add(object.geometry);
       if (object.material) (Array.isArray(object.material) ? object.material : [object.material]).forEach(item => {
         materials.add(item);

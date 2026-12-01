@@ -13,7 +13,9 @@
     "dev:planet": "npm run dev:planet --workspace @cityu/tree-js",
     "dev:agent-chat": "npm run dev --workspace @cityu/agent-chat",
     "build:packages": "npm run build --workspaces",
-    "test:agent-chat": "npm run test --workspace @cityu/agent-chat"
+    "test:agent-chat": "npm run test --workspace @cityu/agent-chat",
+    "predev": "npm run build --workspace @cityu/reading-extension",
+    "prebuild": "npm run build --workspace @cityu/reading-extension"
   },
   "dependencies": {
     "three": "^0.180.0",

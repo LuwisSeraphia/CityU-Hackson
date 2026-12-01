@@ -2,7 +2,7 @@ import './style.css';
 import './theme.css';
 import './responsive.css';
 import * as THREE from 'three';
-import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels } from '@cityu/tree-js';
+import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels, KNOWLEDGE_ZONES } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
 import { Sidebar } from './ui/Sidebar.js';
 import { StatusPanel } from './ui/StatusPanel.js';
@@ -82,15 +82,69 @@ labels.innerHTML = definitions.map(agent => `<button class="world-label" data-ag
 const labelElements = new Map([...labels.children].map(label => [label.dataset.agent, label]));
 const libraryLabel = document.createElement('button');
 libraryLabel.className = 'world-label library-label';
-libraryLabel.innerHTML = '<span class="label-name">▥ 图书墙 · RAG 知识区</span><span class="label-state">管理资料 / 调用取书</span>';
+libraryLabel.innerHTML = '<span class="label-name">▥ 知识墙</span><span class="label-state">载入知识…</span>';
 labels.append(libraryLabel);
-libraryLabel.onclick = () => { chatDrawer.close(); workspacePanel.dialog.close(); store.select(null); knowledgePanel.open(); sidebar.setActive('knowledge'); };
+function openWallCategory(category = '') {
+  chatDrawer.close(); workspacePanel.dialog.close(); store.select(null);
+  if (category) knowledgePanel.openCategory(category);
+  else { knowledgePanel.category = ''; office?.library.selectCategory(null); knowledgePanel.open(); }
+  sidebar.setActive('knowledge');
+}
+libraryLabel.onclick = () => openWallCategory();
 labels.addEventListener('click', event => {
   const label = event.target.closest('[data-agent]');
   if (label) { store.select(label.dataset.agent); office?.agents.get(label.dataset.agent)?.playGesture('Nod'); }
 });
 
 let manager, office, raycast, loop, unsubscribe, initializationDisposed = false;
+// Accessible companion controls keep the five spatial entrances legible on small screens.
+const wallDock = document.createElement('nav'); wallDock.className = 'knowledge-wall-dock';
+wallDock.setAttribute('aria-label', '知识墙分区入口');
+wallDock.innerHTML = '<button type="button" class="wall-dock-heading" aria-controls="wall-category-entrances" aria-expanded="true"><strong>知识墙</strong><span data-wall-total></span><span data-wall-toggle>收起 ▴</span></button><div id="wall-category-entrances" class="wall-zone-buttons"></div>';
+const wallToggle = wallDock.querySelector('.wall-dock-heading');
+const wallCategoryEntrances = wallDock.querySelector('.wall-zone-buttons');
+function setWallCollapsed(collapsed) {
+  wallCategoryEntrances.hidden = collapsed;
+  wallToggle.setAttribute('aria-expanded', String(!collapsed));
+  wallToggle.setAttribute('aria-label', `${collapsed ? '展开' : '收起'}知识墙分区`);
+  wallDock.querySelector('[data-wall-toggle]').textContent = collapsed ? '展开 ▾' : '收起 ▴';
+  if (collapsed) office?.library.setHoveredCategory(null);
+}
+let wallCollapsed = false;
+try { wallCollapsed = localStorage.getItem('office-knowledge-wall-collapsed') === 'true'; } catch { /* optional storage */ }
+setWallCollapsed(wallCollapsed);
+wallToggle.onclick = () => {
+  wallCollapsed = !wallCollapsed; setWallCollapsed(wallCollapsed);
+  try { localStorage.setItem('office-knowledge-wall-collapsed', String(wallCollapsed)); } catch { /* optional storage */ }
+};
+document.querySelector('.office-stage').after(wallDock);
+const wallButtons = new Map();
+for (const zone of KNOWLEDGE_ZONES) {
+  const button = document.createElement('button'); button.style.setProperty('--zone-color', zone.color);
+  const title = document.createElement('strong'); title.textContent = zone.id;
+  const count = document.createElement('span'); button.append(title, count);
+  button.onclick = () => openWallCategory(zone.id);
+  button.onpointerenter = button.onfocus = () => office?.library.setHoveredCategory(zone.id);
+  button.onpointerleave = button.onblur = () => office?.library.setHoveredCategory(null);
+  wallDock.querySelector('.wall-zone-buttons').append(button); wallButtons.set(zone.id, button);
+}
+function syncWallData(stats) {
+  office?.library.syncCategories(stats);
+  const total = knowledge.documents.length;
+  const custom = stats.filter(category => !wallButtons.has(category.name)).reduce((sum, category) => sum + category.count, 0);
+  wallDock.querySelector('[data-wall-total]').textContent = `${total} 份收藏${custom ? ` · 其他分区 ${custom} 份可在全部中查看` : ''}`;
+  libraryLabel.querySelector('.label-state').textContent = `${total} 份收藏 · 查看全部 ↗`;
+  for (const [name, button] of wallButtons) {
+    const category = stats.find(item => item.name === name);
+    button.disabled = !category; button.querySelector('span').textContent = category ? `${category.count} 份 ↗` : '分区已移除';
+    button.setAttribute('aria-label', `${name}，${category?.count ?? 0} 份知识，打开分区`);
+  }
+}
+const stopKnowledgeWall = knowledge.subscribe(syncWallData);
+knowledgePanel.onCategoryChange = category => {
+  office?.library.selectCategory(category);
+  wallButtons.forEach((button, name) => button.setAttribute('aria-pressed', String(category === name)));
+};
 const pauseButton = document.querySelector('#toggle-animation');
 const speedControl = document.querySelector('#animation-speed');
 const walkControl = document.querySelector('#idle-walk');
@@ -126,8 +180,13 @@ try {
   office = new IslandOfficeScene(manager.scene, definitions, id => store.finishCelebration(id), {
     createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf),
   });
+  syncWallData(knowledge.getCategoryStats());
   office.walkController.enabled = walkControl.checked;
-  raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, id => { store.select(id); if (id) office.agents.get(id)?.playGesture('Nod'); });
+  raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, id => { store.select(id); if (id) office.agents.get(id)?.playGesture('Nod'); }, {
+    interactionRoots: office.library.interactionRoots,
+    onInteract: target => { if (target.kind === 'knowledge') openWallCategory(target.categoryId); },
+    onHover: target => office.library.setHoveredCategory(target?.kind === 'knowledge' ? target.categoryId : null),
+  });
   unsubscribe = store.subscribe(snapshot => {
     office.sync(snapshot);
     snapshot.agents.forEach(agent => {
@@ -185,7 +244,7 @@ if (import.meta.hot) import.meta.hot.dispose(() => {
   initializationDisposed = true;
   clearTimeout(notify.timeout); document.removeEventListener('keydown', keyboard);
   unsubscribe?.(); loop?.dispose(); raycast?.dispose(); office?.dispose(); manager?.dispose();
-  knowledgePanel.dispose();
+  stopKnowledgeWall(); wallDock.remove(); knowledgePanel.dispose();
   clearInterval(scheduleTimer); stopHistory(); workspacePanel.dispose(); chatDrawer.dispose();
   sidebar.dispose(); statusPanel.dispose(); agentPanel.dispose();
 });

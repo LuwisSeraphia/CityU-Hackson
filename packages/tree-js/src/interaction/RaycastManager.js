@@ -3,18 +3,18 @@ import * as THREE from 'three';
 const selectionRoots = agents => [...agents.values()].flatMap(agent => [agent.group, agent.workstation].filter(Boolean));
 
 export class RaycastManager {
-  constructor(canvas, camera, agents, onSelect = () => {}) {
+  constructor(canvas, camera, agents, onSelect = () => {}, { interactionRoots = [], onInteract = () => {}, onHover = () => {} } = {}) {
     this.canvas = canvas;
     this.camera = camera;
     this.agents = agents;
-    this.onSelect = onSelect;
+    this.onSelect = onSelect; this.interactionRoots = interactionRoots; this.onInteract = onInteract; this.onHover = onHover;
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
-    this.roots = selectionRoots(agents);
+    this.roots = [...selectionRoots(agents), ...this.interactionRoots];
     this.pointerInside = false;
     this.hoveredId = null;
     this.move = event => { this.setPointer(event); this.pointerInside = true; };
-    this.leave = () => { this.pointerInside = false; this.setHovered(null); };
+    this.leave = () => { this.pointerInside = false; this.setHovered(null); this.onHover(null); this.canvas.style.cursor = 'default'; };
     this.down = event => {
       this.press = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
       this.dragged = false;
@@ -29,7 +29,10 @@ export class RaycastManager {
       if (this.dragged || moved) { this.press = null; return; }
       this.press = null;
       this.setPointer(event);
-      this.onSelect(this.hitTest());
+      const target = this.hitTestTarget();
+      if (target?.kind === 'agent') this.onSelect(target.id);
+      else if (target) this.onInteract(target);
+      else this.onSelect(null);
     };
     canvas.addEventListener('pointerdown', this.down);
     canvas.addEventListener('pointermove', this.move);
@@ -42,7 +45,10 @@ export class RaycastManager {
     this.pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
   }
 
-  hitTest() {
+  // Preserve the existing Agent-only public hitTest API.
+  hitTest() { const target = this.hitTestTarget(); return target?.kind === 'agent' ? target.id : null; }
+
+  hitTestTarget() {
     this.camera.updateMatrixWorld();
     this.roots.forEach(root => root.updateWorldMatrix(true, true));
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -52,7 +58,8 @@ export class RaycastManager {
       if (hit.object === this.agents.get(hit.object.parent?.userData.agentId)?.ring) continue;
       let node = hit.object;
       while (node) {
-        if (node.userData.agentId) return node.userData.agentId;
+        if (node.userData.agentId) return { kind: 'agent', id: node.userData.agentId };
+        if (node.userData.interaction) return node.userData.interaction;
         node = node.parent;
       }
     }
@@ -68,11 +75,15 @@ export class RaycastManager {
 
   setAgents(agents) {
     this.agents = agents;
-    this.roots = selectionRoots(agents);
+    this.roots = [...selectionRoots(agents), ...this.interactionRoots];
   }
 
   update() {
-    if (this.pointerInside) this.setHovered(this.hitTest());
+    if (!this.pointerInside) return;
+    const target = this.hitTestTarget();
+    this.setHovered(target?.kind === 'agent' ? target.id : null);
+    this.onHover(target);
+    this.canvas.style.cursor = target ? 'pointer' : 'default';
   }
 
   dispose() {

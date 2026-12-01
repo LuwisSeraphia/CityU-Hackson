@@ -221,3 +221,36 @@ test('starter bubbles seed an empty library once, preserve real notes and stay r
   assert.equal(userStore.addExamples({ automatic: true }), 0);
   assert.equal(userStore.documents.length, 1);
 });
+
+
+test('spatial category subscriptions track adds, edits, imports, renames and removals without inventing records', () => {
+  const storage = memory(), store = new KnowledgeStore(storage); let latest, events = 0;
+  const stop = store.subscribe(stats => { latest = stats; events++; });
+  const count = name => latest.find(category => category.name === name)?.count;
+  assert.deepEqual(latest.map(c => c.count), [0, 0, 0, 0, 0]);
+  const doc = store.add('植物观察', '叶片的光合作用', '自然知识');
+  assert.equal(count('自然知识'), 1);
+  store.update(doc.id, { category: '人文知识' });
+  assert.equal(count('自然知识'), 0); assert.equal(count('人文知识'), 1);
+  store.addZhihuLink('阅读书签', 'https://www.zhihu.com/question/1'); assert.equal(count('待整理'), 1);
+  store.renameCategory('人文知识', '阅读笔记'); assert.equal(count('阅读笔记'), 1); assert.equal(count('人文知识'), undefined);
+  store.removeCategory('阅读笔记'); assert.equal(count('待整理'), 2);
+  store.remove(doc.id); assert.equal(count('待整理'), 1);
+  assert.equal(latest.reduce((sum, c) => sum + c.count, 0), store.documents.length);
+  assert.deepEqual(new KnowledgeStore(storage).getCategoryStats(), latest);
+  const previous = events; stop(); store.add('更多资料', '正文'); assert.equal(events, previous);
+});
+
+test('wall subscriptions stay current when persistence fails, and both page modes respect the selected category', async () => {
+  const store = new KnowledgeStore({ getItem() { return null; }, setItem() { throw new Error('full'); } });
+  let latest; store.subscribe(stats => { latest = stats; });
+  store.add('叶片观察', '植物知识', '自然知识');
+  store.add('桌面整理', '生活知识', '生活常识');
+  assert.equal(store.persisted, false); assert.equal(latest.find(c => c.name === '自然知识').count, 1);
+  const { KnowledgePanel } = await import('../src/knowledge/KnowledgePanel.js');
+  for (const view of ['inspiration', 'library']) {
+    const context = { knowledge: store, category: '自然知识', query: '', view };
+    assert.deepEqual(KnowledgePanel.prototype.filtered.call(context).map(d => d.title), ['叶片观察']);
+    context.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);
+  }
+});

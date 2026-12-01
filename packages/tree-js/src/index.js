@@ -15,3 +15,5 @@ export { IdleWalkController } from './world/IdleWalkController.js';
 export { RaycastManager } from './interaction/RaycastManager.js';
 export { layoutWorldLabels } from './interaction/WorldLabelLayout.js';
 export { walkingRoute } from './world/WalkingRoute.js';
+
+export { KnowledgeWall, KNOWLEDGE_ZONES } from './world/KnowledgeWall.js';

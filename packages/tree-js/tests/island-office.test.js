@@ -12,7 +12,7 @@ const definitions = [
 
 function islandFixture(t) {
   const oldDocument = globalThis.document;
-  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, fillText() {} }) }) };
   const scene = new THREE.Scene(), office = new IslandOfficeScene(scene, definitions, () => {});
   t.after(() => { office.dispose(); globalThis.document = oldDocument; });
   return { scene, office };
@@ -57,7 +57,9 @@ test('island extends Office without changing workstation coordinates, states, re
   assert.equal(office.getSceneDescription().type, 'island-office');
   assert.equal(office.getSceneDescription().agents.length, 3);
   assert.ok(scene.children.includes(office.group));
-  assert.equal(office.library.backPanel.visible, false);
+  assert.equal(office.library.zones.size, 5);
+  assert.equal(office.library.position.z, -4.9);
+  assert.equal(office.library.pickupYaw, Math.PI);
 });
 
 test('coastal decoration is instanced, buffers are finite, wave animation reuses geometry, disposal releases the island', t => {
@@ -70,7 +72,7 @@ test('coastal decoration is instanced, buffers are finite, wave animation reuses
       assert.ok(o.geometry.attributes.position.array.every(Number.isFinite), o.name);
     }
   });
-  assert.equal(instances, 4);
+  assert.equal(instances, 9); // Four coastal batches plus five capped book batches.
   const waterGeometry = office.ocean.children[0].geometry;
   office.walkController.enabled = false;
   office.update(1); const time = office.ocean.time.value;
@@ -113,4 +115,51 @@ test('perspective world labels avoid each other and remain inside the canvas', (
       assert.ok(a.rect.right <= b.rect.left || a.rect.left >= b.rect.right || a.rect.bottom <= b.rect.top || a.rect.top >= b.rect.bottom);
     }
   }
+});
+
+
+test('knowledge zones use supplied counts, cap book instances, preserve empty sections and dispose updated labels', t => {
+  const { office } = islandFixture(t); const wall = office.library;
+  const stats = [...wall.zones.keys()].map((name, index) => ({ name, count: index === 0 ? 120 : index }));
+  const human = wall.zones.get('人文知识'); let released = 0;
+  human.label.material.map.addEventListener('dispose', () => released++);
+  wall.syncCategories(stats);
+  assert.equal(released, 1);
+  assert.equal(human.count, 120); assert.equal(human.books.count, 16);
+  assert.ok(human.books.boundingSphere.radius > 0);
+  const sameTexture = human.label.material.map; wall.syncCategories(stats);
+  assert.equal(human.label.material.map, sameTexture, 'unchanged data never rebuilds label textures');
+  wall.selectCategory('自然知识'); wall.setHoveredCategory('人文知识');
+  assert.equal(wall.selectedCategory, '自然知识'); assert.ok(human.accent.emissiveIntensity > 0);
+  wall.syncCategories([{ name: '自然知识', count: 0 }, { name: '自定义分区', count: 10 }]);
+  assert.equal(wall.zones.get('自然知识').books.count, 0);
+  assert.equal(human.count, 0); assert.equal(human.group.userData.interaction, null);
+  assert.equal(wall.zones.get('自然知识').available, true);
+  assert.equal(wall.selectedCategory, '自然知识');
+  wall.syncCategories([]); assert.equal(wall.selectedCategory, null);
+});
+
+test('all five wall zones are raycast entrances, hover independently, and camera drags do not open pages', t => {
+  const { office } = islandFixture(t); const wall = office.library;
+  wall.syncCategories([...wall.zones.keys()].map(name => ({ name, count: 2 })));
+  const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
+  camera.position.set(0, 2.9, 8); camera.lookAt(0, 2.9, -4.9); camera.updateMatrixWorld();
+  const handlers = {}; const selections = []; let hovered;
+  const canvas = { style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 1000 }), addEventListener: (n, fn) => { handlers[n] = fn; }, removeEventListener: n => delete handlers[n] };
+  const interaction = new RaycastManager(canvas, camera, office.agents, id => selections.push({ agent: id }), {
+    interactionRoots: wall.interactionRoots, onInteract: target => selections.push(target), onHover: target => { hovered = target; wall.setHoveredCategory(target?.categoryId); },
+  });
+  for (const name of wall.zones.keys()) {
+    const p = wall.getCategoryAnchor(name).project(camera);
+    const event = { clientX: (p.x + 1) * 500, clientY: (1 - p.y) * 500, pointerId: 1 };
+    handlers.pointermove(event); interaction.update();
+    assert.equal(hovered.categoryId, name); assert.equal(canvas.style.cursor, 'pointer');
+    handlers.pointerdown(event); handlers.click(event);
+    assert.deepEqual(selections.at(-1), { kind: 'knowledge', categoryId: name });
+    const before = selections.length;
+    handlers.pointerdown(event); handlers.pointermove({ ...event, clientX: event.clientX + 30 }); handlers.click({ ...event, clientX: event.clientX + 30 });
+    assert.equal(selections.length, before);
+  }
+  handlers.pointerleave(); assert.equal(wall.hoveredCategory, null);
+  interaction.dispose(); assert.deepEqual(Object.keys(handlers), []);
 });

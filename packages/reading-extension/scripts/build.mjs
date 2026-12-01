@@ -1,0 +1,23 @@
+import { build } from 'esbuild';
+import { cp, mkdir, rm, readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const out = `${root}dist`;
+await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: true });
+await Promise.all([
+  build({ entryPoints: [`${root}src/content.js`], outfile: `${out}/content.js`, bundle: true, format: 'iife', platform: 'browser', target: 'chrome110' }),
+  build({ entryPoints: [`${root}src/background.js`, `${root}src/popup.js`], outdir: out, bundle: true, format: 'esm', platform: 'browser', target: 'chrome110' }),
+  ...['manifest.json', 'popup.html', 'popup.css'].map(name => cp(`${root}${name}`, `${out}/${name}`)),
+]);
+const manifest = JSON.parse(await readFile(`${out}/manifest.json`, 'utf8'));
+if (manifest.manifest_version !== 3 || JSON.stringify(manifest.permissions) !== '["storage"]' || manifest.host_permissions?.length) throw new Error('Unexpected Phase 2 permissions');
+console.log(`Built MV3 extension: ${out}\nSite access: ${manifest.content_scripts[0].matches.join(', ')}\nNo backend requests or persistent article storage in Phase 2.`);
+
+// Ship only compiled extension files; no source tree, model, credentials or test data.
+const publicDirectory = fileURLToPath(new URL('../../../public/', import.meta.url));
+await mkdir(publicDirectory, { recursive: true });
+const archive = `${publicDirectory}reading-extension.zip`;
+await rm(archive, { force: true });
+execFileSync('zip', ['-q', '-r', archive, '.'], { cwd: out });
+console.log('Generated local installation download: public/reading-extension.zip');

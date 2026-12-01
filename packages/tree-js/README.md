@@ -64,7 +64,7 @@ office.sync({ agents, selectedId: null });
 | 帧循环、暂停、速度 | `src/core/AnimationLoop.js` |
 | 办公室、咖啡角、植物 | `src/world/Office.js` |
 | 角色外形和状态动作 | `src/world/Agent.js` |
-| 桌椅、书墙 | `src/world/Desk.js`、`src/world/LibraryWall.js` |
+| 桌椅、经典书架、岛屿知识墙 | `src/world/Desk.js`、`LibraryWall.js`、`KnowledgeWall.js` |
 | 走动间隔、路线、速度 | `src/world/IdleWalkController.js`、`WalkingRoute.js`、`BookTrip.js` |
 | 点击、悬停、拖动判断 | `src/interaction/RaycastManager.js` |
 | 独立演示和角色坐标 | `examples/main.js` |
@@ -121,3 +121,24 @@ office.agents.get('browser').playGesture('Wave', { facingYaw: 0 });
 动作验证会对三个工位逐个采样，检查挥手时位置和椅子保持不变、自由走动暂停后恢复，以及取书路线上的模型包围盒与桌椅、书墙的间隔和椅子复位。该避让路径针对当前固定办公室布局；调整工位或家具尺寸后，需要重新检查路径。
 
 办公室演示默认开启自动走动，可通过“自动走动”开关关闭。关闭开关后，已在途的角色会完成行程，不会瞬移。
+
+
+## 岛屿知识墙接入
+
+主应用使用 `IslandOfficeScene` 的后墙五区 `KnowledgeWall`；独立的 `Office` 仍保留原来的 `LibraryWall` 默认值。知识墙不读取浏览器存储或后端：宿主通过 `office.library.syncCategories([{ name, count }])` 提供当前分类统计。未收到统计前显示载入状态；数量为零时没有书籍；已移除分类的入口禁用；每区最多 16 个实例，仅做轻量空间表达。
+
+`KnowledgeStore.subscribe` 由主应用订阅，添加、导入、编辑分类或移除资料时同步墙体。`KnowledgePanel.openCategory(name)` 复用现有页面，在两个展示模式中保留分类筛选。
+
+```js
+const picking = new RaycastManager(canvas, camera, office.agents, onSelectAgent, {
+  interactionRoots: office.library.interactionRoots,
+  onInteract: ({ kind, categoryId }) => {
+    if (kind === 'knowledge') openExistingKnowledgePage(categoryId);
+  },
+  onHover: target => office.library.setHoveredCategory(target?.categoryId),
+});
+office.library.syncCategories(categoryStats);
+office.library.selectCategory(selectedCategory);
+```
+
+`getCategoryAnchor(name)` 返回标题的世界坐标，供后续标签或文档入口使用。`destination` / `pickupYaw` 保持原取书接口；右侧过道通向后墙。`getSceneDescription().knowledgeWall` 提供分类名称与取书点，不启动物理引擎或 RAG 请求。墙面标签纹理仅在统计变化时重建，旧纹理随即释放；场景卸载由 `office.dispose()` 统一释放。

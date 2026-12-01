@@ -17,9 +17,9 @@ export class OfficeBuilding extends THREE.Group {
     for (const x of [-5.5, -1.85, 1.85, 5.5]) box('Window mullion', [.10, 3.35, .12], [x, 1.675, -5.4], frame);
     box('Rear window header', [11.25, .12, .16], [0, 3.32, -5.4], frame);
     for (const x of [-3.67, 0, 3.67]) box('Rear glazing', [3.5, 2.5, .03], [x, 1.94, -5.4], glass);
-    box('Floating rear canopy', [11.6, .16, 1.65], [0, 3.5, -4.8], plaster);
-    for (const x of [-5.48, 5.48]) box('Canopy timber post', [.16, 3.45, .16], [x, 1.725, -4.05], timber);
-    box('Canopy fascia', [11.6, .12, .09], [0, 3.43, -3.96], timber);
+    box('Floating rear canopy', [11.6, .16, .55], [0, 3.5, -5.35], plaster);
+    for (const x of [-5.48, 5.48]) box('Canopy timber post', [.16, 3.45, .16], [x, 1.725, -5.13], timber);
+    box('Canopy fascia', [11.6, .12, .09], [0, 3.43, -5.06], timber);
     // Deck edge and a low, broad beach-facing step; no collision in Agent aisles.
     box('Deck edge', [11.5, .14, .12], [0, -.11, 6.91], timber);
     box('Beach entry step', [3.3, .09, .65], [-.4, -.145, 7.2], plaster);

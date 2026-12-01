@@ -5,7 +5,7 @@ export class PerspectiveCameraController {
   constructor() {
     this.camera = new THREE.PerspectiveCamera(40, 1, .1, 180);
     this.target = new THREE.Vector3(0, .6, .7);
-    this.homeDirection = new THREE.Vector3(19, 19, 25).normalize();
+    this.homeDirection = new THREE.Vector3(12, 19, 29).normalize();
     this.baseDistance = 36;
     this.camera.position.copy(this.target).addScaledVector(this.homeDirection, this.baseDistance);
     this.camera.lookAt(this.target);
