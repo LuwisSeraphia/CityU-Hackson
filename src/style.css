@@ -45,7 +45,7 @@ button:disabled {
   opacity:.35
 }
 
-button:not(:disabled):hover {
+button:not(:disabled):where(:not(.knowledge-atlas *)):hover {
   background-color:#eaedf0
 }
 

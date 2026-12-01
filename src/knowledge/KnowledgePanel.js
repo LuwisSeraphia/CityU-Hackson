@@ -36,7 +36,7 @@ export class KnowledgePanel {
     });
     this.root = document.createElement('section');
     this.root.className = 'knowledge-page'; this.root.hidden = true;
-    this.root.setAttribute('aria-label', '知识书墙');
+    this.root.setAttribute('aria-label', 'Knowledge Atlas');
     Object.defineProperty(this.root, 'open', { get: () => !this.root.hidden });
     this.root.close = () => this.close();
     document.querySelector('.app-shell').append(this.root);
@@ -44,7 +44,7 @@ export class KnowledgePanel {
   open(mode = 'all', readingId, view = 'graph') {
     this.stopReading();
     this.previousFocus = document.activeElement;
-    this.root.setAttribute('aria-label', mode === 'zhihu' ? '阅读角' : '知识书墙');
+    this.root.setAttribute('aria-label', mode === 'zhihu' ? '阅读角' : 'Knowledge Atlas');
     this.mode = mode; this.editor = null; this.selectedId = null;
     if (mode === 'zhihu') {
       this.readingId = readingId ?? null;
@@ -78,7 +78,7 @@ export class KnowledgePanel {
   }
   color(category) { return categoryColor(category, Math.max(0, this.knowledge.categories.indexOf(category))); }
   options(value) { return this.knowledge.categories.map(c => `<option ${c === value ? 'selected' : ''}>${escapeText(c)}</option>`).join(''); }
-  persistNotice() { if (!this.knowledge.persisted) this.notify('浏览器存储不可用，修改仅保留在本次会话'); }
+  persistNotice() { if (!this.knowledge.persisted) this.notify('Storage is unavailable. Changes last for this session only.'); }
   render() {
     this.atlasTransition?.cancel();
     cancelAnimationFrame(this.crystalFrame);
@@ -94,37 +94,37 @@ export class KnowledgePanel {
     this.root.dataset.atlasMode = this.view;
     this.root.innerHTML = `
       <header class="knowledge-header atlas-header">
-        <div class="atlas-title"><h1 aria-label="知识书墙">Knowledge Atlas <span>${this.knowledge.documents.length} 份收藏</span></h1></div>
+        <div class="atlas-title"><h1 aria-label="Knowledge Atlas">Knowledge Atlas <span>${this.knowledge.documents.length} entries</span></h1></div>
         <div class="atlas-actions">
           <details class="atlas-categories">
-            <summary class="atlas-icon" aria-label="知识分区" title="知识分区">${symbols.filter}</summary>
-            <div class="knowledge-categories atlas-menu" aria-label="知识分区"></div>
+            <summary class="atlas-icon" aria-label="Shelves" title="Shelves">${symbols.filter}</summary>
+            <div class="knowledge-categories atlas-menu" aria-label="Shelves"></div>
           </details>
-          <button data-import class="atlas-icon" aria-label="导入 TXT 或 Markdown" title="导入">${symbols.import}</button>
-          <button data-desk type="button" class="atlas-icon" aria-label="知识书桌" title="知识书桌" aria-pressed="false">${symbols.pen}</button>
-          <div class="knowledge-modes" role="group" aria-label="知识展示模式">
+          <button data-import class="atlas-icon" aria-label="Import text or Markdown" title="Import">${symbols.import}</button>
+          <button data-desk type="button" class="atlas-icon" aria-label="Writing desk" title="Writing desk" aria-pressed="false">${symbols.pen}</button>
+          <div class="knowledge-modes" role="group" aria-label="Atlas views">
             ${['graph', 'library'].map(v => {
-              const label = v === 'graph' ? '知识图谱' : '图书馆';
+              const label = v === 'graph' ? 'Knowledge graph' : 'Library';
               return `<button type="button" data-view="${v}" aria-label="${label}" aria-pressed="${this.view === v}" title="${label}">${symbols[v]}</button>`;
             }).join('')}
           </div>
-          <button data-close class="atlas-icon atlas-exit" aria-label="返回办公室" title="返回办公室">×</button>
+          <button data-close class="atlas-icon atlas-exit" aria-label="Return to office" title="Return to office">×</button>
         </div>
       </header>
       <div class="knowledge-body">
         <div class="knowledge-main"><div class="knowledge-view"></div></div>
         <div class="atlas-reader-veil" aria-hidden="true"></div>
-        <aside class="knowledge-detail" hidden aria-label="知识详情"></aside>
+        <aside class="knowledge-detail" hidden aria-label="Entry details"></aside>
       </div>
-      <button type="button" class="atlas-crystal" data-open-crystal aria-expanded="false" aria-controls="atlas-search-tray" aria-label="打开知识搜索" title="搜索知识"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
+      <button type="button" class="atlas-crystal" data-open-crystal aria-expanded="false" aria-controls="atlas-search-tray" aria-label="Open search" title="Search the atlas"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
       <section class="atlas-search-tray" id="atlas-search-tray" aria-labelledby="atlas-search-title" hidden>
-        <header><h2 id="atlas-search-title">搜索知识</h2><button type="button" class="atlas-icon" data-close-crystal aria-label="收起搜索面板">×</button></header>
+        <header><h2 id="atlas-search-title">Search the atlas</h2><button type="button" class="atlas-icon" data-close-crystal aria-label="Close search">×</button></header>
         <form class="atlas-search-form" role="search">
-          <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="搜索知识" placeholder="标题、正文或标签" value="${escapeText(this.query)}"></label>
-          <button type="submit" class="knowledge-primary">查看结果</button>
+          <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="Search the atlas" placeholder="Title, text or tag" value="${escapeText(this.query)}"></label>
+          <button type="submit" class="knowledge-primary">View results</button>
         </form>
-        <details class="atlas-partner-search"><summary>让伙伴帮你查找资料</summary>
-          <form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form>
+        <details class="atlas-partner-search"><summary>Search with an agent</summary>
+          <form class="workspace-form" id="knowledge-search"><label>Agent<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>Query<input name="query" required maxlength="240" placeholder="What would you like to find?"></label><button class="knowledge-primary">Find entries</button></form>
         </details>
         <div class="knowledge-results" aria-live="polite"></div>
       </section>
@@ -135,7 +135,7 @@ export class KnowledgePanel {
     const setSearchOpen = open => {
       tray.hidden = !open;
       crystal.setAttribute('aria-expanded', String(open));
-      crystal.setAttribute('aria-label', open ? '收起知识搜索' : '打开知识搜索');
+      crystal.setAttribute('aria-label', open ? 'Close search' : 'Open search');
       if (open) {
         tray.querySelector('.atlas-partner-search').open = false;
         search.focus({ preventScroll: true });
@@ -256,7 +256,7 @@ export class KnowledgePanel {
     const target = this.root.querySelector('.knowledge-categories');
     if (this.category && !this.knowledge.categories.includes(this.category)) this.category = '';
     this.onCategoryChange?.(this.category);
-    target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">全部 <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}`;
+    target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">All shelves <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}`;
     const menu = target.closest('details');
     target.querySelectorAll('[data-category]').forEach(button => button.onclick = () => {
       this.category = button.dataset.category;
@@ -281,12 +281,12 @@ export class KnowledgePanel {
     this.graph = null;
     const docs = this.filtered();
     const categoryControl = this.root.querySelector('.atlas-categories summary');
-    const categoryLabel = this.category ? `知识分区：${this.category}` : '知识分区';
+    const categoryLabel = this.category ? `Shelf · ${this.category}` : 'Shelves';
     categoryControl.setAttribute('aria-label', categoryLabel);
     categoryControl.title = categoryLabel;
     categoryControl.closest('details').classList.toggle('is-filtered', Boolean(this.category));
     if (this.view === 'desk') {
-      target.innerHTML = '<section class="atlas-writing-desk" aria-label="知识书桌"><h2>书桌</h2></section>';
+      target.innerHTML = '<section class="atlas-writing-desk" aria-label="Writing desk"><h2>Writing desk</h2></section>';
       mountWritingDesk(target.firstElementChild, editor => {
         this.editor = editor;
         this.selectedId = null;
@@ -295,10 +295,10 @@ export class KnowledgePanel {
       return;
     }
     if (!docs.length) {
-      target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? '没有匹配的知识' : '给好奇心留一个位置'}</h2><p>${this.query ? '换个关键词，或查看其他分区。' : '添加第一份知识，让它在这里慢慢生长。'}</p><button class="knowledge-primary" data-empty-add>＋ 添加知识</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>加载示例知识</button>' : ''}</div>`;
+      target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? 'No matching entries' : 'Your collection starts here'}</h2><p>${this.query ? 'Try another keyword or shelf.' : 'Add your first entry.'}</p><button class="knowledge-primary" data-empty-add>Add entry</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>Load sample entries</button>' : ''}</div>`;
       target.querySelector('[data-empty-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
       const examples = target.querySelector('[data-examples]');
-      if (examples) examples.onclick = () => { const count = this.knowledge.addExamples(); this.query = ''; this.graphTag = null; this.category = ''; this.render(); this.persistNotice(); this.notify(`已添加 ${count} 份示例知识，可以自由编辑或删除`); };
+      if (examples) examples.onclick = () => { const count = this.knowledge.addExamples(); this.query = ''; this.graphTag = null; this.category = ''; this.render(); this.persistNotice(); this.notify(`Added ${count} sample entries.`); };
       return;
     }
     if (this.view === 'graph') {
@@ -325,7 +325,7 @@ export class KnowledgePanel {
       return;
     }
     const categories = this.category ? [this.category] : this.knowledge.categories;
-    target.innerHTML = `<div class="atlas-library"><header class="atlas-library-header"><h2>图书馆</h2><span>${docs.length} 份知识</span></header>
+    target.innerHTML = `<div class="atlas-library"><header class="atlas-library-header"><h2>Library</h2><span>${docs.length} entries</span></header>
       <div class="library-shelves atlas-shelves">${categories.map((category, index) => {
         const items = docs.filter(doc => doc.category === category);
         if (this.query && !items.length) return '';
@@ -334,7 +334,7 @@ export class KnowledgePanel {
           <div class="atlas-bookcase">
             <div class="atlas-books">${items.map((doc, bookIndex) => `<button type="button" class="atlas-book" data-doc="${escapeText(doc.id)}" aria-label="${escapeText(doc.title)}" style="--book-style:${bookIndex % 4}">
               <span class="atlas-book-model" aria-hidden="true"><span class="atlas-book-spine">${escapeText(doc.title)}</span><i class="atlas-book-cover"></i><i class="atlas-book-pages"></i></span>
-            </button>`).join('') || '<p class="category-empty">这个分区暂无收藏</p>'}</div>
+            </button>`).join('') || '<p class="category-empty">This shelf is empty.</p>'}</div>
           </div>
         </section>`;
       }).join('')}</div></div>`;
@@ -359,36 +359,37 @@ export class KnowledgePanel {
     for (const element of this.root.querySelectorAll('.knowledge-main, .atlas-header, .atlas-crystal, .atlas-search-tray')) element.inert = reading;
     target.hidden = !doc && !this.editor;
     this.root.classList.toggle('has-detail', !target.hidden);
+    target.classList.toggle('atlas-paper-form', Boolean(this.editor));
     if (target.hidden) return;
-    const close = '<button data-detail-close class="detail-close" aria-label="关闭详情">×</button>';
+    const close = '<button data-detail-close class="detail-close" aria-label="Close details">×</button>';
     target.scrollTop = 0;
     if (this.editor === 'categories') {
-      target.innerHTML = `${close}<small class="knowledge-eyebrow">MAKE ROOM FOR IDEAS</small><h2>整理你的分区</h2><p class="detail-muted">重命名会同步更新资料。删除分区后，资料移至待整理。</p><div class="category-edit-list">${this.knowledge.categories.map((c, i) => `<form data-rename="${i}"><input aria-label="分区名称" value="${escapeText(c)}" maxlength="30" required ${c === '待整理' ? 'disabled' : ''}><button ${c === '待整理' ? 'disabled' : ''}>保存</button><button type="button" data-delete-category="${i}" aria-label="删除${escapeText(c)}分区" ${c === '待整理' ? 'disabled' : ''}>×</button></form>`).join('')}</div><form data-new-category class="workspace-form"><label>新分区<input name="name" maxlength="30" placeholder="例如：旅行见闻" required></label><button class="knowledge-primary">＋ 新增分区</button></form>`;
+      target.innerHTML = `${close}<small class="knowledge-eyebrow">ARCHIVE</small><h2>Manage shelves</h2><p class="detail-muted">Renaming a shelf updates its entries. Removing it moves them to 待整理.</p><div class="category-edit-list">${this.knowledge.categories.map((c, i) => `<form data-rename="${i}"><input aria-label="Shelf name" value="${escapeText(c)}" maxlength="30" required ${c === '待整理' ? 'disabled' : ''}><button ${c === '待整理' ? 'disabled' : ''}>Save</button><button type="button" data-delete-category="${i}" aria-label="Remove shelf ${escapeText(c)}" ${c === '待整理' ? 'disabled' : ''}>×</button></form>`).join('')}</div><form data-new-category class="workspace-form"><label>New shelf<input name="name" maxlength="30" placeholder="e.g. Field notes" required></label><button class="knowledge-primary">Add shelf</button></form>`;
       target.querySelectorAll('[data-rename]').forEach(f => f.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const old = this.knowledge.categories[Number(f.dataset.rename)]; const next = f.querySelector('input').value; this.knowledge.renameCategory(old, next); if (this.category === old) this.category = next.trim(); this.refresh(); }); });
       target.querySelectorAll('[data-delete-category]').forEach(b => b.onclick = () => this.tryAction(() => { const c = this.knowledge.categories[Number(b.dataset.deleteCategory)]; this.knowledge.removeCategory(c); if (this.category === c) this.category = ''; this.refresh(); }));
       target.querySelector('[data-new-category]').onsubmit = e => { e.preventDefault(); this.tryAction(() => { this.knowledge.addCategory(new FormData(e.target).get('name')); this.refresh(); }); };
     } else if (this.editor) {
-      target.innerHTML = `${close}<small class="knowledge-eyebrow">COLLECT SOMETHING GOOD</small><h2>${doc ? '编辑知识' : '一份新的发现'}</h2><form class="workspace-form" id="knowledge-add"><label>资料名称<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>知识正文<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>所属分区<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>✧ 本地分类建议</button><button type="button" data-ai>✦ AI 识别分区</button></div><p class="classification-status" role="status">AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。</p><label>标签 · 用逗号分隔<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感, 阅读"></label><div class="classification-actions"><button type="button" data-suggest-tags>建议标签</button></div><div data-tag-suggestions class="knowledge-tag-suggestions"></div><p class="classification-status" role="status" data-tag-status>根据标题和前 6000 字正文匹配已有标签，点击建议后加入。</p><button class="knowledge-primary" type="submit">${doc ? '保存修改' : '放入书墙'} ↗</button></form>`;
+      target.innerHTML = `${close}<small class="knowledge-eyebrow">MANUSCRIPT</small><h2>${doc ? 'Edit entry' : 'New entry'}</h2><form class="workspace-form" id="knowledge-add"><label>Title<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>Contents<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>Shelf<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>Suggest shelf</button><button type="button" data-ai>Ask AI</button></div><p class="classification-status" role="status">AI sends the title and first 6,000 characters to your configured model. Review its shelf suggestion before saving.</p><label>Tags, separated by commas<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="e.g. ideas, reading"></label><div class="classification-actions"><button type="button" data-suggest-tags>Suggest tags</button></div><div data-tag-suggestions class="knowledge-tag-suggestions"></div><p class="classification-status" role="status" data-tag-status>Find existing tags in the title and first 6,000 characters. Select a suggestion to add it.</p><button class="knowledge-primary" type="submit">${doc ? 'Save changes' : 'Save entry'} ↗</button></form>`;
       const form = target.querySelector('form');
       if (doc?.structuredBlocks) form.elements.text.readOnly = true;
       form.querySelector('[data-suggest-tags]').onclick = () => this.suggestTags(form);
-      form.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const data = Object.fromEntries(new FormData(form)); const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags); this.selectedId = saved.id; this.editor = null; this.category = saved.category; this.query = ''; this.graphTag = null; this.graphPage = 0; this.render(); this.notify('已保存到知识书墙'); }); };
-      target.querySelector('[data-suggest]').onclick = () => { const data = new FormData(form); this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), '本地关键词建议，可手动调整。'); };
+      form.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const data = Object.fromEntries(new FormData(form)); const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags); this.selectedId = saved.id; this.editor = null; this.category = saved.category; this.query = ''; this.graphTag = null; this.graphPage = 0; this.render(); this.notify('Entry saved.'); }); };
+      target.querySelector('[data-suggest]').onclick = () => { const data = new FormData(form); this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), 'Suggested from keywords. You can choose a different shelf.'); };
       target.querySelector('[data-ai]').onclick = async e => {
         const button = e.currentTarget; const data = new FormData(form);
-        if (!String(data.get('title')).trim() && !String(data.get('text')).trim()) { target.querySelector('.classification-status').textContent = '先填写标题或正文，再识别分区。'; return; }
-        button.disabled = true; target.querySelector('.classification-status').textContent = '正在识别分区…';
+        if (!String(data.get('title')).trim() && !String(data.get('text')).trim()) { target.querySelector('.classification-status').textContent = 'Enter a title or some text first.'; return; }
+        button.disabled = true; target.querySelector('.classification-status').textContent = 'Finding a shelf…';
         try {
           const response = await fetch('/api/knowledge/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: data.get('title'), text: String(data.get('text')).slice(0, 6000), categories: this.knowledge.categories }), signal: AbortSignal.timeout(55000) });
           const result = await response.json().catch(() => null);
-          if (!response.ok) throw new Error(result?.error?.message || 'AI 服务尚未就绪，请配置并启动后端；也可以使用本地分类建议。');
-          if (typeof result?.category !== 'string' || !result.category.trim()) throw new Error('AI 未返回有效分区，请重试。');
-          if (form.isConnected) this.setSuggestion(form, result.category.trim().slice(0, 30), 'AI 已建议分区，保存知识时生效。');
-        } catch (error) { if (form.isConnected) target.querySelector('.classification-status').textContent = error.name === 'TimeoutError' ? 'AI 响应超时，可以重试或使用本地建议。' : error.message; }
+          if (!response.ok) throw new Error(result?.error?.message || 'AI is unavailable. Try the local shelf suggestion.');
+          if (typeof result?.category !== 'string' || !result.category.trim()) throw new Error('No shelf suggestion was returned. Try again.');
+          if (form.isConnected) this.setSuggestion(form, result.category.trim().slice(0, 30), 'Review the suggested shelf, then save the entry.');
+        } catch (error) { if (form.isConnected) target.querySelector('.classification-status').textContent = error.name === 'TimeoutError' ? 'AI timed out. Retry or use the local suggestion.' : error.message; }
         finally { button.disabled = false; }
       };
     } else if (doc) {
-      target.innerHTML = `${close}<small class="detail-category" style="color:${this.color(doc.category)}">${escapeText(doc.category)} / ${doc.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}</small><h2>${escapeText(doc.title)}</h2><div class="detail-tags">${doc.tags.map(t => `<span># ${escapeText(t)}</span>`).join('')}</div><small class="detail-muted">${doc.isExample ? '示例知识 · ' : ''}${doc.text.length} 字 · 已保存于本浏览器</small><div class="knowledge-reading">${escapeText(doc.text || '这份收藏仅保存了链接，可以打开原文阅读。')}</div>${this.sourceLink(doc.sourceUrl)}<div class="detail-actions"><button data-edit class="knowledge-secondary">编辑知识</button><button data-remove class="knowledge-danger">移除资料</button></div><div class="delete-confirm" hidden><p>确定移除这份资料？此操作无法撤销。</p><button data-confirm-remove class="knowledge-danger">确定移除</button><button data-cancel-remove>保留</button></div>`;
+      target.innerHTML = `${close}<small class="detail-category" style="color:${this.color(doc.category)}">${escapeText(doc.category)} / ${doc.kind === 'zhihu' ? 'Zhihu bookmark' : 'Note'}</small><h2>${escapeText(doc.title)}</h2><div class="detail-tags">${doc.tags.map(t => `<span># ${escapeText(t)}</span>`).join('')}</div><small class="detail-muted">${doc.isExample ? 'Sample · ' : ''}${doc.text.length} characters · Saved locally</small><div class="knowledge-reading">${escapeText(doc.text || 'Open the source to read this bookmark.')}</div>${this.sourceLink(doc.sourceUrl)}<div class="detail-actions"><button data-edit class="knowledge-secondary">Edit entry</button><button data-remove class="knowledge-danger">Remove entry</button></div><div class="delete-confirm" hidden><p>Permanently remove this entry?</p><button data-confirm-remove class="knowledge-danger">Remove</button><button data-cancel-remove>Keep</button></div>`;
       if (reading) {
         const titlePage = document.createElement('section');
         titlePage.className = 'atlas-title-leaf';
@@ -431,9 +432,9 @@ export class KnowledgePanel {
       if (vocabulary.size >= 160) break;
     }
     target.replaceChildren();
-    if (!vocabulary.size) { status.textContent = '先为一些知识添加标签，供后续整理时复用。'; return; }
+    if (!vocabulary.size) { status.textContent = 'Add tags to an entry first to build your vocabulary.'; return; }
     button.disabled = true;
-    status.textContent = '正在匹配已有标签…';
+    status.textContent = 'Finding matching tags…';
     const title = form.elements.title.value;
     const text = form.elements.text.value.slice(0, 6000);
     try {
@@ -443,30 +444,30 @@ export class KnowledgePanel {
       }, AbortSignal.timeout(6000));
       if (!form.isConnected) return;
       if (title !== form.elements.title.value || text !== form.elements.text.value.slice(0, 6000)) {
-        status.textContent = '内容已修改，请重新获取标签建议。';
+        status.textContent = 'The entry has changed. Request fresh suggestions.';
         return;
       }
-      status.textContent = suggestions.length ? '点击建议加入标签，再保存知识。' : '没有可添加的匹配标签。';
+      status.textContent = suggestions.length ? 'Select a tag, then save the entry.' : 'No matching tags to add.';
       for (const { label, matched_in } of suggestions) {
         const option = document.createElement('button');
         option.type = 'button';
         option.textContent = `＋ ${label} · ${matched_in}`;
         option.onclick = () => {
           const tags = readTags();
-          if (tags.length >= 8) { status.textContent = '最多保存 8 个标签。'; return; }
+          if (tags.length >= 8) { status.textContent = 'Use up to eight tags.'; return; }
           if (!tags.some(tag => graphTagKey(tag) === graphTagKey(label))) {
             const next = [...tags, label].join(', ');
-            if (next.length > input.maxLength) { status.textContent = '标签总长度已达上限。'; return; }
+            if (next.length > input.maxLength) { status.textContent = 'Tag length limit reached.'; return; }
             input.value = next;
           }
           option.remove();
-          status.textContent = '标签已加入表单，保存知识后生效。';
+          status.textContent = 'Tag added. Save the entry to keep it.';
           input.focus();
         };
         target.append(option);
       }
     } catch {
-      if (form.isConnected) status.textContent = '标签建议服务暂不可用，可以手动填写。';
+      if (form.isConnected) status.textContent = 'Suggestions are unavailable. You can still enter tags.';
     } finally { button.disabled = false; }
   }
   setSuggestion(form, category, message) {
@@ -475,14 +476,14 @@ export class KnowledgePanel {
     select.value = category;
     form.querySelector('.classification-status').textContent = message;
   }
-  refresh() { this.persistNotice(); const total = this.root.querySelector('.knowledge-header h1 span'); if (total) total.textContent = `${this.knowledge.documents.length} 份收藏`; this.renderCategories(); this.renderView(); this.renderDetail(); }
+  refresh() { this.persistNotice(); const total = this.root.querySelector('.knowledge-header h1 span'); if (total) total.textContent = `${this.knowledge.documents.length} entries`; this.renderCategories(); this.renderView(); this.renderDetail(); }
   tryAction(action) { try { action(); this.persistNotice(); } catch (error) { this.notify(error.message); } }
   importFiles() {
     const input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.accept = '.txt,.md,text/plain,text/markdown';
     input.onchange = async () => {
       for (const file of input.files) {
         try {
-          if (file.size > 400000) throw new Error(`${file.name} 过大，请控制在 400KB 内`);
+          if (file.size > 400000) throw new Error(`${file.name} exceeds the 400 KB limit.`);
           const text = await file.text(); this.knowledge.add(file.name, text, this.category || suggestCategory(file.name, text));
         } catch (error) { this.notify(error.message); }
       }
@@ -684,14 +685,15 @@ export class KnowledgePanel {
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return '';
-      return `<a href="${escapeText(parsed.href)}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>`;
+      return `<a href="${escapeText(parsed.href)}" target="_blank" rel="noopener noreferrer">${this.mode === 'zhihu' ? '打开原文' : 'Open source'} ↗</a>`;
     } catch { return ''; }
   }
   showResults(hits) {
     this.lastHits = hits;
     const results = this.root.querySelector('.knowledge-results');
     if (!results) return;
-    results.innerHTML = '<h3>最近检索来源</h3>' + hits.map((h, i) => `<article><strong>[${i + 1}] ${escapeText(h.title)} · 第 ${h.offset + 1} 字起</strong><p>${escapeText(h.excerpt)}</p>${this.sourceLink(h.sourceUrl)}</article>`).join('');
+    const english = this.mode !== 'zhihu';
+    results.innerHTML = `<h3>${english ? 'Recent sources' : '最近检索来源'}</h3>` + hits.map((h, i) => `<article><strong>[${i + 1}] ${escapeText(h.title)} · ${english ? `Character ${h.offset + 1}` : `第 ${h.offset + 1} 字起`}</strong><p>${escapeText(h.excerpt)}</p>${this.sourceLink(h.sourceUrl)}</article>`).join('');
   }
   dispose() { this.readingLauncher?.dispose(); this.close(); this.root.remove(); }
 }

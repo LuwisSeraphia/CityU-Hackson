@@ -31,7 +31,7 @@ function model() {
 export function mountWritingDesk(host, openEditor) {
   const stage = document.createElement('div');
   stage.className = 'atlas-desk-stage';
-  for (const [action, label] of [['categories', '管理知识库'], ['new', '新增知识点']]) {
+  for (const [action, label] of [['categories', 'Manage shelves'], ['new', 'New entry']]) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'atlas-desk-object';
