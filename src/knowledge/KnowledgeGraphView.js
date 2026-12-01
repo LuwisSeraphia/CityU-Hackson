@@ -20,7 +20,7 @@ export function layoutKnowledgeNodes(nodes, documents) {
     const ring = radius * Math.sqrt(1 - y * y);
     return { x: ring * Math.cos(angle), y: radius * y, z: ring * Math.sin(angle) };
   });
-  const initialView = orientation(true);
+  const initialView = orientation;
   const projected = new Map(sites.map(site => [site, projectSpace(site, initialView.yaw, initialView.pitch, 1)]));
   const occupied = [];
   const points = new Map();
@@ -66,17 +66,16 @@ function displayLabel(node, document) {
   return chars.length > length ? chars.slice(0, length - 1).join('') + '…' : label;
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-const orientation = spatial => spatial ? { yaw: -0.38, pitch: 0.28, depth: 1 } : { yaw: 0, pitch: 0, depth: 0 };
+const orientation = { yaw: -0.38, pitch: 0.28, depth: 1 };
 
 export class KnowledgeGraphView {
-  constructor(root, docs, page, { openDocument, turnPage, filterTag, spatial = false }) {
+  constructor(root, docs, page, { openDocument, turnPage, filterTag }) {
     this.root = root;
     this.documents = new Map(docs.map(doc => [doc.id, doc]));
     this.openDocument = openDocument;
     this.filterTag = filterTag;
     this.abort = new AbortController();
-    this.spatial = spatial;
-    this.camera = { x: 0, y: 0, scale: 1, ...orientation(spatial) };
+    this.camera = { x: 0, y: 0, scale: 1, ...orientation };
     this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const visible = docs.slice(page * graphPageSize, (page + 1) * graphPageSize);
     const pages = Math.ceil(docs.length / graphPageSize);
@@ -174,7 +173,6 @@ export class KnowledgeGraphView {
       button.onblur = () => this.clearPreview();
       button.addEventListener('focus', () => {
         if (!button.matches(':focus-visible')) return;
-        this.settleOrientation();
         const point = this.points.get(node.id);
         const projected = this.project(point);
         const x = this.width / 2 + this.camera.x + projected.x;
@@ -210,7 +208,6 @@ export class KnowledgeGraphView {
   }
 
   select(id) {
-    this.settleOrientation();
     this.cameraTouched = true;
     this.selected = id;
     const node = this.nodes.get(id);
@@ -274,33 +271,6 @@ export class KnowledgeGraphView {
     return { ...p, x: p.x * scale * this.spread(), y: p.y * scale };
   }
 
-  setSpatial(spatial) {
-    this.spatial = spatial;
-    this.clearPreview();
-    this.cameraTouched = true;
-    const camera = { ...this.camera, ...orientation(spatial) };
-    const point = this.points.get(this.selected);
-    if (point) {
-      const projected = this.project(point, camera);
-      camera.x = -projected.x;
-      camera.y = -projected.y;
-    }
-    this.moveCamera(camera, 470);
-  }
-
-  settleOrientation() {
-    if (this.camera.depth === Number(this.spatial)) return;
-    cancelAnimationFrame(this.frame);
-    const snap = { ...this.camera, ...orientation(this.spatial) };
-    const point = this.points.get(this.selected);
-    if (point) {
-      const projected = this.project(point, snap);
-      snap.x = -projected.x;
-      snap.y = -projected.y;
-    }
-    this.camera = this.limitCamera(snap);
-  }
-
   dragNode(id, dx, dy) {
     const point = this.points.get(id);
     const origin = this.initialPoints.get(id);
@@ -329,7 +299,7 @@ export class KnowledgeGraphView {
     this.cameraTouched = false;
     this.focus.hidden = true;
     this.points = new Map([...this.initialPoints].map(([id, point]) => [id, { ...point }]));
-    const camera = { x: 0, y: 0, scale: this.overviewScale(), ...orientation(this.spatial) };
+    const camera = { x: 0, y: 0, scale: this.overviewScale(), ...orientation };
     if (animate) this.moveCamera(camera);
     else {
       this.camera = camera;
@@ -367,7 +337,6 @@ export class KnowledgeGraphView {
 
   zoom(factor, x = 0, y = 0) {
     cancelAnimationFrame(this.frame);
-    this.settleOrientation();
     this.cameraTouched = true;
     const { scale, x: left, y: top } = this.camera;
     const { min, max } = this.zoomRange();
@@ -430,12 +399,11 @@ export class KnowledgeGraphView {
         viewport.setPointerCapture(e.pointerId);
         viewport.classList.add('is-dragging');
         cancelAnimationFrame(this.frame);
-        this.settleOrientation();
       }
       this.cameraTouched = true;
       if (drag.node) {
         this.dragNode(drag.node, dx, dy);
-      } else if (this.spatial) {
+      } else {
         const gain = 2 / Math.max(320, Math.min(this.width, this.height));
         const yaw = dx * gain, pitch = -dy * gain;
         const dt = Math.max(4, e.timeStamp - drag.time);
@@ -444,9 +412,6 @@ export class KnowledgeGraphView {
         drag.vy += (clamp(pitch / dt, -0.005, 0.005) - drag.vy) * blend;
         drag.time = e.timeStamp;
         this.orbit(yaw, pitch);
-      } else {
-        this.camera.x += dx;
-        this.camera.y += dy;
       }
       this.camera = this.limitCamera(this.camera);
       drag.x = e.clientX;
@@ -456,7 +421,7 @@ export class KnowledgeGraphView {
     const endDrag = e => {
       if (drag?.pointer !== e.pointerId) return;
       if (e.type === 'pointerleave' && viewport.hasPointerCapture(e.pointerId)) return;
-      if (e.type === 'pointerup' && this.dragging && this.spatial && !drag.node && e.timeStamp - drag.time < 90) {
+      if (e.type === 'pointerup' && this.dragging && !drag.node && e.timeStamp - drag.time < 90) {
         this.coast(drag.vx, drag.vy);
       }
       drag = null;
@@ -517,8 +482,7 @@ export class KnowledgeGraphView {
       projected.set(id, p);
       const button = this.buttons.get(id);
       const displayScale = Math.max(0.72, Math.min(1.55, Math.max(0.8, scale) * position.lens));
-      if (this.spatial || this.camera.depth) button.style.zIndex = Math.max(2, Math.round(position.distance + 400)) + (current === id ? 2000 : 0);
-      else button.style.removeProperty('z-index');
+      button.style.zIndex = Math.max(2, Math.round(position.distance + 400)) + (current === id ? 2000 : 0);
       button.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${displayScale})`;
       button.style.setProperty('--label-size', `${8.8 / displayScale}px`);
       const pressed = String(id === this.selected);

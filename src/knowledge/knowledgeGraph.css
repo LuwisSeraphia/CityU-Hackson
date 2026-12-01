@@ -501,14 +501,6 @@ body .knowledge-page.knowledge-atlas {
   background: linear-gradient(#0a1314, #101a1b 18%, #192625 87%, #4c3825);
   isolation: isolate;
 }
-.atlas-case-face {
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-}
-.atlas-case-left, .atlas-case-right { inset: 0 auto 0 0; width: 18px; background: linear-gradient(90deg, #79502e, #34281c); clip-path: polygon(0 0, 100% 9%, 100% 91%, 0 100%); }
-.atlas-case-right { left: auto; right: 0; transform: scaleX(-1); }
-.atlas-case-top { inset: 0 0 auto; height: 13px; background: linear-gradient(#513820, #291f17); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 18px 100%); }
 .atlas-books {
   position: relative;
   min-height: 130px;
@@ -586,40 +578,8 @@ body .knowledge-page.knowledge-atlas {
   background: repeating-linear-gradient(90deg, #e1bb7d 0 1px, #f4e2bc 1px 3px);
   transform: rotateY(90deg);
 }
-.atlas-book.is-extracted { z-index: 3; }
 .atlas-book { overflow: clip; overflow-clip-margin: 2px; }
-.atlas-book.is-extracted .atlas-book-model { transform: translateY(-2px) translateZ(8px); filter: brightness(1.25); }
-.atlas-open-book {
-  position: absolute;
-  z-index: 4;
-  bottom: 22px;
-  left: var(--atlas-gutter);
-  width: min(490px, calc(100% - 2 * var(--atlas-gutter) - 65px));
-  display: grid;
-  grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr);
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid #f0ca85af;
-  border-radius: 8px 12px 12px 8px;
-  background: #492e20;
-  box-shadow: 0 12px 38px #0009;
-  transform-origin: center bottom;
-  animation: atlas-book-open .38s cubic-bezier(.18,.78,.22,1) both;
-  pointer-events: none;
-}
-@keyframes atlas-book-open { from { opacity: 0; transform: perspective(450px) rotateX(-38deg) scaleX(.72); } to { opacity: 1; transform: none; } }
-.atlas-open-book-leaf {
-  min-height: 85px;
-  padding: 12px;
-  border-radius: 3px 7px 7px 3px;
-  background: linear-gradient(90deg, #fff1d3 87%, #d8b882);
-  color: #322e23;
-  overflow-wrap: anywhere;
-}
-.atlas-open-book-leaf + .atlas-open-book-leaf { background: linear-gradient(90deg, #d9ba87, #fff2d8 11%); }
-.atlas-open-book small { color: #765631; font-size: 9px; }
-.atlas-open-book strong { display: block; margin-top: 5px; font-size: 12px; font-weight: 550; }
-.atlas-open-book p { font-size: 11px; line-height: 1.55; }
+.atlas-book:is(:hover,:focus-visible) .atlas-book-model { transform: translateY(-2px) translateZ(8px); filter: brightness(1.26); }
 .knowledge-atlas .category-empty { grid-column: 1 / -1; margin-bottom: 12px; color: var(--atlas-muted); }
 .knowledge-atlas .knowledge-empty { position: absolute; inset: 31% 12% auto; margin: 0; border-color: var(--atlas-line); background: #18272be8; color: var(--atlas-text); }
 .knowledge-atlas .knowledge-empty :is(p,h2,span) { color: var(--atlas-muted); }
@@ -712,7 +672,6 @@ body:has(.knowledge-atlas:not([hidden])) .mobile-brand > span {
   .atlas-search-tray { right: var(--atlas-gutter); bottom: max(66px, calc(env(safe-area-inset-bottom, 0px) + 56px)); width: min(430px, calc(100% - 2 * var(--atlas-gutter))); }
   .atlas-library { inset-block: 118px 78px; }
   .knowledge-atlas .atlas-shelf h3 { padding-left: 8px; }
-  .atlas-open-book { bottom: 12px; }
   .knowledge-atlas .knowledge-detail { top: 105px; bottom: 84px; }
 }
 @media (max-width: 555px) {
@@ -725,12 +684,66 @@ body:has(.knowledge-atlas:not([hidden])) .mobile-brand > span {
   display: block; position: absolute; inset: 0; z-index: 7;
   background: #08151680; backdrop-filter: blur(12px);
 }
-.knowledge-atlas.is-library-reading .knowledge-detail {
-  z-index: 8; inset: 5% 4%; width: auto; border-radius: 5px 12px 12px 5px;
-  padding: clamp(28px, 6vw, 88px); padding-inline-start: clamp(42px, 8vw, 110px);
-  background: linear-gradient(90deg, #1b2c2c, #34403a 3%, #172827 4%, #23312f 8%, #182829);
+.knowledge-atlas[data-atlas-mode="desk"] :is(.atlas-categories, [data-import], .atlas-crystal) { display: none; }
+.knowledge-atlas [data-desk][aria-pressed="true"] { color: #fff0b3; border-color: #f4d48d; background: #5b4e35; }
+.atlas-writing-desk {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 28% 43%, #72695899, transparent 54%), linear-gradient(180deg,#263436,#293332 58%,#382a25);
 }
-.is-library-reading .knowledge-reading { max-width: 68ch; line-height: 2; }
+.atlas-writing-desk h2 { position: absolute; top: 16%; left: 8%; color: #eee2bf; font: 300 24px/1.4 var(--atlas-ui-font); letter-spacing: .2em; }
+.atlas-desk-stage { position: relative; width: min(100%, 138vh); aspect-ratio: 10 / 7; }
+.atlas-desk-stage svg, .atlas-cabinet-model { width: 100%; height: 100%; display: block; pointer-events: none; }
+.atlas-desk-object { position: absolute; border: 0; background: transparent; cursor: pointer; }
+.atlas-desk-object span { position: absolute; top: 98%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; letter-spacing: .1em; color: #fff4cb; background: #172420de; border: 1px solid #bea570; padding: 4px 9px; border-radius: 2px; }
+.atlas-desk-object:is(:hover,:focus-visible) span { background: #51492f; }
+.knowledge-atlas .atlas-shelves {
+  padding: 9px 3px 2px; background: linear-gradient(105deg,#27302bce,#172525bb 55%,#39392bbf);
+  border: 1px solid #b99b639e; border-top: 6px double #d0b47b; border-radius: 2px;
+  box-shadow: inset 4px 0 6px #d7b57522,inset -4px 0 6px #d7b57522,0 14px 32px #06131388;
+}
+.knowledge-atlas .atlas-shelf {
+  display:block; padding:0; min-height:0; background:transparent; box-shadow:none;
+}
+.knowledge-atlas .atlas-shelf h3 {
+  position:absolute; z-index:2; left:6%; bottom:0; height:17px; padding:0 7px;
+  display:flex; align-items:center; gap:5px; background:#302f24; color:#f1dfad;
+  border:1px solid #9e8556; font-size:9px; letter-spacing:.12em; pointer-events:none;
+}
+.atlas-bookcase { padding:0; background:var(--cabinet-row) center top / 100% 150px repeat-y; }
+.atlas-books { margin:0; padding:0 7%; grid-template-columns:repeat(auto-fill,minmax(26px,30px)); grid-auto-rows:150px; gap:0 4px; min-height:150px; background:none; }
+.atlas-book { align-self:end; margin-bottom:25px; }
+.knowledge-atlas .category-empty { align-self:center; }
+.atlas-book:nth-child(n) { --book-edge: #ebc888; --book-leather: #846533b0; }
+.atlas-book:nth-child(3n) { --book-edge: #e2cd9a; --book-leather: #5c5c41b0; }
+.knowledge-atlas.is-library-reading .knowledge-detail {
+  z-index: 8; inset: 5% 3%; width: auto; display: grid; align-content: start;
+  grid-template-columns: minmax(100px,.68fr) minmax(0,1.32fr); padding: 0; color: #372d21;
+  border: 5px solid #484331; border-radius: 6px 16px 14px 6px;
+  background: linear-gradient(90deg,#d7bd8d,#f4e6c8 5%,#efe0bc 30%,#bca77c 33.6%,#87724d 34%,#e5d1a8 35%,#f4e6c8 40%,#eddfc1 95%,#cfb68a);
+  box-shadow: 0 2px #ddccaa,0 4px #887956,0 6px #e6d7b8,0 9px #3d422e,0 18px 44px #050c0bad;
+  font-family: 'Songti SC','Noto Serif CJK SC','STSong',serif;
+}
+.atlas-title-leaf { margin: 28px 10% 22px; min-height: 58vh; display: flex; align-items: center; flex-direction: column; gap: 16px; border: 3px double #927a4d; padding: 15px 6px; }
+.knowledge-atlas .atlas-title-leaf h2 { writing-mode: vertical-rl; max-height: 44vh; margin: 0; line-height: 1.45; font-size: clamp(19px,2.3vw,33px); color: #322c21; }
+.knowledge-atlas.is-library-reading .atlas-title-leaf .detail-category { color: #665236 !important; font-size: 11px; text-align: center; }
+.knowledge-atlas .atlas-title-leaf .detail-tags { justify-content:center; }
+.knowledge-atlas .atlas-title-leaf .detail-tags span { color:#685133; background:transparent; border:1px solid #b9a273; }
+.knowledge-atlas.is-library-reading .atlas-title-leaf .detail-muted { color:#6a583c; text-align:center; font-size:10px; }
+.atlas-text-leaf { min-width:0; padding:48px clamp(12px,3vw,46px) 32px; }
+.knowledge-atlas.is-library-reading .knowledge-reading { color:#382e20; font: 400 15px/2.15 'Songti SC','Noto Serif CJK SC',serif; }
+.knowledge-atlas.is-library-reading .atlas-text-leaf :is(.knowledge-secondary,a) { color:#70582e; }
+.knowledge-atlas.is-library-reading .detail-close { z-index:2; color:#514029 !important; }
+@media (max-width: 520px) {
+  .knowledge-atlas.is-library-reading .knowledge-detail { grid-template-columns: 1fr; background:linear-gradient(90deg,#baa57a,#ecdbb8 5%,#f3e6ca 80%,#dbc69d); }
+  .atlas-title-leaf { min-height:0; margin:30px 20px 0; gap:6px; }
+  .knowledge-atlas .atlas-title-leaf h2 { writing-mode:horizontal-tb; }
+  .atlas-text-leaf { padding:12px 24px 30px; }
+}
+.atlas-text-leaf { display:flex; flex-direction:column; align-items:stretch; }
+.atlas-text-leaf .reading-context { order:1; margin-top:25px; padding:14px 0; border:0; border-top:1px solid #b6a17b; border-radius:0; background:transparent; color:#534631; }
+.knowledge-atlas .atlas-text-leaf .reading-context :is(label,small) { color:#6c5b41; }
+.atlas-text-leaf .reading-context textarea { background:#f9efd659; border:1px solid #b5a280; color:#483b2c; }
+.knowledge-atlas.is-library-reading .atlas-text-leaf button.knowledge-secondary { color:#f2e7c9; }
 .knowledge-graph-focus [data-dismiss] {
   position: absolute; right: 6px; top: 6px; width: 28px; height: 28px;
   border: 0; background: transparent; color: var(--atlas-text); font-size: 19px; cursor: pointer;
