@@ -27,7 +27,7 @@ export const knowledgeReuseRoute = '#knowledge-reuse';
 
 export class KnowledgePanel {
   constructor(knowledge, agents, onRetrieve, notify, readingMemory) {
-    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'graph', query: '', category: '', graphPage: 0 });
+    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'graph', spatial: true, query: '', category: '', graphPage: 0 });
     this.miniMe = new MiniMeView({
       cards: new MiniMeCardStore(knowledge, readingMemory), notify,
       onTab: tab => this.showLibraryTab(tab),
@@ -40,7 +40,7 @@ export class KnowledgePanel {
     this.root.close = () => this.close();
     document.querySelector('.app-shell').append(this.root);
   }
-  open(mode = 'all', readingId) {
+  open(mode = 'all', readingId, view = 'graph') {
     this.stopReading();
     this.previousFocus = document.activeElement;
     this.root.setAttribute('aria-label', mode === 'zhihu' ? '阅读角' : '知识书墙');
@@ -48,6 +48,10 @@ export class KnowledgePanel {
     if (mode === 'zhihu') {
       this.readingId = readingId ?? null;
       this.deferOriginalResume = Boolean(readingId);
+    } else {
+      this.view = view;
+      this.spatial = true;
+      this.graphPage = 0;
     }
     this.root.hidden = false;
     document.body.classList.add('knowledge-mode');
@@ -56,8 +60,8 @@ export class KnowledgePanel {
   }
   openCategory(category) {
     if (!this.knowledge.categories.includes(category)) return false;
-    this.category = category; this.query = ''; this.graphTag = null; this.view = 'library'; this.graphPage = 0;
-    this.open(); return true;
+    this.category = category; this.query = ''; this.graphTag = null;
+    this.open('all', undefined, 'library'); return true;
   }
   close() {
     if (!this.root.open) return;
@@ -65,7 +69,6 @@ export class KnowledgePanel {
     this.stopReading();
     this.atlasTransition?.cancel();
     cancelAnimationFrame(this.crystalFrame);
-    this.root.querySelector('.atlas-dialog[open]')?.close();
     this.cancelLibraryImport?.();
     this.graph?.dispose();
     this.graph = null;
@@ -79,7 +82,6 @@ export class KnowledgePanel {
   render() {
     this.atlasTransition?.cancel();
     cancelAnimationFrame(this.crystalFrame);
-    this.root.querySelector('.atlas-dialog[open]')?.close();
     this.cancelLibraryImport?.();
     this.cancelLibraryImport = null;
     this.stopReading();
@@ -114,21 +116,42 @@ export class KnowledgePanel {
         <div class="knowledge-main"><div class="knowledge-view"></div></div>
         <aside class="knowledge-detail" hidden aria-label="知识详情"></aside>
       </div>
-      <div class="atlas-bottom">
-        <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="搜索知识" placeholder="搜索标题、正文或标签…" value="${escapeText(this.query)}"></label>
-      </div>
-      <button type="button" class="atlas-crystal" data-open-crystal aria-haspopup="dialog" aria-label="让伙伴帮你查找资料" title="让伙伴帮你查找资料"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
-      <dialog class="atlas-dialog" aria-labelledby="atlas-dialog-title">
-        <header><h2 id="atlas-dialog-title">让伙伴帮你查找资料</h2><button type="button" class="atlas-icon" data-close-crystal aria-label="关闭检索对话框">×</button></header>
-        <form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识" autofocus></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div>
-      </dialog>
+      <button type="button" class="atlas-crystal" data-open-crystal aria-expanded="false" aria-controls="atlas-search-tray" aria-label="打开知识搜索" title="搜索知识"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
+      <section class="atlas-search-tray" id="atlas-search-tray" aria-labelledby="atlas-search-title" hidden>
+        <header><h2 id="atlas-search-title">搜索知识</h2><button type="button" class="atlas-icon" data-close-crystal aria-label="收起搜索面板">×</button></header>
+        <form class="atlas-search-form" role="search">
+          <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="搜索知识" placeholder="标题、正文或标签" value="${escapeText(this.query)}"></label>
+          <button type="submit" class="knowledge-primary">查看结果</button>
+        </form>
+        <details class="atlas-partner-search"><summary>让伙伴帮你查找资料</summary>
+          <form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form>
+        </details>
+        <div class="knowledge-results" aria-live="polite"></div>
+      </section>
       <div class="atlas-sweep" aria-hidden="true"><i></i><b></b></div>`;
     const crystal = this.root.querySelector('[data-open-crystal]');
-    const dialog = this.root.querySelector('.atlas-dialog');
-    crystal.onclick = () => dialog.showModal();
-    dialog.querySelector('[data-close-crystal]').onclick = () => dialog.close();
-    dialog.onkeydown = event => {
-      if (event.key === 'Escape') event.stopPropagation();
+    const tray = this.root.querySelector('.atlas-search-tray');
+    const search = tray.querySelector('input[type="search"]');
+    const setSearchOpen = open => {
+      tray.hidden = !open;
+      crystal.setAttribute('aria-expanded', String(open));
+      crystal.setAttribute('aria-label', open ? '收起知识搜索' : '打开知识搜索');
+      if (open) {
+        tray.querySelector('.atlas-partner-search').open = false;
+        search.focus({ preventScroll: true });
+      } else crystal.focus({ preventScroll: true });
+    };
+    crystal.onclick = () => setSearchOpen(tray.hidden);
+    tray.querySelector('[data-close-crystal]').onclick = () => setSearchOpen(false);
+    tray.querySelector('.atlas-search-form').onsubmit = event => {
+      event.preventDefault();
+      setSearchOpen(false);
+    };
+    this.root.onkeydown = event => {
+      if (event.key === 'Escape' && !tray.hidden) {
+        event.stopPropagation();
+        setSearchOpen(false);
+      }
     };
     const context = crystal.querySelector('canvas').getContext('2d');
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -148,7 +171,12 @@ export class KnowledgePanel {
     this.root.querySelectorAll('[data-view]').forEach(button => {
       button.onclick = () => this.switchAtlasView(button.dataset.view);
     });
-    this.root.querySelector('input[type="search"]').oninput = e => { this.query = e.target.value; this.graphTag = null; this.graphPage = 0; this.renderView(); };
+    search.oninput = () => {
+      this.query = search.value;
+      this.graphTag = null;
+      this.graphPage = 0;
+      this.renderView();
+    };
     this.root.querySelector('[data-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
     this.root.querySelector('[data-import]').onclick = () => this.importFiles();
     this.root.querySelector('#knowledge-search').onsubmit = e => {
@@ -253,7 +281,7 @@ export class KnowledgePanel {
           this.graphPage = 0;
           this.root.querySelector('input[type="search"]').value = label;
           this.renderView();
-          this.root.querySelector('input[type="search"]').focus();
+          this.root.querySelector('[data-open-crystal]').focus();
         },
       });
       return;

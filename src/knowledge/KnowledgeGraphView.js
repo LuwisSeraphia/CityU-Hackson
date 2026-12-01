@@ -400,6 +400,7 @@ export class KnowledgeGraphView {
       if (this.spatial || this.camera.depth) button.style.zIndex = Math.max(2, Math.round(position.distance + 400)) + (current === id ? 2000 : 0);
       else button.style.removeProperty('z-index');
       button.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${displayScale})`;
+      button.style.setProperty('--label-size', `${8.8 / displayScale}px`);
       const pressed = String(id === this.selected);
       if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
       button.classList.toggle('is-dimmed', Boolean(current && current !== id && !adjacent.has(id)));
@@ -424,19 +425,19 @@ export class KnowledgeGraphView {
       context.setLineDash(edge.type === 'tag' ? [3, 6] : []);
       context.lineDashOffset = selected && !this.reducedMotion.matches ? -(this.phase || 0) * 16 % 9 : 0;
       const gradient = context.createLinearGradient(a.x, a.y, b.x, b.y);
-      gradient.addColorStop(0, selected ? '#fff2c9' : '#d9b66f');
-      gradient.addColorStop(1, selected ? '#deaf5f' : '#ac9565');
+      gradient.addColorStop(0, selected ? '#ffedc2' : '#e1bb77');
+      gradient.addColorStop(1, selected ? '#daa85f' : '#8aaa9e');
       context.strokeStyle = gradient;
       context.lineWidth = selected ? 2.1 : 1.2;
       context.globalAlpha = selected ? 0.98 : current ? 0.24 : 0.72;
-      context.shadowColor = '#e9a648';
-      context.shadowBlur = selected ? 13 : 6;
+      context.shadowColor = '#bd9a5f68';
+      context.shadowBlur = selected ? 8 : 3;
       context.stroke();
       if (!this.reducedMotion.matches && edge.type !== 'tag' && (!current || selected)) {
         const progress = ((this.phase || 0) * (selected ? 0.62 : 0.27) + Math.abs(a.x - b.y) * 0.01) % 1;
         context.beginPath();
         context.arc(a.x + (b.x - a.x) * progress, a.y + (b.y - a.y) * progress, selected ? 2.5 : 1.65, 0, Math.PI * 2);
-        context.fillStyle = '#fff0c4';
+        context.fillStyle = '#ffe7ae';
         context.fill();
       }
     }
