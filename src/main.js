@@ -1,6 +1,7 @@
 import './style.css';
 import './theme.css';
 import './responsive.css';
+import './knowledge/miniMeReuse.css';
 import * as THREE from 'three';
 import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels, KNOWLEDGE_ZONES } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
@@ -9,7 +10,9 @@ import { StatusPanel } from './ui/StatusPanel.js';
 import { AgentPanel } from './ui/AgentPanel.js';
 import { ChatDrawer } from './ui/ChatDrawer.js';
 import { KnowledgeStore } from './knowledge/KnowledgeStore.js';
-import { KnowledgePanel } from './knowledge/KnowledgePanel.js';
+import { ReadingMemoryStore } from './knowledge/ReadingMemoryStore.js';
+import { ReadingRecoveryDialog } from './knowledge/ReadingRecoveryDialog.js';
+import { KnowledgePanel, knowledgeReuseRoute } from './knowledge/KnowledgePanel.js';
 import { WorkspacePanel } from './ui/WorkspacePanel.js';
 
 const store = new AgentStore();
@@ -40,15 +43,28 @@ function retrieveKnowledge(id, query) {
   notify('正在调用知识区：伙伴前往图书墙取书');
   return { hits };
 }
-const knowledgePanel = new KnowledgePanel(knowledge, store.getSnapshot().agents, retrieveKnowledge, notify);
+const readingMemory = new ReadingMemoryStore();
+const knowledgePanel = new KnowledgePanel(knowledge, store.getSnapshot().agents, retrieveKnowledge, notify, readingMemory);
 const workspacePanel = new WorkspacePanel(store, notify);
 const chatDrawer = new ChatDrawer(store, notify, { knowledgeSearch: query => knowledge.search(query) });
-const sidebar = Sidebar(document.querySelector('#sidebar'), notify, page => {
-  if (page === 'knowledge' || page === 'zhihu') { chatDrawer.close(); workspacePanel.dialog.close(); store.select(null); knowledgePanel.open(page === 'zhihu' ? 'zhihu' : 'all'); return; }
+function navigate(page, readingId) {
+  if (page === 'knowledge' || page === 'zhihu') { chatDrawer.close(); workspacePanel.dialog.close(); store.select(null); knowledgePanel.open(page === 'zhihu' ? 'zhihu' : 'all', readingId); return; }
   knowledgePanel.root.close();
   if (page === 'chat') { workspacePanel.dialog.close(); chatDrawer.open(); }
   else { chatDrawer.close(); if (page === 'office') workspacePanel.dialog.close(); else workspacePanel.open(page); }
+}
+const sidebar = Sidebar(document.querySelector('#sidebar'), notify, navigate);
+const readingRecovery = new ReadingRecoveryDialog({
+  store: readingMemory,
+  openArticle(id) {
+    navigate('zhihu', id);
+    sidebar.setActive('zhihu');
+    return knowledgePanel.root.querySelector('.zhihu-reader');
+  },
 });
+knowledgePanel.onReadingRecovery = entry => readingRecovery.openPosition(entry);
+knowledgePanel.onReadingReopened = (entry, article) => readingRecovery.reopen(entry, article);
+knowledgePanel.onReadingStopped = () => readingRecovery.closeArticle();
 workspacePanel.isBackendBusy = () => chatDrawer.controller.busy;
 workspacePanel.onSkill = (agentId, prompt) => { if (chatDrawer.controller.busy) { notify('已有回答正在运行，请等待结束后再提交任务'); return; } knowledgePanel.close(); chatDrawer.startTask(agentId, prompt); sidebar.setActive('chat'); };
 knowledgePanel.onClose = () => { if (!chatDrawer.root.open) sidebar.setActive('office'); };
@@ -236,15 +252,26 @@ try {
 }
 initializeOffice();
 const keyboard = event => {
+  if (readingRecovery.dialog.open) return;
   if (event.key === 'Escape') { knowledgePanel.root.close(); chatDrawer.close(); store.select(null); }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); sidebar.focusSearch(); }
 };
 document.addEventListener('keydown', keyboard);
+const openReuseRoute = () => {
+  if (location.hash !== knowledgeReuseRoute) return;
+  if (!knowledgePanel.root.open || knowledgePanel.mode !== 'zhihu') navigate('zhihu');
+  sidebar.setActive('zhihu');
+  knowledgePanel.showLibraryTab('reuse');
+};
+window.addEventListener('hashchange', openReuseRoute);
+if (location.hash === knowledgeReuseRoute) openReuseRoute();
+else readingRecovery.remind(readingMemory.latestUnfinished(knowledge.documents));
 if (import.meta.hot) import.meta.hot.dispose(() => {
   initializationDisposed = true;
   clearTimeout(notify.timeout); document.removeEventListener('keydown', keyboard);
+  window.removeEventListener('hashchange', openReuseRoute);
   unsubscribe?.(); loop?.dispose(); raycast?.dispose(); office?.dispose(); manager?.dispose();
-  stopKnowledgeWall(); wallDock.remove(); knowledgePanel.dispose();
+  stopKnowledgeWall(); wallDock.remove(); readingRecovery.dispose(); knowledgePanel.dispose();
   clearInterval(scheduleTimer); stopHistory(); workspacePanel.dispose(); chatDrawer.dispose();
   sidebar.dispose(); statusPanel.dispose(); agentPanel.dispose();
 });

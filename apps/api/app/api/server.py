@@ -6,7 +6,8 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File as Upload, Header, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import Field
 from sqlalchemy import text
 
@@ -155,6 +156,52 @@ def create_app(settings=default_settings, *, database=None, provider=None):
     @app.post("/api/knowledge/classify")
     async def classify_local_note(body: ClassificationInput, owner=Depends(authenticate)):
         return await classify_knowledge(body, cloud)
+
+    from app.api.reading_reconnection import ReconnectionInput, ReconnectionResponse, reconnect_reading
+
+    @app.post("/api/knowledge/reconnect", response_model=ReconnectionResponse)
+    async def reconnect_local_reading(body: ReconnectionInput, owner=Depends(authenticate)):
+        return await reconnect_reading(body, cloud, demo=settings.runtime_mode == "local_demo")
+
+    from app.domain.knowledge.library_import import parse_library_upload
+    from app.domain.knowledge.presentation_render import render_presentation
+
+    @app.post("/api/knowledge/import-document")
+    async def import_library_document(file: UploadFile = Upload(...), owner=Depends(authenticate)):
+        limit = settings.max_file_bytes
+        try:
+            data = await file.read(limit + 1)
+            return await run_in_threadpool(parse_library_upload, file.filename or "", file.content_type, data, limit)
+        finally:
+            await file.close()
+
+    @app.post("/api/knowledge/render-presentation")
+    async def render_library_presentation(file: UploadFile = Upload(...), owner=Depends(authenticate)):
+        limit = settings.max_file_bytes
+        try:
+            data = await file.read(limit + 1)
+            pdf = await run_in_threadpool(render_presentation, data, limit)
+            return Response(pdf, media_type="application/pdf")
+        finally:
+            await file.close()
+
+    from app.api.article_structure import ArticleStructure, ArticleStructureService, StructureInput
+
+    article_structure = ArticleStructureService(cloud)
+
+    @app.post("/api/knowledge/article-structure", response_model=ArticleStructure)
+    async def analyze_article_structure(body: StructureInput, owner=Depends(authenticate)):
+        if settings.runtime_mode == "local_demo":
+            raise AppError("DEMO_FEATURE_UNAVAILABLE", "文章结构分析需要连接真实模型。", 503)
+        return await article_structure.analyze(body)
+
+    from app.api.reading_recall import RecallInput, RecallResponse, generate_recall
+
+    @app.post("/api/knowledge/reading-recall", response_model=RecallResponse, response_model_exclude_none=True)
+    async def reading_recall(body: RecallInput, owner=Depends(authenticate)):
+        if settings.runtime_mode == "local_demo":
+            raise AppError("DEMO_FEATURE_UNAVAILABLE", "回忆测验需要连接真实模型。", 503)
+        return await generate_recall(body, article_structure)
 
     def ready(owner=Depends(authenticate)):
         if state["error"] or not state["db"]:

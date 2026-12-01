@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 import { mountSidebarLayout } from './SidebarLayout.js';
 const navigation = [
   ['chat', '新建对话'],
-  ['knowledge', '知识书墙'], ['zhihu', '知乎网页'], ['office', '办公室'],
+  ['knowledge', '知识书墙'], ['zhihu', '阅读角'], ['office', '办公室'],
 ];
 const plugins = [['doc', '文稿'], ['image', '图片'], ['computer', '此电脑']];
 // Skills and scheduling live here; local viewers remain in the More menu.

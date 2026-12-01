@@ -104,7 +104,8 @@ export class KnowledgeStore {
     if (!d) throw new Error('资料不存在');
     const title = String(values.title ?? d.title).trim().slice(0, 120);
     const text = String(values.text ?? d.text).trim();
-    if (!title || (!text && d.kind !== 'zhihu')) throw new Error('请填写资料名称与内容');
+    if (d.structuredBlocks && text !== d.text) throw new Error('导入文档的正文需通过重新导入更新。');
+    if (!title || (!text && !d.sourceUrl && d.kind !== 'zhihu' && d.documentType !== 'pdf')) throw new Error('请填写资料名称与内容');
     if (text.length > 100000) throw new Error('单份资料请控制在 10 万字符以内');
     const category = String(values.category ?? d.category).trim() || '待整理';
     const tags = values.tags === undefined ? d.tags : String(values.tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8);
@@ -131,11 +132,61 @@ export class KnowledgeStore {
     if (source.protocol !== 'https:' || !(source.hostname === 'zhihu.com' || source.hostname.endsWith('.zhihu.com')) || source.username || source.password) {
       throw new Error('请填写 https://www.zhihu.com 或知乎子域名的网页链接');
     }
+    return this.addWebLink(title, source.href, text);
+  }
+  addWebLink(title, url, text = '', author = '') {
+    const source = new URL(String(url).trim());
+    if (source.protocol !== 'https:' || source.username || source.password) {
+      throw new Error('请填写有效的 HTTPS 网页链接');
+    }
+    const isZhihu = source.hostname === 'zhihu.com' || source.hostname.endsWith('.zhihu.com');
     title = String(title).trim(); text = String(text).trim();
     if (!title) throw new Error('请填写网页标题');
     if (text.length > 100000) throw new Error('正文请控制在 10 万字符以内');
-    const document = { id: crypto.randomUUID(), title: title.slice(0, 120), text, sourceUrl: source.href, kind: 'zhihu', category: '待整理', tags: [], createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
+    const document = { id: crypto.randomUUID(), title: title.slice(0, 120), text, sourceUrl: source.href, kind: isZhihu ? 'zhihu' : 'web', documentType: 'web', author: String(author).trim().slice(0, 120), category: '待整理', tags: [], createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
     this.documents.push(document); this.persisted = this.save(); return document;
+  }
+  addImportedDocument(preview) {
+    const { fileHash, contentHash, documentType, structuredBlocks } = preview;
+    if (!['docx', 'pdf', 'pptx'].includes(documentType) ||
+        ![fileHash, contentHash].every(hash => /^[a-f\d]{64}$/.test(hash)) ||
+        !Array.isArray(structuredBlocks) || structuredBlocks.some(block =>
+          !block || typeof block.id !== 'string' || typeof block.type !== 'string' || typeof block.text !== 'string')) {
+      throw new Error('导入结果格式不完整，请重新选择文件。');
+    }
+    const text = structuredBlocks.map(block => block.text).filter(Boolean).join('\n\n');
+    if ((!text.trim() && (documentType !== 'pdf' || !structuredBlocks.some(block => block.type === 'page'))) ||
+        text.length > 100000) throw new Error('文档正文为空或超过阅读角限制。');
+    // Check the persisted copy too, for documents imported in another tab.
+    let stored;
+    try { stored = JSON.parse(this.storage?.getItem(KEY) || 'null'); } catch { /* Existing in-memory documents remain available. */ }
+    const documents = Array.isArray(stored) ? [
+      ...this.documents, ...stored.filter(doc => doc && typeof doc.id === 'string' &&
+        typeof doc.title === 'string' && typeof doc.text === 'string' &&
+        !this.documents.some(current => current.id === doc.id)),
+    ] : this.documents;
+    const existing = documents.find(doc => doc.fileHash === fileHash);
+    if (existing) {
+      this.documents = documents;
+      return { doc: existing, duplicate: true };
+    }
+    const now = Date.now();
+    const doc = {
+      id: crypto.randomUUID(), ...Object.fromEntries(['title', 'author', 'originalFilename', 'size', 'contentVersion']
+        .map(key => [key, preview[key]])),
+      documentType, fileHash, contentHash, structuredBlocks, text,
+      category: '待整理', tags: [], createdAt: now, updatedAt: now, lastViewedAt: 0,
+    };
+    if (typeof doc.title !== 'string' || !doc.title.trim()) throw new Error('解析结果缺少文档标题。');
+    try {
+      if (!this.storage) throw new Error('Storage unavailable');
+      this.storage.setItem(KEY, JSON.stringify([...documents, doc]));
+    } catch {
+      throw new Error('浏览器存储空间不足或不可用，文档尚未保存。');
+    }
+    this.documents = [...documents, doc];
+    this.persisted = true;
+    return { doc, duplicate: false };
   }
   remove(id) { this.documents = this.documents.filter(d => d.id !== id); this.persisted = this.save(); }
   search(query, limit = 3) {

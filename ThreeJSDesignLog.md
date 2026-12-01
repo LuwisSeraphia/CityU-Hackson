@@ -304,7 +304,7 @@ The Knowledge Wall should become a major functional area of the office, not just
 
 It should visually represent my existing knowledge categories and serve as a 3D entrance to the current knowledge system.
 
-The office remains a small island office scene.  
+The office remains a small island office scene.
 Do NOT make a huge library or a large open world.
 
 ---

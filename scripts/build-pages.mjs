@@ -21,6 +21,13 @@ const plugin = {
       source = source.slice(0, start) + `          this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), '本地关键词分类完成，未调用 AI。');` + source.slice(end);
       source = source.replaceAll('✦ AI 识别分区', '✦ 静态分类演示').replace('AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。', '静态版在浏览器中按关键词分类，不调用 AI。保存前可调整。');
     }
+    // Reading APIs require a server; the standalone export must remain offline.
+    const needsReadingApi = /fetch\('\/api\/knowledge\//.test(source);
+    source = source.replace(/fetch\('\/api\/knowledge\/[^']+'/g, 'staticReadingUnavailable(null');
+    if (needsReadingApi) source = `async function staticReadingUnavailable() {
+      return new Response(JSON.stringify({ error: { code: 'STATIC_FEATURE_UNAVAILABLE', message: '静态导出不支持此功能，请启动本地完整应用后使用。' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    }\n` + source;
+    source = source.replace("xhr.open('POST', '/api/knowledge/import-document');", "throw new Error('静态导出不支持文件导入，请启动本地完整应用后使用。');");
     source = source.replaceAll('本地联调模式 · 非云端 AI', 'GitHub Pages · 本地演示 · 非 AI')
       .replaceAll('消息会发送到后端，回答完成后保存在历史中。', '静态演示不调用 AI；任务回执和知识节选保存在当前浏览器。')
       .replaceAll('聊天可连接后端运行。办公室手动操作和定时任务仍为本地演示。', 'GitHub Pages 静态版：所有交互在浏览器中运行，聊天使用演示回执，不调用 AI。')
@@ -39,8 +46,8 @@ async function bundle(entry, html, filename) {
   const js = files.filter(file => file.type === 'chunk').map(file => file.code).join('\n');
   const css = files.filter(file => file.type === 'asset' && file.fileName.endsWith('.css')).map(file => file.source).join('\n');
   html = html.replace(/\s*<script type="module" src="\/src\/main.js"><\/script>/, '')
-    .replace('</head>', `<style>${css}</style></head>`)
-    .replace('</body>', `<script>${js.replace(/<\/script/gi, '<\\/script')}</script></body>`);
+    .replace('</head>', () => `<style>${css}</style></head>`)
+    .replace('</body>', () => `<script>${js.replace(/<\/script/gi, '<\\/script')}</script></body>`);
   await writeFile(path.join(output, filename), html);
   console.log(`${filename}: ${(Buffer.byteLength(html) / 1024).toFixed(0)} KB (CSS + JavaScript + Three.js embedded)`);
 }
