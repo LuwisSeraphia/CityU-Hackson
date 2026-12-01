@@ -1,3 +1,4 @@
+import { icon } from '../ui/icons.js';
 import { documentReadingBlocks } from './readingAnchors.js';
 import { renderDocumentReading } from './DocumentReadingView.js';
 import { removeOriginal, saveOriginal } from './OriginalDocumentStore.js';
@@ -15,6 +16,8 @@ import { escapeText } from '../ui/WorkspacePanel.js';
 import { categoryColor, suggestCategory } from './KnowledgeStore.js';
 
 const symbols = {
+  import: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>',
+  add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>',
   graph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 10 8-4M8 14l8 4"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h4v15H4zM10 4h4v15h-4zM16 5l3-1 4 14-3 1zM2 21h21"/></svg>',
 };
@@ -58,6 +61,7 @@ export class KnowledgePanel {
     if (!this.root.open) return;
     this.updateReuseRoute(false);
     this.stopReading();
+    this.atlasTransition?.cancel();
     this.cancelLibraryImport?.();
     this.graph?.dispose();
     this.graph = null;
@@ -69,20 +73,48 @@ export class KnowledgePanel {
   options(value) { return this.knowledge.categories.map(c => `<option ${c === value ? 'selected' : ''}>${escapeText(c)}</option>`).join(''); }
   persistNotice() { if (!this.knowledge.persisted) this.notify('浏览器存储不可用，修改仅保留在本次会话'); }
   render() {
+    this.atlasTransition?.cancel();
     this.cancelLibraryImport?.();
     this.cancelLibraryImport = null;
     this.stopReading();
     this.graph?.dispose();
     this.graph = null;
     this.root.classList.toggle('zhihu-web-window', this.mode === 'zhihu');
+    this.root.classList.toggle('knowledge-atlas', this.mode !== 'zhihu');
     if (this.mode === 'zhihu') { this.renderZhihu(); return; }
-    this.root.innerHTML = `<header class="knowledge-header"><div><span class="knowledge-eyebrow">A LITTLE KNOWLEDGE, EVERY DAY</span><h1>知识书墙<span>${this.knowledge.documents.length} 份收藏</span></h1><p>让每一次好奇，都有自己的栖息地。</p></div><button data-close class="knowledge-exit" aria-label="返回办公室">返回办公室 ↗</button></header>
-      <div class="knowledge-toolbar"><div class="knowledge-modes" role="group" aria-label="知识展示模式">${['graph', 'library'].map(v => `<button data-view="${v}" aria-pressed="${this.view === v}" title="${v === 'graph' ? '知识图谱' : '图书馆模式'}">${symbols[v]}<span>${v === 'graph' ? '知识图谱' : '图书馆'}</span></button>`).join('')}</div><label class="knowledge-searchbox"><span>⌕</span><input type="search" aria-label="搜索知识" placeholder="搜索标题、正文或标签…" value="${escapeText(this.query)}"></label><button data-import aria-label="导入 TXT 或 Markdown" class="knowledge-secondary">↥ <span>导入</span></button><button data-add class="knowledge-primary">＋ 添加知识</button></div>
-      <div class="knowledge-filter-summary" aria-live="polite" hidden></div><div class="knowledge-body"><div class="knowledge-main"><div class="knowledge-categories" aria-label="知识分区"></div><div class="knowledge-view"></div>
-      <details class="knowledge-retrieval"><summary>⌕ 让伙伴帮你查找资料</summary><form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div></details></div><aside class="knowledge-detail" hidden aria-label="知识详情"></aside></div>
-      <footer class="knowledge-footnote"><span>◌ 保存在此浏览器 · 随时回来继续探索</span><span data-mode-note></span></footer>`;
+    this.root.dataset.atlasMode = this.view;
+    this.root.innerHTML = `
+      <header class="knowledge-header atlas-header">
+        <div class="atlas-title"><h1>知识书墙 <span>${this.knowledge.documents.length} 份收藏</span></h1>
+          <div class="knowledge-categories" aria-label="知识分区"></div>
+          <div class="knowledge-filter-summary" aria-live="polite" hidden></div>
+        </div>
+        <div class="atlas-actions">
+          <button data-import class="atlas-icon" aria-label="导入 TXT 或 Markdown" title="导入">${symbols.import}</button>
+          <button data-add class="atlas-icon" aria-label="添加知识" title="添加知识">${symbols.add}</button>
+          <div class="knowledge-modes" role="group" aria-label="知识展示模式">
+            ${['graph', 'library'].map(v => {
+              const label = v === 'graph' ? '知识图谱' : '图书馆';
+              return `<button type="button" data-view="${v}" aria-label="${label}" aria-pressed="${this.view === v}" title="${label}">${symbols[v]}</button>`;
+            }).join('')}
+          </div>
+          <button data-close class="atlas-icon atlas-exit" aria-label="返回办公室" title="返回办公室">×</button>
+        </div>
+      </header>
+      <div class="knowledge-body">
+        <div class="knowledge-main"><div class="knowledge-view"></div></div>
+        <aside class="knowledge-detail" hidden aria-label="知识详情"></aside>
+      </div>
+      <div class="atlas-bottom">
+        <details class="knowledge-retrieval"><summary title="让伙伴帮你查找资料">${icon('search')}<span class="atlas-retrieval-label">让伙伴帮你查找资料</span></summary><form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div></details>
+        <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="搜索知识" placeholder="搜索标题、正文或标签…" value="${escapeText(this.query)}"></label>
+        <span class="atlas-view-note" data-mode-note></span>
+      </div>
+      <div class="atlas-sweep" aria-hidden="true"></div>`;
     this.root.querySelector('[data-close]').onclick = () => this.close();
-    this.root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { this.view = b.dataset.view; this.graphPage = 0; this.render(); });
+    this.root.querySelectorAll('[data-view]').forEach(button => {
+      button.onclick = () => this.switchAtlasView(button.dataset.view);
+    });
     this.root.querySelector('input[type="search"]').oninput = e => { this.query = e.target.value; this.graphTag = null; this.graphPage = 0; this.renderView(); };
     this.root.querySelector('[data-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
     this.root.querySelector('[data-import]').onclick = () => this.importFiles();
@@ -93,6 +125,44 @@ export class KnowledgePanel {
     };
     this.renderCategories(); this.renderView(); this.renderDetail();
     if (this.lastHits) this.showResults(this.lastHits);
+  }
+  async switchAtlasView(view) {
+    if (view === this.view || this.atlasTransition) return;
+    const applyView = () => {
+      this.view = view;
+      this.graphPage = 0;
+      this.root.dataset.atlasMode = view;
+      this.root.querySelectorAll('[data-view]').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.view === view));
+      });
+      this.renderView();
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !this.root.animate) {
+      applyView();
+      return;
+    }
+    const sweep = this.root.querySelector('.atlas-sweep');
+    let animation = sweep.animate([
+      { opacity: 0, backgroundPosition: '100% 50%' },
+      { opacity: 1, backgroundPosition: '52% 50%' },
+    ], { duration: 230, easing: 'ease-in', fill: 'forwards' });
+    this.atlasTransition = animation;
+    try {
+      await animation.finished;
+      applyView();
+      animation.cancel();
+      animation = sweep.animate([
+        { opacity: 1, backgroundPosition: '52% 50%' },
+        { opacity: 0, backgroundPosition: '0% 50%' },
+      ], { duration: 560, easing: 'cubic-bezier(.2,.7,.25,1)' });
+      this.atlasTransition = animation;
+      await animation.finished;
+    } catch {
+      // Opening a different workspace cancels its in-flight visual transition.
+    } finally {
+      animation.cancel();
+      if (this.atlasTransition === animation) this.atlasTransition = null;
+    }
   }
   renderCategories() {
     const target = this.root.querySelector('.knowledge-categories');
@@ -121,7 +191,7 @@ export class KnowledgePanel {
       summary.innerHTML = `<span>知识墙 / <strong>${escapeText(this.category)}</strong> · ${docs.length} 份${this.query ? '匹配知识' : '知识'}</span><button data-clear-filter>查看全部分区 ↗</button>`;
       summary.querySelector('button').onclick = () => { this.category = ''; this.graphPage = 0; this.renderCategories(); this.renderView(); };
     }
-    this.root.querySelector('[data-mode-note]').textContent = this.view === 'graph' ? '每页最多 24 个知识点 · 优先展示关联最多的 12 个共享标签' : '按分区收纳 · 点击卡片展开阅读';
+    this.root.querySelector('[data-mode-note]').textContent = this.view === 'graph' ? '拖动探索 · 滚轮缩放' : '按分区收纳';
     if (!docs.length) {
       target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? '没有匹配的知识' : '给好奇心留一个位置'}</h2><p>${this.query ? '换个关键词，或查看其他分区。' : '添加第一份知识，让它在这里慢慢生长。'}</p><button class="knowledge-primary" data-empty-add>＋ 添加知识</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>加载示例知识</button>' : ''}</div>`;
       target.querySelector('[data-empty-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
@@ -132,7 +202,6 @@ export class KnowledgePanel {
     if (this.view === 'graph') {
       this.graphPage = Math.min(this.graphPage, Math.ceil(docs.length / graphPageSize) - 1);
       this.graph = new KnowledgeGraphView(target, docs, this.graphPage, {
-        color: category => this.color(category),
         openDocument: id => this.openKnowledgeDetail(id),
         turnPage: page => { this.graphPage = page; this.renderView(); },
         filterTag: label => {
@@ -147,11 +216,18 @@ export class KnowledgePanel {
       return;
     }
     const categories = this.category ? [this.category] : this.knowledge.categories;
-    target.innerHTML = `<div class="library-intro"><div><h2>你的私人图书馆</h2><p>把零散的发现，整理成有迹可循的收藏。</p></div><span>${docs.length} 份知识</span></div><div class="library-shelves">${categories.map(c => {
-      const items = docs.filter(d => d.category === c);
-      if (this.query && !items.length) return '';
-      return `<section class="library-section" style="--category-color:${this.color(c)}"><h3><i></i>${escapeText(c)}<small>${items.length.toString().padStart(2, '0')}</small></h3><div class="knowledge-card-grid">${items.map(d => `<button class="knowledge-card" data-doc="${escapeText(d.id)}"><span class="card-topline">${d.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}<span>↗</span></span><h4>${escapeText(d.title)}</h4><p>${escapeText(d.text.slice(0, 95) || '仅保存链接，点击查看来源。')}</p><footer><span>${escapeText(d.tags.slice(0, 2).map(t => '#' + t).join(' ') || c)}</span><small>${d.text.length} 字</small></footer></button>`).join('') || '<p class="category-empty">一层空书架，等待下一次发现。</p>'}</div></section>`;
-    }).join('')}</div>`;
+    target.innerHTML = `<div class="atlas-library"><header class="atlas-library-header"><h2>图书馆</h2><span>${docs.length} 份知识</span></header>
+      <div class="library-shelves atlas-shelves">${categories.map((category, index) => {
+        const items = docs.filter(doc => doc.category === category);
+        if (this.query && !items.length) return '';
+        return `<section class="library-section atlas-shelf" style="--shelf-index:${Math.min(index, 7)}">
+          <h3>${escapeText(category)}<small>${items.length}</small></h3>
+          <div class="atlas-books">${items.map((doc, bookIndex) => `<button type="button" class="atlas-book" data-doc="${escapeText(doc.id)}" title="${escapeText(doc.title)}" style="--book-style:${bookIndex % 4}">
+            <span class="atlas-book-type">${doc.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}</span>
+            <strong>${escapeText(doc.title)}</strong><small>${escapeText(doc.tags[0] || category)}</small>
+          </button>`).join('') || '<p class="category-empty">这个分区暂无收藏</p>'}</div>
+        </section>`;
+      }).join('')}</div></div>`;
     target.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => this.openKnowledgeDetail(b.dataset.doc));
   }
   openKnowledgeDetail(id) {
