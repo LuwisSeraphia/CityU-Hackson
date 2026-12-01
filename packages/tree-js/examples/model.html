@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>刘看山 GLB 测试</title>
+  <style>
+    body { margin: 0; color: #243448; background: #f7faff; font: 15px system-ui; }
+    header { padding: 18px 24px; background: white; }
+    h1 { margin: 0 0 12px; font-size: 22px; }
+    nav { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    button, select { font: inherit; padding: 7px; }
+    #scene { height: 66vh; min-height: 320px; }
+    #report, #status { margin: 12px 24px; white-space: pre-wrap; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>刘看山 GLB 模型测试</h1>
+    <nav>
+      <a href="./index.html">办公室演示</a>
+      <label for="asset">模型</label><select id="asset"><option value="wave">新版完整手掌 · 挥手</option><option value="rigged">旧版骨骼 · 点头 / 挥手</option><option value="original">原始静态 GLB</option></select>
+      <label>整体运动 <select id="motion" disabled><option value="none">静止</option><option value="rotate">整体旋转</option><option value="float">整体上下浮动</option></select></label>
+      <label>模型自带动画 <select id="clips" disabled><option value="">无动画</option></select></label>
+      <button id="play" disabled>暂停动作</button>
+      <label for="time">动画时间</label><input id="time" type="range" min="0" max="3" step="0.01" value="0" disabled>
+      <label><input id="bones" type="checkbox" disabled>显示骨架</label>
+      <button id="reset" disabled>重置视角</button>
+    </nav>
+  </header>
+  <div id="scene"></div>
+  <p id="status" role="status">正在加载 GLB…</p>
+  <pre id="report"></pre>
+  <script type="module" src="./model.js"></script>
+</body>
+</html>

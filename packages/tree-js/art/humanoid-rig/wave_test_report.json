@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "action": "LiuKanshan_Wave.001",
+  "exported_clip": "Wave",
+  "frames": [
+    1,
+    90
+  ],
+  "fps": 24,
+  "hand_raise_movement": 0.6247880211110102,
+  "torso_movement": 0.0,
+  "wrist_wave_movement": 0.07042495440422415
+}

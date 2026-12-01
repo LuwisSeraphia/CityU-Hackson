@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "frame": 18,
+      "thumb_inward_distance": 0.01948779821395874
+    },
+    {
+      "frame": 27,
+      "thumb_inward_distance": 0.044036865234375
+    },
+    {
+      "frame": 36,
+      "thumb_inward_distance": 0.008686035871505737
+    },
+    {
+      "frame": 45,
+      "thumb_inward_distance": 0.044036865234375
+    },
+    {
+      "frame": 54,
+      "thumb_inward_distance": 0.008686035871505737
+    },
+    {
+      "frame": 63,
+      "thumb_inward_distance": 0.044036865234375
+    },
+    {
+      "frame": 72,
+      "thumb_inward_distance": 0.01948779821395874
+    }
+  ]
+}

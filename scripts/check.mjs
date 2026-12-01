@@ -16,6 +16,6 @@ async function walk(directory) {
     }
   }
 }
-for (const directory of ['src', 'scripts', 'tests']) await walk(directory);
+for (const directory of ['src', 'packages/tree-js/src', 'packages/tree-js/examples', 'packages/tree-js/tests', 'packages/agent-chat/src', 'packages/agent-chat/examples', 'packages/agent-chat/tests', 'scripts', 'tests']) await walk(directory);
 execFileSync(process.execPath, ['--check', 'vite.config.js'], { stdio: 'inherit' });
 console.log(`Checked ${count + 1} JavaScript modules and all relative imports.`);

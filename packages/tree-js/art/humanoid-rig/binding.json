@@ -1,0 +1,313 @@
+[
+  {
+    "name": "Character_Nose",
+    "vertices": 1674,
+    "dimensions": [
+      0.19968199729919434,
+      0.16256102919578552,
+      0.21562200784683228
+    ],
+    "rest_origin": [
+      0.0009548022062517703,
+      -0.39988571405410767,
+      0.8780087232589722
+    ],
+    "binding": "rigid bone parent",
+    "bone": "Head",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Left_Eye",
+    "vertices": 167,
+    "dimensions": [
+      0.02831299602985382,
+      0.04596300423145294,
+      0.05031895637512207
+    ],
+    "rest_origin": [
+      0.17391063272953033,
+      -0.16211193799972534,
+      0.8661758899688721
+    ],
+    "binding": "rigid bone parent",
+    "bone": "Head",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Right_Eye",
+    "vertices": 174,
+    "dimensions": [
+      0.029468998312950134,
+      0.04874999821186066,
+      0.05083799362182617
+    ],
+    "rest_origin": [
+      -0.17250755429267883,
+      -0.16046841442584991,
+      0.8652125597000122
+    ],
+    "binding": "rigid bone parent",
+    "bone": "Head",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Character_Body",
+    "vertices": 9059,
+    "dimensions": [
+      0.5499520301818848,
+      0.6467200517654419,
+      0.44183796644210815
+    ],
+    "rest_origin": [
+      0.0006320448592305183,
+      0.07988998293876648,
+      0.40462952852249146
+    ],
+    "binding": "rigid bone parent",
+    "bone": "Spine",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Character_Neck",
+    "vertices": 1566,
+    "dimensions": [
+      0.517203688621521,
+      0.5896599292755127,
+      0.07999998331069946
+    ],
+    "rest_origin": [
+      5.400596637628041e-05,
+      -0.07022777944803238,
+      0.7121182680130005
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "Head",
+      "Spine"
+    ],
+    "digits": null
+  },
+  {
+    "name": "Character_Head",
+    "vertices": 6494,
+    "dimensions": [
+      0.5017204880714417,
+      0.6153331995010376,
+      0.3724660873413086
+    ],
+    "rest_origin": [
+      0.0021177618764340878,
+      0.02489764243364334,
+      0.9457963109016418
+    ],
+    "binding": "rigid bone parent",
+    "bone": "Head",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Left_UpperLeg",
+    "vertices": 594,
+    "dimensions": [
+      0.14866521954536438,
+      0.19294676184654236,
+      0.16534608602523804
+    ],
+    "rest_origin": [
+      0.11062370985746384,
+      0.00200853799469769,
+      0.1447998285293579
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "LeftUpperLeg",
+      "LeftLowerLeg"
+    ],
+    "digits": null
+  },
+  {
+    "name": "Left_Ankle",
+    "vertices": 1064,
+    "dimensions": [
+      0.1393379271030426,
+      0.22731828689575195,
+      0.03500007092952728
+    ],
+    "rest_origin": [
+      0.12213258445262909,
+      -0.039470113813877106,
+      0.0688108503818512
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "LeftLowerLeg",
+      "LeftFoot"
+    ],
+    "digits": null
+  },
+  {
+    "name": "Left_Foot",
+    "vertices": 992,
+    "dimensions": [
+      0.1455126404762268,
+      0.23025670647621155,
+      0.04999005049467087
+    ],
+    "rest_origin": [
+      0.12344755232334137,
+      -0.04171120375394821,
+      0.02726014330983162
+    ],
+    "binding": "rigid bone parent",
+    "bone": "LeftFoot",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Right_UpperLeg",
+    "vertices": 588,
+    "dimensions": [
+      0.1393420696258545,
+      0.19240444898605347,
+      0.16297703981399536
+    ],
+    "rest_origin": [
+      -0.1087292730808258,
+      0.0021247398108243942,
+      0.14438273012638092
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "RightUpperLeg",
+      "RightLowerLeg"
+    ],
+    "digits": null
+  },
+  {
+    "name": "Right_Ankle",
+    "vertices": 1043,
+    "dimensions": [
+      0.13994544744491577,
+      0.22714880108833313,
+      0.035000018775463104
+    ],
+    "rest_origin": [
+      -0.12156426161527634,
+      -0.0407535694539547,
+      0.06872984021902084
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "RightLowerLeg",
+      "RightFoot"
+    ],
+    "digits": null
+  },
+  {
+    "name": "Right_Foot",
+    "vertices": 940,
+    "dimensions": [
+      0.14568065106868744,
+      0.23024879395961761,
+      0.050000011920928955
+    ],
+    "rest_origin": [
+      -0.12380214780569077,
+      -0.04269694536924362,
+      0.02748452126979828
+    ],
+    "binding": "rigid bone parent",
+    "bone": "RightFoot",
+    "groups": [],
+    "digits": null
+  },
+  {
+    "name": "Left_Hand",
+    "vertices": 14038,
+    "dimensions": [
+      0.10872592777013779,
+      0.049461204558610916,
+      0.15714173018932343
+    ],
+    "rest_origin": [
+      0.3601062595844269,
+      -0.03127339109778404,
+      0.3070324659347534
+    ],
+    "binding": "rigid bone parent",
+    "bone": "LeftHand",
+    "groups": [],
+    "digits": 5
+  },
+  {
+    "name": "Right_Hand",
+    "vertices": 14038,
+    "dimensions": [
+      0.10872593522071838,
+      0.04946121200919151,
+      0.15714173018932343
+    ],
+    "rest_origin": [
+      -0.3620641529560089,
+      -0.029705677181482315,
+      0.33141523599624634
+    ],
+    "binding": "rigid bone parent",
+    "bone": "RightHand",
+    "groups": [],
+    "digits": 5
+  },
+  {
+    "name": "Left_UpperArm",
+    "vertices": 960,
+    "dimensions": [
+      0.15376445651054382,
+      0.08708526194095612,
+      0.2650418281555176
+    ],
+    "rest_origin": [
+      0.32299157977104187,
+      -0.006452987436205149,
+      0.5003249049186707
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "LeftUpperArm",
+      "LeftLowerArm",
+      "LeftHand"
+    ],
+    "digits": null
+  },
+  {
+    "name": "Right_UpperArm",
+    "vertices": 960,
+    "dimensions": [
+      0.1537644863128662,
+      0.08708526194095612,
+      0.2650417685508728
+    ],
+    "rest_origin": [
+      -0.3229915499687195,
+      -0.006452987436205149,
+      0.5003249049186707
+    ],
+    "binding": "normalized armature weights",
+    "bone": null,
+    "groups": [
+      "RightUpperArm",
+      "RightLowerArm",
+      "RightHand"
+    ],
+    "digits": null
+  }
+]

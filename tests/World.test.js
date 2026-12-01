@@ -8,10 +8,10 @@ try { THREE = await import('three'); } catch (error) {
 }
 
 test('Three.js models, animation, picking and camera', { skip: !THREE && 'Three.js is not installed; run npm install to enable 3D checks' }, async t => {
-  const { Agent } = await import('../src/world/Agent.js');
-  const { Desk } = await import('../src/world/Desk.js');
-  const { CameraManager } = await import('../src/core/CameraManager.js');
-  const { RaycastManager } = await import('../src/interaction/RaycastManager.js');
+  const { Agent } = await import('@cityu/tree-js');
+  const { Desk } = await import('@cityu/tree-js');
+  const { CameraManager } = await import('@cityu/tree-js');
+  const { RaycastManager } = await import('@cityu/tree-js');
   const definitions = new AgentStore().getSnapshot().agents;
 
   await t.test('every descendant belongs to a hierarchical Agent group', () => {
@@ -76,7 +76,7 @@ test('Three.js models, animation, picking and camera', { skip: !THREE && 'Three.
     camera.updateMatrixWorld();
     const handlers = {};
     const canvas = { style: {}, getBoundingClientRect: () => ({ left: 250, top: 100, width: 800, height: 600 }), addEventListener: (type, callback) => { handlers[type] = callback; }, removeEventListener: type => delete handlers[type] };
-    const raycast = new RaycastManager(canvas, camera, new Map([['browser', agent]]), store);
+    const raycast = new RaycastManager(canvas, camera, new Map([['browser', agent]]), id => store.select(id));
     handlers.pointermove({ clientX: 650, clientY: 400 });
     raycast.update();
     assert.equal(raycast.hoveredId, 'browser');

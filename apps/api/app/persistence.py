@@ -12,6 +12,7 @@ from app.infrastructure.db import Base, Database
 from app.errors import AppError
 from app.domain.knowledge import models as knowledge_models  # noqa: F401
 from app.domain.memory import models as memory_v2_models  # noqa: F401
+from app.domain.world import models as world_models  # noqa: F401
 
 OWNER_PATTERN = re.compile(r"verification-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 REQUIRED_TABLES = {

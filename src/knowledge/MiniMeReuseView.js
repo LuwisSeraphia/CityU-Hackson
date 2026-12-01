@@ -1,6 +1,5 @@
 import { escapeText as e } from '../ui/WorkspacePanel.js';
 import { focusLevels, matchCards } from './MiniMeCards.js';
-import './miniMeReuse.css';
 
 const question = '如何保护个人的时间自主权？';
 const sampleParagraph = '如何在提升工作效率的同时，保护个人的时间自主权？';

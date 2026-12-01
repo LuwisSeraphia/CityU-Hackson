@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tree JS · 独立办公室</title>
+    <style>
+      body { margin: 0; font: 15px system-ui; color: #243448; background: #f7faff; }
+      header { position: relative; z-index: 1; padding: 16px 24px; background: white; }
+      h1 { margin: 0 0 8px; font-size: 20px; }
+      nav { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      button, select { padding: 8px; font: inherit; }
+      #scene { height: 78vh; min-height: 320px; }
+      #status { margin: 12px 24px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Tree JS · 独立办公室</h1>
+      <nav>
+        <a href="./model.html">刘看山 GLB 测试</a>
+        <button id="pause" disabled>暂停动画</button>
+        <button id="reset">重置视角</button>
+        <label>速度 <select id="speed"><option>0.5</option><option selected>1</option><option>1.5</option><option>2</option></select></label>
+        <label for="agent">选择角色</label><select id="agent" disabled><option value="">点击角色或在此选择</option><option value="browser">Browser Agent</option><option value="computer">Computer Agent</option><option value="file">File Agent</option></select>
+        <label>角色状态 <select id="state" disabled><option value="idle">空闲</option><option value="working">工作</option><option value="thinking">思考</option><option value="completed">完成</option></select></label>
+        <button id="nod" disabled>点头</button><button id="wave" disabled>挥手</button>
+        <label><input id="auto-walk" type="checkbox" checked>自动走动</label>
+        <button id="retrieve" disabled>让选中角色取书</button>
+      </nav>
+    </header>
+    <div id="scene"></div>
+    <p id="status" role="status">正在加载刘看山骨骼模型…</p>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

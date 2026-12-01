@@ -1,10 +1,9 @@
 import './style.css';
 import './theme.css';
+import './responsive.css';
+import './knowledge/miniMeReuse.css';
 import * as THREE from 'three';
-import { SceneManager } from './core/SceneManager.js';
-import { AnimationLoop } from './core/AnimationLoop.js';
-import { Office } from './world/Office.js';
-import { RaycastManager } from './interaction/RaycastManager.js';
+import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels, KNOWLEDGE_ZONES } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
 import { Sidebar } from './ui/Sidebar.js';
 import { StatusPanel } from './ui/StatusPanel.js';
@@ -28,16 +27,18 @@ const knowledge = new KnowledgeStore();
 const exampleCount = knowledge.addExamples({ automatic: true });
 if (exampleCount && !knowledge.persisted) notify('已加载示例知识，存储不可用，刷新后修改可能丢失');
 function retrieveKnowledge(id, query) {
-  if (!office || office.agents.get(id)?.trip?.kind === 'book') { notify('伙伴正在取书或办公室尚未就绪，请稍后调用'); return null; }
+  const actor = office?.agents.get(id);
+  if (!actor || actor.trip || actor.gesture?.staged || (actor.canUseAisle && !actor.canUseAisle())) { notify('伙伴正在走动、取书或通道正忙，请稍后调用'); return null; }
   const hits = knowledge.search(query);
   if (!hits.length) { notify('未找到相关片段，请先添加资料或调整问题'); return null; }
   store.assignTask(id, query);
   chatDrawer.close(); workspacePanel.dialog.close(); store.select(null);
   if (loop) { loop.paused = false; updatePauseButton(); }
-  office.retrieve(id, () => {
+  const started = office.retrieve(id, () => {
     notify('伙伴已取书回到工位，可查看检索来源');
     knowledgePanel.showResults(hits);
   });
+  if (!started) { notify('暂时无法启动取书，请稍后重试'); return null; }
   knowledgePanel.showResults(hits);
   notify('正在调用知识区：伙伴前往图书墙取书');
   return { hits };
@@ -88,7 +89,7 @@ const scheduleTimer = setInterval(() => workspacePanel.tick(), 1000);
 const statusPanel = new StatusPanel(document.querySelector('#status-panel'), store);
 const agentPanel = new AgentPanel(document.querySelector('#agent-panel'), store, () => {}, (id, message) => {
   if (store.assignTask(id, message)) notify('任务已交代，Agent 开始工作');
-});
+}, (id, name) => playAgentGesture(id, name));
 const container = document.querySelector('#scene-container');
 const labels = document.querySelector('#agent-labels');
 const projected = new THREE.Vector3();
@@ -97,32 +98,111 @@ labels.innerHTML = definitions.map(agent => `<button class="world-label" data-ag
 const labelElements = new Map([...labels.children].map(label => [label.dataset.agent, label]));
 const libraryLabel = document.createElement('button');
 libraryLabel.className = 'world-label library-label';
-libraryLabel.innerHTML = '<span class="label-name">▥ 图书墙 · RAG 知识区</span><span class="label-state">管理资料 / 调用取书</span>';
+libraryLabel.innerHTML = '<span class="label-name">▥ 知识墙</span><span class="label-state">载入知识…</span>';
 labels.append(libraryLabel);
-libraryLabel.onclick = () => { chatDrawer.close(); workspacePanel.dialog.close(); store.select(null); knowledgePanel.open(); sidebar.setActive('knowledge'); };
+function openWallCategory(category = '') {
+  chatDrawer.close(); workspacePanel.dialog.close(); store.select(null);
+  if (category) knowledgePanel.openCategory(category);
+  else { knowledgePanel.category = ''; office?.library.selectCategory(null); knowledgePanel.open(); }
+  sidebar.setActive('knowledge');
+}
+libraryLabel.onclick = () => openWallCategory();
 labels.addEventListener('click', event => {
   const label = event.target.closest('[data-agent]');
-  if (label) store.select(label.dataset.agent);
+  if (label) { store.select(label.dataset.agent); office?.agents.get(label.dataset.agent)?.playGesture('Nod'); }
 });
 
-let manager, office, raycast, loop, unsubscribe;
+let manager, office, raycast, loop, unsubscribe, initializationDisposed = false;
+// Accessible companion controls keep the five spatial entrances legible on small screens.
+const wallDock = document.createElement('nav'); wallDock.className = 'knowledge-wall-dock';
+wallDock.setAttribute('aria-label', '知识墙分区入口');
+wallDock.innerHTML = '<button type="button" class="wall-dock-heading" aria-controls="wall-category-entrances" aria-expanded="true"><strong>知识墙</strong><span data-wall-total></span><span data-wall-toggle>收起 ▴</span></button><div id="wall-category-entrances" class="wall-zone-buttons"></div>';
+const wallToggle = wallDock.querySelector('.wall-dock-heading');
+const wallCategoryEntrances = wallDock.querySelector('.wall-zone-buttons');
+function setWallCollapsed(collapsed) {
+  wallCategoryEntrances.hidden = collapsed;
+  wallToggle.setAttribute('aria-expanded', String(!collapsed));
+  wallToggle.setAttribute('aria-label', `${collapsed ? '展开' : '收起'}知识墙分区`);
+  wallDock.querySelector('[data-wall-toggle]').textContent = collapsed ? '展开 ▾' : '收起 ▴';
+  if (collapsed) office?.library.setHoveredCategory(null);
+}
+let wallCollapsed = false;
+try { wallCollapsed = localStorage.getItem('office-knowledge-wall-collapsed') === 'true'; } catch { /* optional storage */ }
+setWallCollapsed(wallCollapsed);
+wallToggle.onclick = () => {
+  wallCollapsed = !wallCollapsed; setWallCollapsed(wallCollapsed);
+  try { localStorage.setItem('office-knowledge-wall-collapsed', String(wallCollapsed)); } catch { /* optional storage */ }
+};
+document.querySelector('.office-stage').after(wallDock);
+const wallButtons = new Map();
+for (const zone of KNOWLEDGE_ZONES) {
+  const button = document.createElement('button'); button.style.setProperty('--zone-color', zone.color);
+  const title = document.createElement('strong'); title.textContent = zone.id;
+  const count = document.createElement('span'); button.append(title, count);
+  button.onclick = () => openWallCategory(zone.id);
+  button.onpointerenter = button.onfocus = () => office?.library.setHoveredCategory(zone.id);
+  button.onpointerleave = button.onblur = () => office?.library.setHoveredCategory(null);
+  wallDock.querySelector('.wall-zone-buttons').append(button); wallButtons.set(zone.id, button);
+}
+function syncWallData(stats) {
+  office?.library.syncCategories(stats);
+  const total = knowledge.documents.length;
+  const custom = stats.filter(category => !wallButtons.has(category.name)).reduce((sum, category) => sum + category.count, 0);
+  wallDock.querySelector('[data-wall-total]').textContent = `${total} 份收藏${custom ? ` · 其他分区 ${custom} 份可在全部中查看` : ''}`;
+  libraryLabel.querySelector('.label-state').textContent = `${total} 份收藏 · 查看全部 ↗`;
+  for (const [name, button] of wallButtons) {
+    const category = stats.find(item => item.name === name);
+    button.disabled = !category; button.querySelector('span').textContent = category ? `${category.count} 份 ↗` : '分区已移除';
+    button.setAttribute('aria-label', `${name}，${category?.count ?? 0} 份知识，打开分区`);
+  }
+}
+const stopKnowledgeWall = knowledge.subscribe(syncWallData);
+knowledgePanel.onCategoryChange = category => {
+  office?.library.selectCategory(category);
+  wallButtons.forEach((button, name) => button.setAttribute('aria-pressed', String(category === name)));
+};
 const pauseButton = document.querySelector('#toggle-animation');
 const speedControl = document.querySelector('#animation-speed');
+const walkControl = document.querySelector('#idle-walk');
+labels.hidden = true;
+for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = true;
 const updatePauseButton = () => {
+  if (!loop) return;
   pauseButton.innerHTML = loop.paused ? '▶ <span>播放动画</span>' : 'Ⅱ <span>暂停动画</span>';
   pauseButton.setAttribute('aria-pressed', String(loop.paused));
 };
+function playAgentGesture(id, name) {
+  const actor = office?.agents.get(id);
+  if (!actor) { notify('办公室还在加载，请稍后再试'); return; }
+  if (!actor.playGesture(name)) { notify('伙伴正在取书，请等它回到工位后再播放动作'); return; }
+  if (loop) { loop.paused = false; updatePauseButton(); }
+}
 function showRenderError(message) {
   const loading = document.querySelector('#scene-loading');
   loading.classList.add('is-error'); loading.hidden = false; loading.textContent = message;
-  labels.hidden = true; pauseButton.disabled = true; speedControl.disabled = true;
+  labels.hidden = true; pauseButton.disabled = true; speedControl.disabled = true; walkControl.disabled = true;
   document.querySelector('#reset-camera').disabled = true;
   loop?.dispose();
 }
+async function initializeOffice() {
 try {
-  manager = new SceneManager(container);
-  office = new Office(manager.scene, definitions, id => store.finishCelebration(id));
-  raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, store);
+  manager = new SceneManager(container, { cameraMode: 'perspective', environment: 'island' });
+  const gltf = await loadRiggedModel(progress => {
+    if (initializationDisposed) return;
+    document.querySelector('#scene-loading').textContent = progress.total
+      ? `正在载入刘看山办公室… ${Math.round(progress.loaded / progress.total * 100)}%` : '正在载入刘看山办公室…';
+  });
+  if (initializationDisposed) return;
+  office = new IslandOfficeScene(manager.scene, definitions, id => store.finishCelebration(id), {
+    createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf),
+  });
+  syncWallData(knowledge.getCategoryStats());
+  office.walkController.enabled = walkControl.checked;
+  raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, id => { store.select(id); if (id) office.agents.get(id)?.playGesture('Nod'); }, {
+    interactionRoots: office.library.interactionRoots,
+    onInteract: target => { if (target.kind === 'knowledge') openWallCategory(target.categoryId); },
+    onHover: target => office.library.setHoveredCategory(target?.kind === 'knowledge' ? target.categoryId : null),
+  });
   unsubscribe = store.subscribe(snapshot => {
     office.sync(snapshot);
     snapshot.agents.forEach(agent => {
@@ -139,19 +219,25 @@ try {
     manager.controls.update();
     raycast.update();
     const width = container.clientWidth, height = container.clientHeight;
+    const projectedLabels = [];
     office.agents.forEach(agent => {
-      projected.set(agent.group.position.x, agent.group.position.y + 2.7, agent.group.position.z).project(manager.camera);
+      projected.set(agent.group.position.x, agent.group.position.y + (agent.labelAnchor?.y ?? 2.7), agent.group.position.z).project(manager.camera);
       const label = labelElements.get(agent.id);
-      label.querySelector('.label-state').textContent = agent.trip ? (agent.trip.kind === 'wander' ? (agent.trip.phase === 'return' ? '返回工位' : '离座走动') : agent.trip.phase === 'outbound' ? '前往图书墙' : agent.trip.phase === 'pickup' ? '正在取书' : '携书返回') : STATE_LABELS[agent.state];
-      label.style.transform = `translate(-50%, -100%) translate(${(projected.x * .5 + .5) * width}px, ${(-projected.y * .5 + .5) * height}px)`;
+      label.querySelector('.label-state').textContent = agent.trip ? (agent.trip.kind === 'wander' ? (agent.trip.phase === 'return' ? '返回工位' : '离座走动') : agent.trip.phase === 'outbound' ? '前往图书墙' : agent.trip.phase === 'pickup' ? '正在取书' : '携书返回') : agent.gesture ? (agent.gesture.name === 'Retrieve' ? '前往图书墙' : agent.gesture.name === 'Nod' ? '点头' : '挥手') : STATE_LABELS[agent.state];
+      projectedLabels.push({ element: label, x: (projected.x * .5 + .5) * width, y: (-projected.y * .5 + .5) * height, width: label.offsetWidth || 105, height: label.offsetHeight || 30 });
     });
     projected.copy(office.library.labelAnchor).project(manager.camera);
-    libraryLabel.style.transform = `translate(-50%, -100%) translate(${(projected.x * .5 + .5) * width}px, ${(-projected.y * .5 + .5) * height}px)`;
+    projectedLabels.push({ element: libraryLabel, x: (projected.x * .5 + .5) * width, y: (-projected.y * .5 + .5) * height - 18, width: libraryLabel.offsetWidth || 150, height: libraryLabel.offsetHeight || 45 });
+    for (const label of layoutWorldLabels(projectedLabels, width, height)) {
+      label.element.style.transform = `translate(-50%, -100%) translate(${label.x}px, ${label.y}px)`;
+    }
   }, () => { if (!chatDrawer.root.open && !knowledgePanel.root.open) manager.render(); });
-  manager.render(); document.querySelector('#scene-loading').hidden = true;
+  manager.render(); document.querySelector('#scene-loading').hidden = true; labels.hidden = false;
+  for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = false;
   updatePauseButton(); loop.start();
   pauseButton.onclick = () => { loop.paused = !loop.paused; updatePauseButton(); };
   speedControl.onchange = event => { loop.speed = Number(event.target.value); };
+  walkControl.onchange = () => { office.walkController.enabled = walkControl.checked; };
   document.querySelector('#reset-camera').onclick = () => {
     manager.controls.reset();
     loop.paused = false; loop.speed = 1; speedControl.value = '1'; updatePauseButton();
@@ -160,9 +246,11 @@ try {
   container.addEventListener('render-unavailable', event => showRenderError(event.detail));
 } catch (error) {
   loop?.dispose(); raycast?.dispose(); office?.dispose(); manager?.dispose(); unsubscribe?.();
-  showRenderError('无法创建 3D 办公室。请使用支持 WebGL 2 的浏览器，并启用硬件加速后刷新。');
+  showRenderError('无法载入 3D 办公室。请检查模型资源连接及浏览器 WebGL 2 支持后刷新。');
   console.warn('知乎办公室初始化失败:', error.message);
 }
+}
+initializeOffice();
 const keyboard = event => {
   if (readingRecovery.dialog.open) return;
   if (event.key === 'Escape') { knowledgePanel.root.close(); chatDrawer.close(); store.select(null); }
@@ -179,10 +267,11 @@ window.addEventListener('hashchange', openReuseRoute);
 if (location.hash === knowledgeReuseRoute) openReuseRoute();
 else readingRecovery.remind(readingMemory.latestUnfinished(knowledge.documents));
 if (import.meta.hot) import.meta.hot.dispose(() => {
+  initializationDisposed = true;
   clearTimeout(notify.timeout); document.removeEventListener('keydown', keyboard);
   window.removeEventListener('hashchange', openReuseRoute);
   unsubscribe?.(); loop?.dispose(); raycast?.dispose(); office?.dispose(); manager?.dispose();
-  readingRecovery.dispose(); knowledgePanel.dispose();
+  stopKnowledgeWall(); wallDock.remove(); readingRecovery.dispose(); knowledgePanel.dispose();
   clearInterval(scheduleTimer); stopHistory(); workspacePanel.dispose(); chatDrawer.dispose();
   sidebar.dispose(); statusPanel.dispose(); agentPanel.dispose();
 });

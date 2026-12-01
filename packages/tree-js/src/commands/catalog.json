@@ -1,0 +1,1833 @@
+{
+  "version": 1,
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -10000,
+        "maximum": 10000
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "quaternion": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": -1,
+        "maximum": 1
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "anchor": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "altitude": {
+          "type": "number",
+          "minimum": -5,
+          "maximum": 100
+        },
+        "heading": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "additionalProperties": false
+    },
+    "collider": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "box",
+            "sphere",
+            "capsule",
+            "cylinder",
+            "convex",
+            "compound"
+          ]
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 50
+        },
+        "halfHeight": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 50
+        },
+        "vertices": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -100,
+            "maximum": 100
+          },
+          "minItems": 12,
+          "maxItems": 3000
+        },
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "sensor": {
+          "type": "boolean"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/collider"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "rigidBody": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "enum": [
+            "fixed",
+            "dynamic",
+            "kinematic"
+          ]
+        },
+        "mass": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 10000
+        },
+        "friction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "restitution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gravityScale": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "collider": {
+          "$ref": "#/$defs/collider"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "transform": {
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "scale": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 30
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "entity": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "kind": {
+          "enum": [
+            "object",
+            "building",
+            "character",
+            "road"
+          ]
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "surfaceAnchor": {
+          "$ref": "#/$defs/anchor"
+        },
+        "rigidBody": {
+          "$ref": "#/$defs/rigidBody"
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "material": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "agentBinding": {
+          "type": "object",
+          "properties": {
+            "agentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "capability": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "interaction": {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "action": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "assetId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "tools": [
+    {
+      "name": "get_world_state",
+      "description": "观察实时世界快照与版本",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_planet_info",
+      "description": "读取星球参数",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_map",
+      "description": "读取地图数据",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_entities",
+      "description": "按类型或名称查询实体",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_entity",
+      "description": "读取实体与组件",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "capture_scene",
+      "description": "获取实际浏览器截图",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_world",
+      "description": "返回可持久化的实际世界快照",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_map",
+      "description": "返回可持久化的实际世界快照",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "load_world",
+      "description": "从快照恢复世界，保留实体 ID",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "load_map",
+      "description": "从快照恢复世界，保留实体 ID",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reset_world",
+      "description": "清空世界回到空星球",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "undo",
+      "description": "撤销或重做最近的世界编辑",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "redo",
+      "description": "撤销或重做最近的世界编辑",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_planet",
+      "description": "创建或配置单个球形星球",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 100
+          },
+          "center": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "gravity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_planet_gravity",
+      "description": "调整径向重力，0 表示关闭",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "strength"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_surface_position",
+      "description": "球面坐标转为世界位置",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "altitude": {
+            "type": "number",
+            "minimum": -5,
+            "maximum": 100
+          },
+          "heading": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_surface_normal",
+      "description": "读取球面局部 Up",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "altitude": {
+            "type": "number",
+            "minimum": -5,
+            "maximum": 100
+          },
+          "heading": {
+            "type": "number",
+            "minimum": -360,
+            "maximum": 360
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "place_on_surface",
+      "description": "把已有实体放到球面上",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "required": [
+          "entityId",
+          "surface"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_surface_path",
+      "description": "计算球面路径与局部避障",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "$ref": "#/$defs/anchor"
+          },
+          "to": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_map",
+      "description": "增量更新地图实体和区域",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "upsert": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/entity"
+            },
+            "maxItems": 100
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "maxItems": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_zone",
+      "description": "创建功能区（未接后端的功能为演示）",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 20
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "surface"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_zone",
+      "description": "修改功能区",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 20
+          },
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "expand_zone",
+      "description": "调整功能区域半径",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 20
+          }
+        },
+        "required": [
+          "id",
+          "radius"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_zone",
+      "description": "删除功能区域",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "place_building",
+      "description": "在球面放置建筑，自动生成地基和固定碰撞体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          }
+        },
+        "required": [
+          "assetId",
+          "surface"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "remove_building",
+      "description": "删除建筑及其绑定区域",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rebuild_navigation",
+      "description": "更新导航版本，重算受影响角色路径",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_entity",
+      "description": "创建带组件的实体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "kind": {
+            "enum": [
+              "object",
+              "building",
+              "character",
+              "road"
+            ]
+          },
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "transform": {
+            "$ref": "#/$defs/transform"
+          },
+          "surfaceAnchor": {
+            "$ref": "#/$defs/anchor"
+          },
+          "rigidBody": {
+            "$ref": "#/$defs/rigidBody"
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "material": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "agentBinding": {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "capability": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "interaction": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "assetId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_entity",
+      "description": "删除实体与子实体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "duplicate_entity",
+      "description": "复制实体及组件",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "import_model",
+      "description": "注册可加载的 GLB 资源",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 8000000
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "assetId",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_entity",
+      "description": "修改实体变换并同步碰撞体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "entityId",
+          "position"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rotate_entity",
+      "description": "修改实体变换并同步碰撞体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "minItems": 4,
+            "maxItems": 4
+          }
+        },
+        "required": [
+          "entityId",
+          "rotation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scale_entity",
+      "description": "修改实体变换并同步碰撞体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "scale": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 30
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "entityId",
+          "scale"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_transform",
+      "description": "更新实体局部变换",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "transform": {
+            "$ref": "#/$defs/transform"
+          }
+        },
+        "required": [
+          "entityId",
+          "transform"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_entity",
+      "description": "修改名称、材质或 Agent 绑定",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "material": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "agentBinding": {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "capability": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "attach_entity",
+      "description": "保留世界位置并建立父子关系",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId",
+          "parentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "detach_entity",
+      "description": "解除父子关系，保留世界位置",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_rigid_body",
+      "description": "设置实体刚体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "rigidBody": {
+            "$ref": "#/$defs/rigidBody"
+          }
+        },
+        "required": [
+          "entityId",
+          "rigidBody"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_collider",
+      "description": "设置实体简化碰撞体",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "collider": {
+            "$ref": "#/$defs/collider"
+          }
+        },
+        "required": [
+          "entityId",
+          "collider"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_mass",
+      "description": "设置物理参数",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "mass": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "entityId",
+          "mass"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_friction",
+      "description": "设置物理参数",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "friction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          }
+        },
+        "required": [
+          "entityId",
+          "friction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_restitution",
+      "description": "设置物理参数",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "restitution": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "entityId",
+          "restitution"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_force",
+      "description": "在限定时间内施加力，后续由物理循环模拟",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "force": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 0.016,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "entityId",
+          "force"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_impulse",
+      "description": "对动态刚体施加一次冲量",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "impulse": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "entityId",
+          "impulse"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "raycast",
+      "description": "查询实际物理射线命中",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "direction": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "maxDistance": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000
+          }
+        },
+        "required": [
+          "origin",
+          "direction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_contacts",
+      "description": "查询实际物理状态",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_velocity",
+      "description": "查询实际物理状态",
+      "mutates": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pause_simulation",
+      "description": "暂停或继续固定步长物理模拟",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "resume_simulation",
+      "description": "暂停或继续固定步长物理模拟",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_joint",
+      "description": "在两个刚体之间建立球关节",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "otherId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "anchor": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "otherAnchor": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "entityId",
+          "otherId",
+          "anchor",
+          "otherAnchor"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "spawn_character",
+      "description": "在球面创建刘看山角色和胶囊控制器",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          },
+          "agentBinding": {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "capability": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "surface"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_character",
+      "description": "请求球面移动，返回 moving；到达后发出事件",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          },
+          "targetEntityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "move_along_surface",
+      "description": "请求球面移动，返回 moving；到达后发出事件",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "surface": {
+            "$ref": "#/$defs/anchor"
+          },
+          "targetEntityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 8
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "play_animation",
+      "description": "播放视觉动作，不代表真实任务已完成",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "state": {
+            "enum": [
+              "Idle",
+              "Walk",
+              "Run",
+              "Sit",
+              "Work",
+              "Think",
+              "Talk",
+              "Carry",
+              "Interact",
+              "Nod",
+              "Wave"
+            ]
+          }
+        },
+        "required": [
+          "entityId",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "set_character_state",
+      "description": "播放视觉动作，不代表真实任务已完成",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "state": {
+            "enum": [
+              "Idle",
+              "Walk",
+              "Run",
+              "Sit",
+              "Work",
+              "Think",
+              "Talk",
+              "Carry",
+              "Interact",
+              "Nod",
+              "Wave"
+            ]
+          }
+        },
+        "required": [
+          "entityId",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "stop_animation",
+      "description": "恢复角色待机",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "interact_with",
+      "description": "触发实际实体交互事件，未绑定能力时返回演示标记",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "targetEntityId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "entityId",
+          "targetEntityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_road",
+      "description": "在两个实体间沿球面添加装饰道路短平台，不改变导航权重。",
+      "mutates": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fromEntityId": {
+            "type": "string"
+          },
+          "toEntityId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 4
+          }
+        },
+        "required": [
+          "fromEntityId",
+          "toEntityId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

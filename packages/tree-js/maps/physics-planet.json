@@ -1,0 +1,895 @@
+{
+  "schemaVersion": 1,
+  "worldId": "planet-local",
+  "revision": 17,
+  "planet": {
+    "name": "我的小小星球",
+    "radius": 30,
+    "center": [
+      0,
+      0,
+      0
+    ],
+    "gravity": 9.81,
+    "gravityEnabled": true
+  },
+  "map": {
+    "id": "e9d0b92b-3b92-4c0e-abcd-dbbe80daa5ad",
+    "name": "物理星球",
+    "version": 17,
+    "navigationRevision": 17,
+    "zones": [],
+    "terrain": {
+      "type": "smooth-sphere"
+    }
+  },
+  "entities": [
+    {
+      "id": "6c6d09cf-e1a4-4948-96e3-5b6477b54b76",
+      "name": "径向落球 55°",
+      "kind": "object",
+      "assetId": "ball",
+      "transform": {
+        "position": [
+          10.03758716583252,
+          28.67032241821289,
+          17.38561248779297
+        ],
+        "rotation": [
+          0.2604188621044159,
+          0,
+          -0.15035289525985718,
+          0.9537169337272644
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 55.00000029828344,
+        "longitude": 29.999997814973923,
+        "altitude": 5.000000932166692,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 2,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.55,
+        "collider": {
+          "type": "sphere",
+          "radius": 0.5
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "2f5e914c-63a6-4251-8b68-781787589e15",
+      "name": "堆叠箱 1",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          7.650000095367432,
+          26.500377655029297,
+          13.250188827514648
+        ],
+        "rotation": [
+          0.2241438627243042,
+          0,
+          -0.129409521818161,
+          0.9659258127212524
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 59.99999999271234,
+        "longitude": 30.000000029150634,
+        "altitude": 0.6000003477629363,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "9e68f4ca-d41c-4cdd-9e96-97a927e4ac26",
+      "name": "堆叠箱 2",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          7.912499904632568,
+          27.409704208374023,
+          13.704852104187012
+        ],
+        "rotation": [
+          0.2241438627243042,
+          0,
+          -0.129409521818161,
+          0.9659258127212524
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 60.00000011517063,
+        "longitude": 29.999999539317486,
+        "altitude": 1.650000169494568,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "89558d5a-c740-435b-8dd9-0e63f662d0d8",
+      "name": "堆叠箱 3",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          8.175000190734863,
+          28.31903076171875,
+          14.159515380859375
+        ],
+        "rotation": [
+          0.2241438627243042,
+          0,
+          -0.129409521818161,
+          0.9659258127212524
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 59.999999867983746,
+        "longitude": 30.000000528065005,
+        "altitude": 2.7000001104354894,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "57f0d555-719f-4dbb-9471-7962fb1b7eb3",
+      "name": "径向落球 0°",
+      "kind": "object",
+      "assetId": "ball",
+      "transform": {
+        "position": [
+          35,
+          0,
+          2.143131846440256e-15
+        ],
+        "rotation": [
+          4.329780301713277e-17,
+          -4.35788192147065e-33,
+          -0.7071067690849304,
+          0.7071067690849304
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 0,
+        "longitude": 90,
+        "altitude": 5,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 2,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.55,
+        "collider": {
+          "type": "sphere",
+          "radius": 0.5
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "29d66345-c24e-4126-a5d1-bc2cad8047dd",
+      "name": "堆叠箱 1",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          30.483558654785156,
+          2.6669657230377197,
+          1.8665796125682263e-15
+        ],
+        "rotation": [
+          4.1367970795711857e-17,
+          -4.1795506122432776e-33,
+          -0.6755902171134949,
+          0.7372773289680481
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 4.999999844838898,
+        "longitude": 90,
+        "altitude": 0.6000008893396114,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "5f4639fd-65ab-4e45-8147-d72afcead452",
+      "name": "堆叠箱 2",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          31.52956199645996,
+          2.758479356765747,
+          1.9306288559078075e-15
+        ],
+        "rotation": [
+          4.1367970795711857e-17,
+          -4.1795506122432776e-33,
+          -0.6755902171134949,
+          0.7372773289680481
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 5.000000209443251,
+        "longitude": 90,
+        "altitude": 1.6499998112214058,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "7a2c1b0b-9ccd-442a-9b28-3141929400a5",
+      "name": "堆叠箱 3",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          32.575565338134766,
+          2.8499927520751953,
+          1.9946780992473887e-15
+        ],
+        "rotation": [
+          4.1367970795711857e-17,
+          -4.1795506122432776e-33,
+          -0.6755902171134949,
+          0.7372773289680481
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 5.00000013447374,
+        "longitude": 90,
+        "altitude": 2.699998712323648,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "db679aec-ebe3-4859-87c5-2c90adecfcf3",
+      "name": "径向落球 -50°",
+      "kind": "object",
+      "assetId": "ball",
+      "transform": {
+        "position": [
+          -14.461156845092773,
+          -26.811555862426758,
+          -17.2341365814209
+        ],
+        "rotation": [
+          0.7198463082313538,
+          3.8557641208175196e-17,
+          -0.6040228009223938,
+          -0.3420201539993286
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -49.99999954044879,
+        "longitude": -140.00000156861637,
+        "altitude": 5.0000006967067705,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 2,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.55,
+        "collider": {
+          "type": "sphere",
+          "radius": 0.5
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "c8f00801-eaa4-4d1b-8f47-54976f8c731f",
+      "name": "堆叠箱 1",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          -13.908295631408691,
+          -21.637468338012695,
+          -16.57526206970215
+        ],
+        "rotation": [
+          0.7077327966690063,
+          0,
+          -0.5938583016395569,
+          -0.3826834261417389
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -45.000001102291215,
+        "longitude": -140.00000133462683,
+        "altitude": 0.6000005903344814,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "9e53175f-c634-4c61-bc2f-5a3593305ec7",
+      "name": "堆叠箱 2",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          -14.385541915893555,
+          -22.37993049621582,
+          -17.144020080566406
+        ],
+        "rotation": [
+          0.7077327966690063,
+          0,
+          -0.5938583016395569,
+          -0.3826834261417389
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -45.000001380703324,
+        "longitude": -139.99999805961758,
+        "altitude": 1.6500004700196733,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "04b1a819-4f9a-4bcd-bf76-69d50fd60d4a",
+      "name": "堆叠箱 3",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          -14.862787246704102,
+          -23.122392654418945,
+          -17.712779998779297
+        ],
+        "rotation": [
+          0.7077327966690063,
+          0,
+          -0.5938583016395569,
+          -0.3826834261417389
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": -45.00000059046283,
+        "longitude": -139.99999984320024,
+        "altitude": 2.7000009494047745,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "c94acdbd-e7d9-4570-987f-dd18e34dc577",
+      "name": "径向落球 0°",
+      "kind": "object",
+      "assetId": "ball",
+      "transform": {
+        "position": [
+          4.286263692880512e-15,
+          0,
+          -35
+        ],
+        "rotation": [
+          -0.7071067690849304,
+          -8.7157638429413e-33,
+          -8.659560603426554e-17,
+          0.7071067690849304
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 0,
+        "longitude": 180,
+        "altitude": 5,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 2,
+        "gravityScale": 1,
+        "friction": 0.65,
+        "restitution": 0.55,
+        "collider": {
+          "type": "sphere",
+          "radius": 0.5
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "c8b3cd4f-60e6-4475-a9c3-2c179f94d927",
+      "name": "堆叠箱 1",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          3.733159225136453e-15,
+          2.6669657230377197,
+          -30.483558654785156
+        ],
+        "rotation": [
+          -0.6755902171134949,
+          -8.359101224486555e-33,
+          -8.273594159142371e-17,
+          0.7372773289680481
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 4.999999844838898,
+        "longitude": 180,
+        "altitude": 0.6000008893396114,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "590317a4-0b37-4ac5-ab04-badc624a5b41",
+      "name": "堆叠箱 2",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          3.861257711815615e-15,
+          2.758479356765747,
+          -31.52956199645996
+        ],
+        "rotation": [
+          -0.6755902171134949,
+          -8.359101224486555e-33,
+          -8.273594159142371e-17,
+          0.7372773289680481
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 5.000000209443251,
+        "longitude": 180,
+        "altitude": 1.6499998112214058,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "0465a313-0f37-4ae9-9f5a-af802e508613",
+      "name": "堆叠箱 3",
+      "kind": "object",
+      "assetId": "box",
+      "transform": {
+        "position": [
+          3.989356198494777e-15,
+          2.8499927520751953,
+          -32.575565338134766
+        ],
+        "rotation": [
+          -0.6755902171134949,
+          -8.359101224486555e-33,
+          -8.273594159142371e-17,
+          0.7372773289680481
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "surfaceAnchor": {
+        "latitude": 5.00000013447374,
+        "longitude": 180,
+        "altitude": 2.699998712323648,
+        "heading": 0
+      },
+      "rigidBody": {
+        "type": "dynamic",
+        "mass": 1,
+        "gravityScale": 1,
+        "friction": 0.9,
+        "restitution": 0,
+        "collider": {
+          "type": "box",
+          "size": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "angularVelocity": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "joints": [],
+  "paused": false,
+  "assets": []
+}

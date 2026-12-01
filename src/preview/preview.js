@@ -1,17 +1,14 @@
 import '../style.css';
 import './preview.css';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { SceneManager } from '../core/SceneManager.js';
-import { AnimationLoop } from '../core/AnimationLoop.js';
-import { SceneBuilder } from '../world/SceneBuilder.js';
+import { SceneManager, AnimationLoop, SceneBuilder, RiggedAgent, loadRiggedModel } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from '../state/AgentStore.js';
 import { PREVIEW_CHANNEL, PREVIEW_STORAGE_KEY, createDefaultScene } from '../ui/PreviewBridge.js';
 const container = document.querySelector('#preview-canvas');
 const labelLayer = document.querySelector('#preview-labels');
 const store = new AgentStore();
 const scratch = new THREE.Vector3();
-let manager, builder, loop, controls, currentScene;
+let manager, builder, loop, controls, currentScene, initializationDisposed = false;
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel(PREVIEW_CHANNEL) : null;
 function makeFallback() {
   try { const data = JSON.parse(localStorage.getItem(PREVIEW_STORAGE_KEY)); if (data?.agents?.length === 3) return data; } catch { /* storage optional */ }
@@ -21,6 +18,7 @@ function selectAgent(id) {
   const selected = builder.office.agents.get(id);
   if (!selected) return;
   builder.office.agents.forEach(agent => { agent.selected = agent.id === id; });
+  selected.playGesture?.('Nod');
   renderAgentBar(currentScene.agents, id);
 }
 function renderAgentBar(agents, selectedId = null) {
@@ -45,20 +43,25 @@ function applyScene(scene) {
     manager.render();
   } catch (error) { const message = document.querySelector('#preview-message'); message.hidden = false; message.textContent = `无法载入场景：${error.message}`; }
 }
+async function initializePreview() {
 try {
   manager = new SceneManager(container);
+  const gltf = await loadRiggedModel(progress => {
+    if (!initializationDisposed) document.querySelector('#preview-message').textContent = progress.total ? `正在载入刘看山模型… ${Math.round(progress.loaded / progress.total * 100)}%` : '正在载入刘看山模型…';
+  });
+  if (initializationDisposed) return;
   manager.camera.position.set(10, 13, 17); manager.camera.lookAt(0, 0.6, 0);
-  controls = new OrbitControls(manager.camera, manager.renderer.domElement);
+  controls = manager.controls;
   controls.target.set(0, 0.6, 0); controls.enableDamping = true; controls.dampingFactor = 0.075;
   controls.minPolarAngle = Math.PI / 6; controls.maxPolarAngle = Math.PI / 2.08; controls.minDistance = 9; controls.maxDistance = 29; controls.minZoom = 0.65; controls.maxZoom = 2.1;
   controls.addEventListener('change', () => manager.render()); controls.update();
-  builder = new SceneBuilder(manager.scene, id => store.finishCelebration(id));
+  builder = new SceneBuilder(manager.scene, id => store.finishCelebration(id), { createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf) });
   loop = new AnimationLoop(delta => {
     builder.update(delta); controls.update();
     const width = container.clientWidth, height = container.clientHeight;
     builder.office?.agents.forEach(agent => {
       const label = labelLayer.querySelector(`[data-agent="${agent.id}"]`); if (!label) return;
-      scratch.copy(agent.labelAnchor).applyMatrix4(builder.office.group.matrixWorld).project(manager.camera);
+      scratch.set(agent.group.position.x, agent.group.position.y + agent.labelAnchor.y, agent.group.position.z).applyMatrix4(builder.office.group.matrixWorld).project(manager.camera);
       label.style.transform = `translate(-50%, -100%) translate(${(scratch.x * .5 + .5) * width}px, ${(-scratch.y * .5 + .5) * height}px)`;
     });
   }, () => manager.render());
@@ -72,4 +75,6 @@ try {
   };
   container.addEventListener('render-unavailable', event => { const message = document.querySelector('#preview-message'); message.hidden = false; message.textContent = event.detail; });
 } catch (error) { console.warn('独立预览初始化失败:', error.message); const message = document.querySelector('#preview-message'); message.hidden = false; message.textContent = '浏览器未能启动 WebGL，请启用硬件加速后刷新。'; }
-if (import.meta.hot) import.meta.hot.dispose(() => { channel?.close(); controls?.dispose(); loop?.dispose(); builder?.dispose(); manager?.dispose(); });
+}
+initializePreview();
+if (import.meta.hot) import.meta.hot.dispose(() => { initializationDisposed = true; channel?.close(); controls?.dispose(); loop?.dispose(); builder?.dispose(); manager?.dispose(); });

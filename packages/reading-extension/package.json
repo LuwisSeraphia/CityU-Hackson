@@ -1,0 +1,16 @@
+{
+  "name": "@cityu/reading-extension",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Zhihu Reading Pet MV3 extension — phases 1 and 2 DOM access probe",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test tests/*.test.js",
+    "dev": "vite --host 127.0.0.1 --port 5186 --strictPort"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "vite": "^6.1.0"
+  }
+}

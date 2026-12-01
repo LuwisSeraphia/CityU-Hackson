@@ -65,6 +65,10 @@ class NewConversation(Strict):
 def create_app(settings=default_settings, *, database=None, provider=None):
     state = {"db": database, "error": None, "worker": None, "worker_ready": False}
     cloud = provider or QwenProvider(settings)
+    from app.domain.world.bridge import WorldHub
+
+    world_hub = WorldHub(state)
+    state['world_hub'] = world_hub
 
     @asynccontextmanager
     async def lifespan(app):
@@ -82,7 +86,7 @@ def create_app(settings=default_settings, *, database=None, provider=None):
             state["memory_v2"] = MemoryV2(db, cloud)
             retriever = Retriever(db, cloud, settings)
             files = FileService(db, settings)
-            controller = ToolController(db, cloud, memory, retriever, files)
+            controller = ToolController(db, cloud, memory, retriever, files, world_hub=world_hub)
             state.update(
                 memory=memory,
                 index=IndexService(db, cloud, settings),
@@ -208,6 +212,9 @@ def create_app(settings=default_settings, *, database=None, provider=None):
             )
         return owner
 
+    from app.api.world_routes import router as world_router
+
+    app.include_router(world_router(world_hub, ready))
     from app.api.knowledge_routes import router as knowledge_router
 
     app.include_router(knowledge_router(state, ready, settings, cloud))

@@ -1,8 +1,12 @@
 import { EXAMPLE_KNOWLEDGE } from './exampleKnowledge.js';
 const KEY = 'office-knowledge-v1';
 const CATEGORY_KEY = 'office-knowledge-categories-v1';
-export const CATEGORY_COLORS = ['#5b8def', '#c29a73', '#829bc4', '#b394ba', '#baae70', '#7ba9ad'];
-const DEFAULT_CATEGORIES = ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理'];
+export const CATEGORY_COLORS = ['#5b8def', '#c29a73', '#6c9d78', '#b394ba', '#baae70', '#7ba9ad'];
+export const DEFAULT_CATEGORIES = ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理'];
+export function categoryColor(name, index = 0) {
+  const coreIndex = DEFAULT_CATEGORIES.indexOf(name);
+  return CATEGORY_COLORS[(coreIndex < 0 ? index : coreIndex) % CATEGORY_COLORS.length];
+}
 export function suggestCategory(title, text) {
   const content = `${title} ${text}`;
   const rules = [
@@ -26,7 +30,7 @@ function tokens(text) {
 /** Local chunk retrieval with source attribution, without embeddings or model calls. */
 export class KnowledgeStore {
   constructor(storage = globalThis.localStorage) {
-    this.storage = storage; this.documents = [];
+    this.storage = storage; this.documents = []; this.listeners = new Set();
     this.categories = [...DEFAULT_CATEGORIES];
     try {
       const saved = JSON.parse(storage?.getItem(KEY) || '[]');
@@ -61,7 +65,18 @@ export class KnowledgeStore {
     }
     return added;
   }
-  save() { try { this.storage?.setItem(KEY, JSON.stringify(this.documents)); this.storage?.setItem(CATEGORY_KEY, JSON.stringify(this.categories)); return true; } catch { return false; } }
+  subscribe(listener) { this.listeners.add(listener); listener(this.getCategoryStats()); return () => this.listeners.delete(listener); }
+  getCategoryStats() {
+    return this.categories.map((name, index) => ({ name, color: categoryColor(name, index), count: this.documents.filter(doc => doc.category === name).length }));
+  }
+  save() {
+    let persisted = true;
+    try { this.storage?.setItem(KEY, JSON.stringify(this.documents)); this.storage?.setItem(CATEGORY_KEY, JSON.stringify(this.categories)); } catch { persisted = false; }
+    // Keep the spatial view current even when browser persistence is unavailable.
+    this.persisted = persisted;
+    const stats = this.getCategoryStats(); this.listeners.forEach(listener => listener(stats));
+    return persisted;
+  }
   addCategory(name) {
     name = String(name).trim().slice(0, 30);
     if (!name) throw new Error('请填写分区名称');
