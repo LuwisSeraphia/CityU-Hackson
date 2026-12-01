@@ -1,11 +1,37 @@
 import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { readFileSync, readdirSync } from 'node:fs';
+
+function pdfAssets() {
+  const root = new URL('./node_modules/pdfjs-dist/', import.meta.url);
+  const assets = new Map(['cmaps', 'iccs', 'standard_fonts', 'wasm'].flatMap(folder =>
+    readdirSync(new URL(folder + '/', root)).map(name => {
+      const path = `${folder}/${name}`;
+      return [`pdf-assets/${path}`, new URL(path, root)];
+    })));
+  return {
+    name: 'local-pdf-assets',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = assets.get(req.url?.slice(1));
+        if (!file) return next();
+        res.setHeader('Content-Type', file.pathname.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream');
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      for (const [fileName, path] of assets) this.emitFile({ type: 'asset', fileName, source: readFileSync(path) });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   // This configuration runs on the dev server. Tokens never enter the browser bundle.
   const backend = loadEnv(mode, fileURLToPath(new URL('./apps/api/', import.meta.url)), '');
   return {
     base: './',
+    plugins: [pdfAssets()],
+    optimizeDeps: { include: ['pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs', 'docx-preview'] },
     server: {
       host: '127.0.0.1', port: 5173,
       proxy: {

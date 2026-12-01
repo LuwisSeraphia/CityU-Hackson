@@ -1,12 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KnowledgeStore } from '../src/knowledge/KnowledgeStore.js';
+import { libraryEntries, selectLibraryFile } from '../src/knowledge/KnowledgeLibraryView.js';
 import { AgentStore } from '../src/state/AgentStore.js';
 import { Agent } from '../src/world/Agent.js';
 import { BookTrip } from '../src/world/BookTrip.js';
 import * as THREE from 'three';
 
 const memory = () => { const data = new Map(); return { getItem: k => data.get(k), setItem: (k,v) => data.set(k,v) }; };
+
+test('library searches saved web references by author, body and type', () => {
+  const local = memory();
+  const store = new KnowledgeStore(local);
+  const article = store.addWebLink('Community garden', 'https://example.org/garden', 'Stormwater capture', 'Lin');
+  store.touch(article.id);
+  const reloaded = new KnowledgeStore(local);
+  assert.equal(reloaded.documents[0].sourceUrl, 'https://example.org/garden');
+  for (const query of ['lin', 'stormwater', 'web']) {
+    assert.equal(libraryEntries(reloaded.documents, null, query)[0].doc.id, article.id);
+  }
+  assert.throws(() => store.addWebLink('Unsafe', 'https://user:pass@example.org'));
+});
+
+test('file selection rejects mismatched types, invalid sizes and names without extensions', () => {
+  assert.equal(selectLibraryFile({ name: 'Report.PDF', type: 'application/pdf', size: 1200 }).extension, 'pdf');
+  assert.equal(selectLibraryFile({ name: 'Outline.docx', type: '', size: 1200 }).label, 'Word');
+  for (const file of [
+    { name: 'Report.pdf', type: 'text/plain', size: 100 },
+    { name: 'pdf', type: 'application/pdf', size: 100 },
+    { name: 'Report.pdf', type: 'application/pdf', size: 0 },
+    { name: 'Report.pdf', type: 'application/pdf', size: 21 * 1024 * 1024 },
+  ]) assert.ok(selectLibraryFile(file).error);
+});
+
+test('library imports retain structure, deduplicate by file hash, and leave a failed save untouched', () => {
+  const local = memory();
+  const store = new KnowledgeStore(local);
+  const preview = {
+    documentType: 'pdf', title: 'Report', fileHash: 'a'.repeat(64), contentHash: 'b'.repeat(64),
+    structuredBlocks: [{ id: 'page-1', type: 'page', text: '', page: 1 },
+      { id: 'page-1-1', type: 'paragraph', text: 'First page text', page: 1 }],
+  };
+  const { doc } = store.addImportedDocument(preview);
+  assert.equal(doc.text, 'First page text');
+  const reopened = new KnowledgeStore(local);
+  assert.deepEqual(reopened.documents[0].structuredBlocks, preview.structuredBlocks);
+  assert.deepEqual(reopened.addImportedDocument({ ...preview, originalFilename: 'another.pdf' }), {
+    doc: reopened.documents[0], duplicate: true,
+  });
+  assert.throws(() => reopened.update(doc.id, { text: 'different' }));
+  const full = new KnowledgeStore({ getItem: () => null, setItem: () => { throw new Error('full'); } });
+  assert.throws(() => full.addImportedDocument(preview));
+  assert.equal(full.documents.length, 0);
+});
 
 test('knowledge retrieval preserves source offsets, supports Chinese and does not invent matches', () => {
   const store = new KnowledgeStore(memory());

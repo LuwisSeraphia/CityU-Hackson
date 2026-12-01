@@ -1,3 +1,13 @@
+import { documentReadingBlocks } from './readingAnchors.js';
+import { renderDocumentReading } from './DocumentReadingView.js';
+import { removeOriginal, saveOriginal } from './OriginalDocumentStore.js';
+import { mountPdfReader } from './PdfReadingView.js';
+import { mountWordReader } from './WordReadingView.js';
+import { bindLibraryFile, libraryDocumentType, libraryEntries, libraryHome, libraryRows } from './KnowledgeLibraryView.js';
+import { trackReading } from './ReadingProgress.js';
+import { MiniMeCardStore } from './MiniMeCards.js';
+import { MiniMeView } from './MiniMeView.js';
+import { bindMiniMeSelection } from './MiniMeSelection.js';
 import { InspirationField } from './InspirationField.js';
 import { escapeText } from '../ui/WorkspacePanel.js';
 import { CATEGORY_COLORS, suggestCategory } from './KnowledgeStore.js';
@@ -6,9 +16,16 @@ const symbols = {
   inspiration: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="10" r="6"/><circle cx="18" cy="17" r="3"/><circle cx="19" cy="5" r="1.5"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h4v15H4zM10 4h4v15h-4zM16 5l3-1 4 14-3 1zM2 21h21"/></svg>',
 };
+export const knowledgeReuseRoute = '#knowledge-reuse';
+
 export class KnowledgePanel {
-  constructor(knowledge, agents, onRetrieve, notify) {
-    Object.assign(this, { knowledge, agents, onRetrieve, notify, view: 'inspiration', query: '', category: '', cycle: 0 });
+  constructor(knowledge, agents, onRetrieve, notify, readingMemory) {
+    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'inspiration', query: '', category: '', cycle: 0 });
+    this.miniMe = new MiniMeView({
+      cards: new MiniMeCardStore(knowledge, readingMemory), notify,
+      onTab: tab => this.showLibraryTab(tab),
+      onSource: card => this.openMiniMeSource(card),
+    });
     this.root = document.createElement('section');
     this.root.className = 'knowledge-page'; this.root.hidden = true;
     this.root.setAttribute('aria-label', '知识书墙');
@@ -21,9 +38,15 @@ export class KnowledgePanel {
       }
     }, 14000);
   }
-  open(mode = 'all') {
+  open(mode = 'all', readingId) {
+    this.stopReading();
     this.previousFocus = document.activeElement;
+    this.root.setAttribute('aria-label', mode === 'zhihu' ? '阅读角' : '知识书墙');
     this.mode = mode; this.editor = null; this.selectedId = null;
+    if (mode === 'zhihu') {
+      this.readingId = readingId ?? null;
+      this.deferOriginalResume = Boolean(readingId);
+    }
     this.root.hidden = false;
     document.body.classList.add('knowledge-mode');
     this.render();
@@ -31,6 +54,9 @@ export class KnowledgePanel {
   }
   close() {
     if (!this.root.open) return;
+    this.updateReuseRoute(false);
+    this.stopReading();
+    this.cancelLibraryImport?.();
     this.fieldMotion?.dispose();
     this.root.hidden = true; document.body.classList.remove('knowledge-mode');
     this.onClose?.();
@@ -40,6 +66,9 @@ export class KnowledgePanel {
   options(value) { return this.knowledge.categories.map(c => `<option ${c === value ? 'selected' : ''}>${escapeText(c)}</option>`).join(''); }
   persistNotice() { if (!this.knowledge.persisted) this.notify('浏览器存储不可用，修改仅保留在本次会话'); }
   render() {
+    this.cancelLibraryImport?.();
+    this.cancelLibraryImport = null;
+    this.stopReading();
     this.fieldMotion?.dispose();
     this.root.classList.toggle('is-inspiration', this.mode !== 'zhihu' && this.view === 'inspiration');
     this.root.classList.toggle('zhihu-web-window', this.mode === 'zhihu');
@@ -105,20 +134,23 @@ export class KnowledgePanel {
     target.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { this.selectedId = b.dataset.doc; this.editor = null; this.knowledge.touch(this.selectedId); this.persistNotice(); this.renderDetail(); });
   }
   renderDetail() {
+    this.stopReading();
     const target = this.root.querySelector('.knowledge-detail'); if (!target) return;
     const doc = this.knowledge.documents.find(d => d.id === this.selectedId);
     target.hidden = !doc && !this.editor;
     this.root.classList.toggle('has-detail', !target.hidden);
     if (target.hidden) return;
     const close = '<button data-detail-close class="detail-close" aria-label="关闭详情">×</button>';
+    target.scrollTop = 0;
     if (this.editor === 'categories') {
       target.innerHTML = `${close}<small class="knowledge-eyebrow">MAKE ROOM FOR IDEAS</small><h2>整理你的分区</h2><p class="detail-muted">重命名会同步更新资料。删除分区后，资料移至待整理。</p><div class="category-edit-list">${this.knowledge.categories.map((c, i) => `<form data-rename="${i}"><input aria-label="分区名称" value="${escapeText(c)}" maxlength="30" required ${c === '待整理' ? 'disabled' : ''}><button ${c === '待整理' ? 'disabled' : ''}>保存</button><button type="button" data-delete-category="${i}" aria-label="删除${escapeText(c)}分区" ${c === '待整理' ? 'disabled' : ''}>×</button></form>`).join('')}</div><form data-new-category class="workspace-form"><label>新分区<input name="name" maxlength="30" placeholder="例如：旅行见闻" required></label><button class="knowledge-primary">＋ 新增分区</button></form>`;
       target.querySelectorAll('[data-rename]').forEach(f => f.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const old = this.knowledge.categories[Number(f.dataset.rename)]; const next = f.querySelector('input').value; this.knowledge.renameCategory(old, next); if (this.category === old) this.category = next.trim(); this.refresh(); }); });
       target.querySelectorAll('[data-delete-category]').forEach(b => b.onclick = () => this.tryAction(() => { const c = this.knowledge.categories[Number(b.dataset.deleteCategory)]; this.knowledge.removeCategory(c); if (this.category === c) this.category = ''; this.refresh(); }));
       target.querySelector('[data-new-category]').onsubmit = e => { e.preventDefault(); this.tryAction(() => { this.knowledge.addCategory(new FormData(e.target).get('name')); this.refresh(); }); };
     } else if (this.editor) {
-      target.innerHTML = `${close}<small class="knowledge-eyebrow">COLLECT SOMETHING GOOD</small><h2>${doc ? '编辑知识' : '一份新的发现'}</h2><form class="workspace-form" id="knowledge-add"><label>资料名称<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>知识正文<textarea name="text" rows="9" maxlength="100000" ${doc?.kind === 'zhihu' ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>所属分区<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>✧ 本地分类建议</button><button type="button" data-ai>✦ AI 识别分区</button></div><p class="classification-status" role="status">AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。</p><label>标签 · 用逗号分隔<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感, 阅读"></label><button class="knowledge-primary" type="submit">${doc ? '保存修改' : '放入书墙'} ↗</button></form>`;
+      target.innerHTML = `${close}<small class="knowledge-eyebrow">COLLECT SOMETHING GOOD</small><h2>${doc ? '编辑知识' : '一份新的发现'}</h2><form class="workspace-form" id="knowledge-add"><label>资料名称<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>知识正文<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>所属分区<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>✧ 本地分类建议</button><button type="button" data-ai>✦ AI 识别分区</button></div><p class="classification-status" role="status">AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。</p><label>标签 · 用逗号分隔<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感, 阅读"></label><button class="knowledge-primary" type="submit">${doc ? '保存修改' : '放入书墙'} ↗</button></form>`;
       const form = target.querySelector('form');
+      if (doc?.structuredBlocks) form.elements.text.readOnly = true;
       form.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const data = Object.fromEntries(new FormData(form)); const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags); this.selectedId = saved.id; this.editor = null; this.category = ''; this.query = ''; this.render(); this.notify('已保存到知识书墙'); }); };
       target.querySelector('[data-suggest]').onclick = () => { const data = new FormData(form); this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), '本地关键词建议，可手动调整。'); };
       target.querySelector('[data-ai]').onclick = async e => {
@@ -136,10 +168,11 @@ export class KnowledgePanel {
       };
     } else if (doc) {
       target.innerHTML = `${close}<small class="detail-category" style="color:${this.color(doc.category)}">${escapeText(doc.category)} / ${doc.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}</small><h2>${escapeText(doc.title)}</h2><div class="detail-tags">${doc.tags.map(t => `<span># ${escapeText(t)}</span>`).join('')}</div><small class="detail-muted">${doc.isExample ? '示例知识 · ' : ''}${doc.text.length} 字 · 已保存于本浏览器</small><div class="knowledge-reading">${escapeText(doc.text || '这份收藏仅保存了链接，可以打开原文阅读。')}</div>${this.sourceLink(doc.sourceUrl)}<div class="detail-actions"><button data-edit class="knowledge-secondary">编辑知识</button><button data-remove class="knowledge-danger">移除资料</button></div><div class="delete-confirm" hidden><p>确定移除这份资料？此操作无法撤销。</p><button data-confirm-remove class="knowledge-danger">确定移除</button><button data-cancel-remove>保留</button></div>`;
+      this.startReading(doc, target.querySelector('.knowledge-reading'), target);
       target.querySelector('[data-edit]').onclick = () => { this.editor = 'edit'; this.renderDetail(); };
       target.querySelector('[data-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = false; };
       target.querySelector('[data-cancel-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = true; };
-      target.querySelector('[data-confirm-remove]').onclick = () => { this.knowledge.remove(doc.id); this.selectedId = null; this.persistNotice(); this.refresh(); };
+      target.querySelector('[data-confirm-remove]').onclick = () => { this.removeDocument(doc.id); this.selectedId = null; this.persistNotice(); this.refresh(); };
     }
     target.querySelector('[data-detail-close]').onclick = () => { this.editor = null; this.selectedId = null; this.renderDetail(); };
     target.querySelector('input, textarea, [data-detail-close]')?.focus();
@@ -165,30 +198,39 @@ export class KnowledgePanel {
     }; input.click();
   }
   renderZhihu() {
-    this.root.innerHTML = `<header class="zhihu-web-header"><span class="zhihu-web-logo">知乎</span><span class="zhihu-web-tab">网页知识</span><button data-close aria-label="关闭知乎网页窗口">×</button></header>
-      <div class="zhihu-search-bar"><input aria-label="搜索已保存的知乎网页" placeholder="搜索你保存的内容…" value="${escapeText(this.zhihuQuery || '')}"><span>⌕</span></div>
-      <div class="zhihu-web-content">
-        <details class="zhihu-settings"><summary>网页设置 · 添加链接与正文</summary>
-          <p>保存在本浏览器。搜索与阅读仅使用已添加的正文，不自动抓取远程页面。</p>
-          <form class="workspace-form" id="zhihu-add">
-            <label>网页标题<input name="title" required maxlength="120" placeholder="输入文章或回答标题"></label>
-            <label>知乎网页链接<input name="url" type="url" required placeholder="https://www.zhihu.com/question/…"></label>
-            <label>网页正文（可选）<textarea name="text" rows="5" maxlength="100000" placeholder="粘贴正文，便可在窗口内阅读并用于知识检索"></textarea></label>
-            <button class="workspace-primary">保存到知识区</button>
-          </form>
-        </details>
-        <div class="zhihu-reading-content"></div>
-        <div class="knowledge-results" aria-live="polite"></div>
-      </div>`;
+    this.root.innerHTML = libraryHome(this.zhihuQuery);
+    this.libraryTab = 'library';
+    this.miniMe.mount(this.root.querySelector('.mini-me-page'));
+    this.root.querySelectorAll('[data-library-tab]').forEach(button => {
+      button.onclick = () => this.showLibraryTab(button.dataset.libraryTab);
+    });
+    const form = this.root.querySelector('#library-web-form');
+    const toggles = this.root.querySelectorAll('[data-library-settings], [data-web-import]');
+    toggles.forEach(button => button.onclick = () => {
+      form.hidden = !form.hidden;
+      toggles.forEach(toggle => toggle.setAttribute('aria-expanded', String(!form.hidden)));
+      if (!form.hidden) form.elements.url.focus();
+    });
+    this.cancelLibraryImport = bindLibraryFile(this.root, async (preview, file, isCurrent, rendered) => {
+      try { await saveOriginal(preview.fileHash, file, rendered); }
+      catch { throw new Error('无法保存原始文件，请检查浏览器存储权限和剩余空间。'); }
+      if (!isCurrent()) return;
+      const { doc, duplicate } = this.knowledge.addImportedDocument(preview);
+      if (duplicate) this.notify('该文件已在阅读角中，已打开原记录');
+      this.zhihuQuery = '';
+      this.deferOriginalResume = false;
+      this.readingId = doc.id;
+      this.render();
+    });
     this.root.querySelector('[data-close]').onclick = () => this.root.close();
     this.root.querySelector('.zhihu-search-bar input').oninput = event => {
       this.zhihuQuery = event.target.value; this.readingId = null; this.renderZhihuContent();
     };
     this.root.onkeydown = event => { if (event.key === 'Escape') this.root.close(); };
-    this.root.querySelector('#zhihu-add').onsubmit = event => {
+    form.onsubmit = event => {
       event.preventDefault(); const data = new FormData(event.target);
       try {
-        const doc = this.knowledge.addZhihuLink(data.get('title'), data.get('url'), data.get('text'));
+        const doc = this.knowledge.addWebLink(data.get('title'), data.get('url'), data.get('text'), data.get('author'));
         if (!this.knowledge.persisted) this.notify('存储已满，链接仅保留在本次会话');
         this.zhihuQuery = ''; this.readingId = doc.id; this.render();
       } catch (error) { this.notify(error.message); }
@@ -196,31 +238,153 @@ export class KnowledgePanel {
     this.renderZhihuContent();
     if (this.lastHits) this.showResults(this.lastHits);
   }
+  showLibraryTab(tab) {
+    if (this.mode !== 'zhihu') return;
+    if (tab !== this.libraryTab && this.libraryTab === 'library') this.libraryScroll = window.scrollY;
+    const reading = tab === 'library';
+    this.libraryTab = tab;
+    this.updateReuseRoute(tab === 'reuse');
+    this.root.querySelector('.library-search').hidden = !reading;
+    this.root.querySelector('.zhihu-web-content').hidden = !reading;
+    this.root.querySelector('.mini-me-page').hidden = reading;
+    this.root.querySelector('[data-library-settings]').hidden = !reading || Boolean(this.readingId);
+    this.root.querySelectorAll('[data-library-tab]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.libraryTab === tab)));
+    this.miniMe.open(tab);
+    window.scrollTo({ top: reading ? this.libraryScroll || 0 : 0, behavior: 'instant' });
+  }
+  updateReuseRoute(active) {
+    if (active) history.replaceState(history.state, '', knowledgeReuseRoute);
+    else if (location.hash === knowledgeReuseRoute) history.replaceState(history.state, '', location.pathname + location.search);
+  }
+  openMiniMeSource(card) {
+    const doc = this.knowledge.documents.find(item => item.id === card.documentId);
+    if (!doc) { this.notify('原文已移除，仍可查看历史摘录'); return; }
+    const tab = this.libraryTab;
+    this.showLibraryTab('library');
+    if (this.readingId !== doc.id) {
+      this.readingId = doc.id;
+      this.deferOriginalResume = true;
+      this.renderZhihuContent();
+    }
+    const article = this.root.querySelector('.zhihu-reader');
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'knowledge-secondary';
+    back.textContent = '返回知识复用';
+    back.onclick = () => { back.remove(); this.showLibraryTab(tab); };
+    article.querySelector('.mini-source-return')?.remove();
+    back.classList.add('mini-source-return');
+    article.prepend(back);
+    const page = card.page ?? card.slide;
+    if (page) {
+      const input = article.querySelector('.pdf-reader-toolbar input');
+      const jump = () => {
+        if (!input?.max) return false;
+        input.value = page;
+        input.dispatchEvent(new Event('change'));
+        input.scrollIntoView({ block: 'nearest' });
+        return true;
+      };
+      if (input && !jump()) {
+        const observer = new MutationObserver(() => { if (jump()) observer.disconnect(); });
+        observer.observe(input, { attributes: true, attributeFilter: ['max'] });
+        setTimeout(() => observer.disconnect(), 5000);
+      }
+    } else if (doc.documentType === 'docx' && card.blockId) {
+      const viewport = article.querySelector('.word-reader-viewport');
+      const jump = () => {
+        const scope = viewport?.firstElementChild.shadowRoot;
+        const node = scope?.querySelector(`[data-mini-block-id="${CSS.escape(card.blockId)}"]`);
+        node?.scrollIntoView({ block: 'center' });
+        return Boolean(node);
+      };
+      if (!jump()) viewport?.addEventListener('word-reading-ready', jump, { once: true });
+    } else {
+      const nodes = article.querySelectorAll('.zhihu-article-body > p');
+      const blocks = documentReadingBlocks(doc);
+      const index = blocks.findIndex(block => block.offset === card.offset || block.text.includes(card.quote));
+      if (nodes[index]) nodes[index].scrollIntoView({ block: 'center' });
+      else article.scrollIntoView({ block: 'start' });
+    }
+  }
   renderZhihuContent() {
+    this.stopReading();
     const target = this.root.querySelector('.zhihu-reading-content');
-    const documents = this.knowledge.documents.filter(doc => doc.kind === 'zhihu');
-    const selected = documents.find(doc => doc.id === this.readingId);
+    const selected = this.knowledge.documents.find(doc => doc.id === this.readingId);
+    this.root.querySelector('.library-imports').hidden = Boolean(selected);
+    this.root.querySelector('[data-library-settings]').hidden = Boolean(selected);
     if (selected) {
-      target.innerHTML = `<article class="zhihu-reader"><button class="zhihu-back">← 返回已保存网页</button><h1>${escapeText(selected.title)}</h1><div class="zhihu-reader-meta">已保存的知乎正文 · ${selected.text.length} 字符</div><div class="zhihu-article-body">${selected.text ? selected.text.split(/\n\s*\n/).map(paragraph => `<p>${escapeText(paragraph)}</p>`).join('') : '<p>此网页仅保存了链接。请打开知乎原文阅读，或在“网页设置”中添加正文。</p>'}</div><footer>${this.sourceLink(selected.sourceUrl)}<button data-remove="${escapeText(selected.id)}">移除网页</button></footer></article>`;
+      this.knowledge.touch(selected.id);
+      const attribution = selected.author ? ' · ' + escapeText(selected.author) : '';
+      target.innerHTML = `<article class="zhihu-reader"><button class="zhihu-back">← 返回阅读角</button><h1>${escapeText(selected.title)}</h1><div class="zhihu-reader-meta">${escapeText(libraryDocumentType(selected))}${attribution} · ${selected.text.length} 字符</div><div class="zhihu-article-body">${selected.text ? escapeText(selected.text) : '<p>此资料仅保存了链接，可打开原文阅读。</p>'}</div><footer>${this.sourceLink(selected.sourceUrl)}<button data-remove="${escapeText(selected.id)}">移除资料</button></footer></article>`;
+      this.startReading(selected, target.querySelector('.zhihu-article-body'), this.root.querySelector('.zhihu-web-content'));
       target.querySelector('.zhihu-back').onclick = () => { this.readingId = null; this.renderZhihuContent(); };
     } else {
       const query = (this.zhihuQuery || '').trim().toLowerCase();
-      const matches = documents.filter(doc => (doc.title + ' ' + doc.text).toLowerCase().includes(query));
-      target.innerHTML = `<div class="zhihu-list-heading">${query ? '搜索结果' : '已保存网页'} <span>${matches.length} 篇</span></div><div class="zhihu-link-list">${matches.map(doc => `<article><button class="zhihu-read-title" data-read="${escapeText(doc.id)}">${escapeText(doc.title)}</button><p>${doc.text ? escapeText(doc.text.slice(0,180)) + (doc.text.length > 180 ? '…' : '') : '仅链接 · 尚未添加正文'}</p><footer><button class="zhihu-read" data-read="${escapeText(doc.id)}">阅读全文</button>${this.sourceLink(doc.sourceUrl)}<button data-remove="${escapeText(doc.id)}">移除</button></footer></article>`).join('') || `<p>${query ? '没有匹配的网页，试试其他关键词。' : '还没有网页，展开上方“网页设置”添加第一篇。'}</p>`}</div>`;
+      const entries = libraryEntries(this.knowledge.documents, this.readingMemory, query);
+      const recent = query ? entries : entries.filter(entry => entry.lastReadAt);
+      const saved = query ? [] : entries.filter(entry => !entry.lastReadAt);
+      const rows = items => libraryRows(items, url => this.sourceLink(url));
+      target.innerHTML = `<section><h2 class="library-list-title">${query ? '搜索结果' : '最近阅读'}</h2><div class="library-recent-list">${rows(recent) || `<p class="library-list-empty">${query ? '没有找到匹配的资料。' : '打开一份资料开始阅读，最近阅读会出现在这里。'}</p>`}</div></section>${saved.length ? `<section><h2 class="library-list-title">已保存</h2><div class="library-recent-list">${rows(saved)}</div></section>` : ''}`;
       target.querySelectorAll('[data-read]').forEach(button => button.onclick = () => {
-        this.readingId = button.dataset.read; this.renderZhihuContent();
+        this.stopReading();
         this.root.querySelector('.zhihu-web-content').scrollTop = 0;
+        this.deferOriginalResume = false;
+        this.readingId = button.dataset.read; this.renderZhihuContent();
+        const doc = this.knowledge.documents.find(item => item.id === this.readingId);
+        if (doc) this.onReadingReopened?.(this.readingMemory?.unfinished(doc), target.querySelector('.zhihu-reader'));
       });
     }
     target.querySelectorAll('[data-remove]').forEach(button => button.onclick = () => {
-      this.knowledge.remove(button.dataset.remove); this.readingId = null; this.renderZhihuContent();
+      this.removeDocument(button.dataset.remove); this.readingId = null; this.renderZhihuContent();
     });
+  }
+  startReading(doc, body, container) {
+    if (this.mode === 'zhihu' && doc.text) {
+      this.stopMiniMeSelection = bindMiniMeSelection(body, doc, (...args) => this.miniMe.selectContext(...args));
+    }
+    const originalReader = doc.documentType === 'docx' ? mountWordReader
+      : ['pdf', 'pptx'].includes(doc.documentType) ? mountPdfReader : null;
+    if (originalReader && this.readingMemory) {
+      this.stopReadingProgress = originalReader({
+        doc, body, store: this.readingMemory, autoResume: !this.deferOriginalResume,
+        onRecovery: this.onReadingRecovery, onStorageError: () => this.notify('无法保存阅读位置'),
+      });
+      this.deferOriginalResume = false;
+      return;
+    }
+    if (!doc.text || !this.readingMemory) return;
+    const paragraphs = documentReadingBlocks(doc);
+    if (!paragraphs.length) return;
+    const nodes = renderDocumentReading(body, doc, paragraphs);
+    this.stopReadingProgress = trackReading({
+      body, container, doc, paragraphs, nodes, store: this.readingMemory,
+      onRecovery: this.onReadingRecovery,
+      onStorageError: () => this.notify('浏览器存储不可用，续读位置仅保留在本次会话'),
+    });
+  }
+  stopReading() {
+    this.stopMiniMeSelection?.();
+    this.stopMiniMeSelection = null;
+    if (this.stopReadingProgress) this.onReadingStopped?.();
+    this.stopReadingProgress?.();
+    this.stopReadingProgress = null;
+  }
+  removeDocument(id) {
+    this.stopReading();
+    const hash = this.knowledge.documents.find(doc => doc.id === id)?.fileHash;
+    this.knowledge.remove(id);
+    this.readingMemory?.remove(id);
+    if (hash && this.knowledge.persisted && !this.knowledge.documents.some(doc => doc.fileHash === hash)) {
+      removeOriginal(hash).catch(() => this.notify('文档已移除，原件缓存未能清除。'));
+    }
   }
   sourceLink(url) {
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' || !(parsed.hostname === 'zhihu.com' || parsed.hostname.endsWith('.zhihu.com'))) return '';
-      return `<a href="${escapeText(parsed.href)}" target="_blank" rel="noopener noreferrer">打开知乎原文 ↗</a>`;
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return '';
+      return `<a href="${escapeText(parsed.href)}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>`;
     } catch { return ''; }
   }
   showResults(hits) {

@@ -50,7 +50,7 @@ class CodexProvider:
         with tempfile.TemporaryDirectory(prefix="cityu-model-") as folder:
             output = Path(folder) / "answer.json"
             spec = Path(folder) / "schema.json"
-            spec.write_text(json.dumps(schema))
+            spec.write_text(json.dumps(schema), encoding="utf-8")
             command = [
                 "codex",
                 "exec",
@@ -94,7 +94,7 @@ class CodexProvider:
                 env=env,
             )
             try:
-                await asyncio.wait_for(process.communicate(payload.encode()), 90)
+                await asyncio.wait_for(process.communicate(payload.encode("utf-8")), 90)
                 if process.returncode or not output.exists():
                     raise AppError(
                         "CODEX_CALL_FAILED",
@@ -102,9 +102,11 @@ class CodexProvider:
                         502,
                         retryable=True,
                     )
-                answer = json.loads(output.read_text())
-                if answer.get("role") != "assistant" or not isinstance(
-                    answer.get("tool_calls"), list
+                answer = json.loads(output.read_text(encoding="utf-8"))
+                if (
+                    not isinstance(answer, dict)
+                    or answer.get("role") != "assistant"
+                    or not isinstance(answer.get("tool_calls"), list)
                 ):
                     raise ValueError("Invalid assistant message")
                 return answer
@@ -142,22 +144,4 @@ class CodexProvider:
 
 
 def app_factory():
-    from app.api.server import create_app
-    from app.infrastructure.config import Settings
-    from app.infrastructure.db import Database
-
-    path = Path(os.environ["LOCAL_DEMO_DB"]).resolve()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    settings = Settings(
-        _env_file=None,
-        runtime_mode="codex_cli",
-        api_token=os.environ["API_TOKEN"],
-        worker_enabled=False,
-        run_timeout=240,
-        storage_dir=str(path.parent / "files"),
-    )
-    return create_app(
-        settings,
-        database=Database("sqlite:///" + str(path), testing=True),
-        provider=CodexProvider(),
-    )
+    raise RuntimeError("网站已断开本地 Codex CLI，请使用 scripts/dev_local.py --demo。")

@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
 const navigation = [
   ['chat', '新建对话'],
-  ['knowledge', '知识书墙'], ['zhihu', '知乎网页'], ['office', '办公室'],
+  ['knowledge', '知识书墙'], ['zhihu', '阅读角'], ['office', '办公室'],
 ];
 const plugins = [['doc', '文稿'], ['image', '图片'], ['computer', '此电脑']];
 // Skills and scheduling live here; local viewers remain in the More menu.
@@ -13,7 +13,7 @@ export function Sidebar(container, notify, onNavigate) {
     <a class="brand" href="#office" aria-label="知乎知识星球办公室"><span class="zhihu-mark">知</span><span class="brand-name">知乎</span><span class="brand-caption">知识星球</span></a>
     <label class="sidebar-search">${icon('search')}<input placeholder="搜索" aria-label="搜索导航"><kbd>⌘ K</kbd></label>
     <nav aria-label="主导航">${navigation.map(([symbol, title]) => `
-      ${symbol === 'knowledge' ? '<p class="nav-caption">本地知识库</p>' : ''}
+      ${symbol === 'knowledge' ? '<p class="nav-caption">本地资料</p>' : ''}
       ${symbol === 'office' ? `<button class="nav-link toolbar-trigger" aria-label="工具栏" aria-expanded="false" aria-controls="radial-toolbar">${icon('apps')}<span>工具栏</span><span class="toolbar-hint">⌁</span></button><button class="nav-link more-trigger" aria-label="更多小插件" aria-expanded="false" aria-controls="sidebar-plugins">${icon('more')}<span>更多</span></button><div id="sidebar-plugins" class="sidebar-plugins" hidden>${plugins.map(([id, label]) => `<button class="nav-link plugin-link" data-nav="${id}" aria-label="${label}">${icon(id)}<span>${label}</span></button>`).join('')}</div><p class="nav-caption">对话</p>` : ''}
       <button class="nav-link ${symbol === 'office' ? 'active' : ''}" data-nav="${symbol}" aria-label="${title}" ${symbol === 'office' ? 'aria-current="page"' : ''}>${icon(symbol)}<span>${title}</span></button>`).join('')}
     </nav>

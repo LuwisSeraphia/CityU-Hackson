@@ -4,7 +4,8 @@
 
 ## 环境要求
 
-- Node.js 20.19 或以上，推荐 Node.js 22。
+- Node.js 22.13 或以上。
+- PowerPoint 原版阅读需要安装 LibreOffice。后端会寻找 PATH 中的 `soffice`，Windows 也支持默认安装目录。自定义位置可设置 `LIBREOFFICE_PATH` 指向可执行文件。
 - npm（随 Node.js 安装）。
 - 支持 WebGL 2 的 Chrome、Edge 或 Firefox，启用硬件加速。
 - 首次安装依赖时需要访问 npm 仓库。
