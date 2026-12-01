@@ -10,12 +10,14 @@ import { MiniMeCardStore } from './MiniMeCards.js';
 import { MiniMeView } from './MiniMeView.js';
 import { bindMiniMeSelection } from './MiniMeSelection.js';
 import { ZhihuReadingLauncher } from './ZhihuReadingLauncher.js';
+import { paintOctahedron } from './octahedron.js';
 import { KnowledgeGraphView } from './KnowledgeGraphView.js';
 import { graphPageSize, graphTagKey, requestKnowledge } from './knowledgeGraphData.js';
 import { escapeText } from '../ui/WorkspacePanel.js';
 import { categoryColor, suggestCategory } from './KnowledgeStore.js';
 
 const symbols = {
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="1.4" fill="currentColor"/><circle cx="15" cy="12" r="1.4" fill="currentColor"/></svg>',
   import: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>',
   add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 5v14M5 12h14"/></svg>',
   graph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 10 8-4M8 14l8 4"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>',
@@ -62,6 +64,8 @@ export class KnowledgePanel {
     this.updateReuseRoute(false);
     this.stopReading();
     this.atlasTransition?.cancel();
+    cancelAnimationFrame(this.crystalFrame);
+    this.root.querySelector('.atlas-dialog[open]')?.close();
     this.cancelLibraryImport?.();
     this.graph?.dispose();
     this.graph = null;
@@ -74,6 +78,8 @@ export class KnowledgePanel {
   persistNotice() { if (!this.knowledge.persisted) this.notify('浏览器存储不可用，修改仅保留在本次会话'); }
   render() {
     this.atlasTransition?.cancel();
+    cancelAnimationFrame(this.crystalFrame);
+    this.root.querySelector('.atlas-dialog[open]')?.close();
     this.cancelLibraryImport?.();
     this.cancelLibraryImport = null;
     this.stopReading();
@@ -82,14 +88,17 @@ export class KnowledgePanel {
     this.root.classList.toggle('zhihu-web-window', this.mode === 'zhihu');
     this.root.classList.toggle('knowledge-atlas', this.mode !== 'zhihu');
     if (this.mode === 'zhihu') { this.renderZhihu(); return; }
+    this.root.onkeydown = null;
     this.root.dataset.atlasMode = this.view;
     this.root.innerHTML = `
       <header class="knowledge-header atlas-header">
-        <div class="atlas-title"><h1>知识书墙 <span>${this.knowledge.documents.length} 份收藏</span></h1>
-          <div class="knowledge-categories" aria-label="知识分区"></div>
-          <div class="knowledge-filter-summary" aria-live="polite" hidden></div>
-        </div>
+        <div class="atlas-title"><h1 aria-label="知识书墙">Knowledge Atlas <span>${this.knowledge.documents.length} 份收藏</span></h1></div>
         <div class="atlas-actions">
+          <details class="atlas-categories">
+            <summary class="atlas-icon" aria-label="知识分区" title="知识分区">${symbols.filter}</summary>
+            <div class="knowledge-categories" aria-label="知识分区"></div>
+          </details>
+          <button data-depth type="button" class="atlas-icon atlas-depth" aria-label="3D 视图" aria-pressed="${Boolean(this.spatial)}" title="3D 视图">3D</button>
           <button data-import class="atlas-icon" aria-label="导入 TXT 或 Markdown" title="导入">${symbols.import}</button>
           <button data-add class="atlas-icon" aria-label="添加知识" title="添加知识">${symbols.add}</button>
           <div class="knowledge-modes" role="group" aria-label="知识展示模式">
@@ -106,11 +115,35 @@ export class KnowledgePanel {
         <aside class="knowledge-detail" hidden aria-label="知识详情"></aside>
       </div>
       <div class="atlas-bottom">
-        <details class="knowledge-retrieval"><summary title="让伙伴帮你查找资料">${icon('search')}<span class="atlas-retrieval-label">让伙伴帮你查找资料</span></summary><form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div></details>
         <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="搜索知识" placeholder="搜索标题、正文或标签…" value="${escapeText(this.query)}"></label>
-        <span class="atlas-view-note" data-mode-note></span>
       </div>
-      <div class="atlas-sweep" aria-hidden="true"></div>`;
+      <button type="button" class="atlas-crystal" data-open-crystal aria-haspopup="dialog" aria-label="让伙伴帮你查找资料" title="让伙伴帮你查找资料"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
+      <dialog class="atlas-dialog" aria-labelledby="atlas-dialog-title">
+        <header><h2 id="atlas-dialog-title">让伙伴帮你查找资料</h2><button type="button" class="atlas-icon" data-close-crystal aria-label="关闭检索对话框">×</button></header>
+        <form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识" autofocus></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div>
+      </dialog>
+      <div class="atlas-sweep" aria-hidden="true"><i></i><b></b></div>`;
+    const crystal = this.root.querySelector('[data-open-crystal]');
+    const dialog = this.root.querySelector('.atlas-dialog');
+    crystal.onclick = () => dialog.showModal();
+    dialog.querySelector('[data-close-crystal]').onclick = () => dialog.close();
+    dialog.onkeydown = event => {
+      if (event.key === 'Escape') event.stopPropagation();
+    };
+    const context = crystal.querySelector('canvas').getContext('2d');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    paintOctahedron(context, 0);
+    const drawCrystal = time => {
+      if (!motion.matches && !document.hidden) paintOctahedron(context, time / 1000);
+      this.crystalFrame = requestAnimationFrame(drawCrystal);
+    };
+    if (!motion.matches) this.crystalFrame = requestAnimationFrame(drawCrystal);
+    const depth = this.root.querySelector('[data-depth]');
+    depth.onclick = () => {
+      this.spatial = !this.spatial;
+      depth.setAttribute('aria-pressed', String(this.spatial));
+      this.graph?.setSpatial(this.spatial);
+    };
     this.root.querySelector('[data-close]').onclick = () => this.close();
     this.root.querySelectorAll('[data-view]').forEach(button => {
       button.onclick = () => this.switchAtlasView(button.dataset.view);
@@ -142,18 +175,19 @@ export class KnowledgePanel {
       return;
     }
     const sweep = this.root.querySelector('.atlas-sweep');
+    sweep.classList.add('is-running');
     let animation = sweep.animate([
-      { opacity: 0, backgroundPosition: '100% 50%' },
-      { opacity: 1, backgroundPosition: '52% 50%' },
-    ], { duration: 230, easing: 'ease-in', fill: 'forwards' });
+      { opacity: 0, clipPath: 'inset(48% 50%)', transform: 'scale(1.06)' },
+      { opacity: 0.9, clipPath: 'inset(0 0)', transform: 'scale(1)' },
+    ], { duration: 290, easing: 'ease-in', fill: 'forwards' });
     this.atlasTransition = animation;
     try {
       await animation.finished;
       applyView();
       animation.cancel();
       animation = sweep.animate([
-        { opacity: 1, backgroundPosition: '52% 50%' },
-        { opacity: 0, backgroundPosition: '0% 50%' },
+        { opacity: 0.9, transform: 'scale(1)', filter: 'brightness(1.3)' },
+        { opacity: 0, transform: 'scale(1.12)', filter: 'brightness(0.78)' },
       ], { duration: 560, easing: 'cubic-bezier(.2,.7,.25,1)' });
       this.atlasTransition = animation;
       await animation.finished;
@@ -161,6 +195,7 @@ export class KnowledgePanel {
       // Opening a different workspace cancels its in-flight visual transition.
     } finally {
       animation.cancel();
+      sweep.classList.remove('is-running');
       if (this.atlasTransition === animation) this.atlasTransition = null;
     }
   }
@@ -169,8 +204,16 @@ export class KnowledgePanel {
     if (this.category && !this.knowledge.categories.includes(this.category)) this.category = '';
     this.onCategoryChange?.(this.category);
     target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">全部 <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}<button data-manage title="编辑分区">＋ 管理分区</button>`;
-    target.querySelectorAll('[data-category]').forEach(b => b.onclick = () => { this.category = b.dataset.category; this.graphPage = 0; this.renderCategories(); this.renderView(); });
-    target.querySelector('[data-manage]').onclick = () => { this.editor = 'categories'; this.selectedId = null; this.renderDetail(); };
+    const menu = target.closest('details');
+    target.querySelectorAll('[data-category]').forEach(button => button.onclick = () => {
+      this.category = button.dataset.category;
+      this.graphPage = 0;
+      menu.open = false;
+      this.renderCategories();
+      this.renderView();
+      menu.querySelector('summary').focus();
+    });
+    target.querySelector('[data-manage]').onclick = () => { menu.open = false; this.editor = 'categories'; this.selectedId = null; this.renderDetail(); };
   }
   filtered() {
     const q = this.query.trim().toLowerCase();
@@ -185,13 +228,12 @@ export class KnowledgePanel {
     this.graph?.dispose();
     this.graph = null;
     const docs = this.filtered();
-    const summary = this.root.querySelector('.knowledge-filter-summary');
-    summary.hidden = !this.category;
-    if (this.category) {
-      summary.innerHTML = `<span>知识墙 / <strong>${escapeText(this.category)}</strong> · ${docs.length} 份${this.query ? '匹配知识' : '知识'}</span><button data-clear-filter>查看全部分区 ↗</button>`;
-      summary.querySelector('button').onclick = () => { this.category = ''; this.graphPage = 0; this.renderCategories(); this.renderView(); };
-    }
-    this.root.querySelector('[data-mode-note]').textContent = this.view === 'graph' ? '拖动探索 · 滚轮缩放' : '按分区收纳';
+    const categoryControl = this.root.querySelector('.atlas-categories summary');
+    const categoryLabel = this.category ? `知识分区：${this.category}` : '知识分区';
+    categoryControl.setAttribute('aria-label', categoryLabel);
+    categoryControl.title = categoryLabel;
+    categoryControl.closest('details').classList.toggle('is-filtered', Boolean(this.category));
+    this.root.querySelector('[data-depth]').hidden = this.view !== 'graph' || !docs.length;
     if (!docs.length) {
       target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? '没有匹配的知识' : '给好奇心留一个位置'}</h2><p>${this.query ? '换个关键词，或查看其他分区。' : '添加第一份知识，让它在这里慢慢生长。'}</p><button class="knowledge-primary" data-empty-add>＋ 添加知识</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>加载示例知识</button>' : ''}</div>`;
       target.querySelector('[data-empty-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
@@ -202,6 +244,7 @@ export class KnowledgePanel {
     if (this.view === 'graph') {
       this.graphPage = Math.min(this.graphPage, Math.ceil(docs.length / graphPageSize) - 1);
       this.graph = new KnowledgeGraphView(target, docs, this.graphPage, {
+        spatial: this.spatial,
         openDocument: id => this.openKnowledgeDetail(id),
         turnPage: page => { this.graphPage = page; this.renderView(); },
         filterTag: label => {
