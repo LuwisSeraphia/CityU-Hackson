@@ -36,3 +36,6 @@ github-ready/
 screenshoots/
 
 /public/reading-extension.zip
+
+# Legacy local credential files left by older checkouts.
+api-token

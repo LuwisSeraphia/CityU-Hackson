@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { articleKey, blockId, normalizeText, isAllowedPage } from '../src/dom/identity.js';
 
-test('scope is HTTPS www.zhihu.com only; answer/article identity ignores tracking and fragments', () => {
+test('scope accepts HTTPS main-site pages and column articles; article identity ignores tracking', () => {
   assert.equal(articleKey('https://www.zhihu.com/question/123/answer/456?utm_source=x#reply'), 'https://www.zhihu.com/question/123/answer/456');
   assert.equal(articleKey('https://www.zhihu.com/p/123/'), 'https://www.zhihu.com/p/123');
+  assert.equal(articleKey('https://www.zhihu.com/answer/456?utm_source=x'), 'https://www.zhihu.com/answer/456');
+  assert.equal(articleKey('https://zhuanlan.zhihu.com/p/123?utm_source=x'), 'https://zhuanlan.zhihu.com/p/123');
   for (const value of ['https://www.zhihu.com/', 'https://www.zhihu.com/question/123', 'https://www.zhihu.com/search?q=test', 'https://www.zhihu.com/people/me']) assert.equal(articleKey(value), null);
-  for (const value of ['http://www.zhihu.com/p/1', 'https://www.zhihu.com.evil.example/p/1', 'https://zhuanlan.zhihu.com/p/1', 'https://www.zhihu.com:8443/p/1', 'https://user:secret@www.zhihu.com/p/1', 'javascript:alert(1)', 'not a URL']) {
+  for (const value of ['http://www.zhihu.com/p/1', 'https://www.zhihu.com.evil.example/p/1', 'https://zhuanlan.zhihu.com/other/1', 'https://www.zhihu.com:8443/p/1', 'https://user:secret@www.zhihu.com/p/1', 'javascript:alert(1)', 'not a URL']) {
     assert.equal(isAllowedPage(value), false); assert.equal(articleKey(value), null);
   }
 });

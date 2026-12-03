@@ -31,7 +31,13 @@ function renderBlock(block, parent) {
 
 export function renderDocumentReading(body, doc, blocks) {
   body.replaceChildren();
-  if (!Array.isArray(doc.structuredBlocks)) return blocks.map(block => create('p', block.text, body));
+  if (!Array.isArray(doc.structuredBlocks)) {
+    return blocks.map(block => {
+      const node = create('p', block.text, body);
+      node.dataset.blockId = block.id;
+      return node;
+    });
+  }
   body.classList.add('structured-document');
   const nodes = [];
   const locations = [];

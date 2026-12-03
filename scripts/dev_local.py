@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -51,12 +52,25 @@ def main():
     if args.demo:
         data = (args.data_dir or ROOT / "apps/api/.data/local-demo").resolve()
         data.mkdir(parents=True, exist_ok=True)
-        token_path = data / "api-token"
-        if not token_path.exists():
-            with token_path.open("x") as file:
-                file.write(secrets.token_hex(32))
-            token_path.chmod(0o600)
-        env["API_TOKEN"] = token_path.read_text().strip()
+        demo_env = data / ".env"
+        legacy_token = data / "api-token"
+        if not demo_env.exists():
+            token = (
+                legacy_token.read_text(encoding="utf-8").strip()
+                if legacy_token.is_file()
+                else secrets.token_hex(32)
+            )
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", token):
+                parser.error("旧联调令牌格式不符，未迁移。")
+            with demo_env.open("x", encoding="utf-8") as file:
+                file.write(f"API_TOKEN={token}\n")
+            demo_env.chmod(0o600)
+        token = dotenv_values(demo_env).get("API_TOKEN")
+        if not token:
+            parser.error("本地联调的 .env 缺少 API_TOKEN。")
+        if legacy_token.is_file() and legacy_token.read_text(encoding="utf-8").strip() == token:
+            legacy_token.unlink()
+        env["API_TOKEN"] = token
         env["LOCAL_DEMO_DB"] = str(data / "chat.sqlite")
         app = "app.local_demo:app_factory"
     else:

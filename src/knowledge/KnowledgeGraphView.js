@@ -81,16 +81,18 @@ const stars = Array.from({ length: 180 }, (_, i) =>
   skyPoint(i * 2.399963, Math.asin(1 - (2 * i + 1) / 180)));
 
 export class KnowledgeGraphView {
-  constructor(root, docs, page, { openDocument, turnPage, filterTag, overrides = new Map(), setRelation, dome = false }) {
+  constructor(root, docs, page, { openDocument, turnPage, filterTag, overrides = new Map(), setRelation, dome = false, onModeChange, localOnly = false, documentActionLabel = '打开资料 ↗' }) {
     this.root = root;
     this.documents = new Map(docs.map(doc => [doc.id, doc]));
     this.turnPage = turnPage;
     this.overrides = overrides;
     this.setRelation = setRelation;
     this.dome = dome;
+    this.onModeChange = onModeChange;
     this.catalog = localKnowledgeGraph(graphRequest(docs, docs));
     this.docPages = new Map(docs.map((doc, i) => [doc.id, Math.floor(i / graphPageSize)]));
     this.openDocument = openDocument;
+    this.documentActionLabel = documentActionLabel;
     this.filterTag = filterTag;
     this.abort = new AbortController();
     this.camera = { x: 0, y: 0, scale: 1, ...orientation };
@@ -149,7 +151,7 @@ export class KnowledgeGraphView {
     };
     this.phase = 0;
     if (!this.reducedMotion.matches) this.ambientFrame = requestAnimationFrame(animate);
-    requestKnowledge('graph', body, AbortSignal.any([this.abort.signal, AbortSignal.timeout(4000)]))
+    if (!localOnly) requestKnowledge('graph', body, AbortSignal.any([this.abort.signal, AbortSignal.timeout(4000)]))
       .then(graph => {
         if (this.abort.signal.aborted) return;
         // Preserve a drag or selection made while the equivalent local graph was visible.
@@ -223,7 +225,7 @@ export class KnowledgeGraphView {
     const node = this.catalogNodes.get(id);
     const doc = node.documentId || [...this.documents.values()].find(d => d.category === node.label ||
       d.tags.some(t => 'tag:' + t.normalize('NFKC').trim().toLowerCase() === id))?.id;
-    if (doc) this.turnPage(this.docPages.get(doc), id, this.dome);
+    if (doc) this.turnPage(this.docPages.get(doc), id);
   }
 
   showPreview(node) {
@@ -252,10 +254,10 @@ export class KnowledgeGraphView {
     const scale = Math.min(this.zoomRange().max, Math.max(this.camera.scale, 1.05, this.overviewScale() * 1.8));
     const linked = [...this.neighbors.get(id)];
     this.focus.hidden = false;
-    this.focus.innerHTML = `<header><div><small>${typeName[node.type]}</small><h3>${escapeText(node.label)}</h3></div>${node.documentId ? '<button type="button" class="knowledge-secondary" data-open>打开资料 ↗</button>' : node.type === 'tag' ? '<button type="button" class="knowledge-secondary" data-filter>按标签筛选</button>' : ''}<button type="button" data-dismiss aria-label="关闭节点">×</button></header>
+    this.focus.innerHTML = `<header><div><small>${typeName[node.type]}</small><h3>${escapeText(node.label)}</h3></div>${node.documentId ? `<button type="button" class="knowledge-secondary" data-open>${escapeText(this.documentActionLabel)}</button>` : node.type === 'tag' ? '<button type="button" class="knowledge-secondary" data-filter>按标签筛选</button>' : ''}<button type="button" data-dismiss aria-label="关闭节点">×</button></header>
       <div class="knowledge-graph-neighbors"><span>关联</span>${linked.map(other => `<button type="button" data-linked="${escapeText(other)}">${escapeText(this.catalogNodes.get(other).label)}</button>`).join('')}</div>`;
     const choices = [...this.catalogNodes.values()].filter(n => n.id !== id);
-    if (choices.length) {
+    if (choices.length && this.setRelation) {
       const options = choices.map(n => `<option value="${escapeText(n.id)}">${typeName[n.type]} · ${escapeText(n.label)}</option>`).join('');
       this.focus.insertAdjacentHTML('beforeend', `<details class="atlas-relations"><summary>编辑关联</summary><select aria-label="目标节点">${options}</select><button type="button" data-relation></button></details>`);
       const picker = this.focus.querySelector('select');
@@ -465,6 +467,7 @@ export class KnowledgeGraphView {
     cancelAnimationFrame(this.frame);
     this.dome = !this.dome;
     this.updateMode();
+    this.onModeChange?.(this.dome);
     this.clearPreview();
     this.selected = null;
     this.focus.hidden = true;

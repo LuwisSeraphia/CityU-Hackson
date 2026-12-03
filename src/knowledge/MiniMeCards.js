@@ -1,11 +1,6 @@
 import { documentReadingBlocks, fingerprint } from './readingAnchors.js';
 
 export const demoQuestion = '如何让 AI 节省下来的时间，真正成为自己的时间？';
-export const focusLevels = [
-  ['直接相关', '对照主题和原文关键词，找回与当前问题最接近的记录。'],
-  ['底层原理', '寻找能解释同一现象的机制，例如任务扩张、反馈或边界。'],
-  ['跨领域', '从不同领域寻找可迁移的思路，并把推导标明为探索性。'],
-];
 
 const reuseExamples = {
   expansion: { title: 'AI与工作负担', node: '任务扩张', read: '3天前阅读', thought: '为什么效率提升后，我们反而承担了更多工作？', reason: '帮助分析效率提升后为何仍然需要承担更多工作。' },
@@ -33,13 +28,12 @@ const demoCards = [
   sourceUrl: reuseExamples[id] ? '#mini-me-reuse-excerpt' : undefined,
 }));
 
-export const cardTypes = { article: '文章卡', paragraph: '段落卡', thought: '思考卡' };
 const markKey = 'office-mini-me-marks-v1';
 const words = text => String(text ?? '').toLowerCase().match(/[a-z0-9]{2,}|[\u3400-\u9fff]{2}/g) || [];
 
 export class MiniMeCardStore {
-  constructor(knowledge, readingMemory) {
-    Object.assign(this, { knowledge, readingMemory, marks: [] });
+  constructor(knowledge, readingMemory, findReaderDocument = id => knowledge.documents.find(doc => doc.id === id)) {
+    Object.assign(this, { knowledge, readingMemory, findReaderDocument, marks: [] });
     try {
       const data = JSON.parse(localStorage.getItem(markKey) || '[]');
       if (Array.isArray(data)) this.marks = data.filter(mark => mark?.id && typeof mark.quote === 'string');
@@ -59,6 +53,23 @@ export class MiniMeCardStore {
     this.marks = [card, ...this.marks];
     try { localStorage.setItem(markKey, JSON.stringify(this.marks)); } catch { /* Keep the card for this session. */ }
     return card;
+  }
+
+  locateParagraphs(documentId, keyword, limit) {
+    const doc = this.findReaderDocument(documentId);
+    if (!doc) return [];
+    const query = keyword.trim().toLowerCase();
+    const matches = [];
+    for (const block of documentReadingBlocks(doc)) {
+      if (!block.text.toLowerCase().includes(query)) continue;
+      matches.push({
+        id: `paragraph:${doc.id}:${block.id}`, type: 'paragraph', title: doc.title,
+        domain: doc.category, tags: doc.tags, quote: block.text, documentId: doc.id,
+        sourceUrl: doc.sourceUrl, blockId: block.id, offset: block.offset, page: block.page, slide: block.slide,
+      });
+      if (matches.length >= limit) break;
+    }
+    return matches;
   }
 
   list(demo = false) {

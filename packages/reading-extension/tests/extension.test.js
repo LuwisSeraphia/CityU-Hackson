@@ -7,7 +7,7 @@ const root = new URL('../', import.meta.url);
 test('packaged MV3 extension stays within the requested site and has no broad/data permissions', async () => {
   const manifest = JSON.parse(await readFile(new URL('dist/manifest.json', root), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.content_scripts[0].matches, ['https://www.zhihu.com/*']);
+  assert.deepEqual(manifest.content_scripts[0].matches, ['https://www.zhihu.com/*', 'https://zhuanlan.zhihu.com/p/*']);
   assert.equal(manifest.content_scripts[0].world, 'ISOLATED');
   assert.equal(manifest.content_scripts[0].all_frames, false);
   assert.equal(manifest.content_scripts[0].run_at, 'document_idle');

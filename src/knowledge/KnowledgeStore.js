@@ -32,6 +32,24 @@ function tokens(text) {
 }
 
 /** Local chunk retrieval with source attribution, without embeddings or model calls. */
+function zhihuSourceKey(url) {
+  try {
+    const source = new URL(url);
+    if (source.protocol !== 'https:' || source.username || source.password ||
+      !(source.hostname === 'zhihu.com' || source.hostname.endsWith('.zhihu.com'))) return null;
+    const answer = source.hostname === 'www.zhihu.com' && source.pathname.match(/^\/(?:question\/\d+\/)?answer\/(\d+)\/?$/);
+    if (answer) return `https://www.zhihu.com/answer/${answer[1]}`;
+    const article = source.pathname.match(/^\/p\/(\d+)\/?$/);
+    if (article && ['www.zhihu.com', 'zhuanlan.zhihu.com'].includes(source.hostname)) return `https://zhuanlan.zhihu.com/p/${article[1]}`;
+    for (const key of [...source.searchParams.keys()]) {
+      if (key.startsWith('utm_')) source.searchParams.delete(key);
+    }
+    source.searchParams.sort();
+    source.hash = '';
+    return source.href;
+  } catch { return null; }
+}
+
 export class KnowledgeStore {
   constructor(storage = globalThis.localStorage) {
     this.storage = storage; this.documents = []; this.listeners = new Set();
@@ -143,7 +161,7 @@ export class KnowledgeStore {
     const d = this.documents.find(d => d.id === id);
     if (!d) throw new Error('资料不存在');
     const title = String(values.title ?? d.title).trim().slice(0, 120);
-    const text = String(values.text ?? d.text).trim();
+    const text = values.text === undefined ? d.text : String(values.text).trim();
     if (d.structuredBlocks && text !== d.text) throw new Error('导入文档的正文需通过重新导入更新。');
     if (!title || (!text && !d.sourceUrl && d.kind !== 'zhihu' && d.documentType !== 'pdf')) throw new Error('请填写资料名称与内容');
     if (text.length > 100000) throw new Error('单份资料请控制在 10 万字符以内');
@@ -151,6 +169,8 @@ export class KnowledgeStore {
     const tags = values.tags === undefined ? d.tags : String(values.tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8);
     this.addCategory(category);
     Object.assign(d, { title, text, category, tags, updatedAt: Date.now() });
+    if (values.sourceExcerpt === true) d.sourceExcerpt = true;
+    if (values.sourceExcerpt === false) delete d.sourceExcerpt;
     this.persisted = this.save(); return d;
   }
   touch(id) {
@@ -160,12 +180,28 @@ export class KnowledgeStore {
   recent(limit = 18) {
     return [...this.documents].sort((a, b) => Math.max(b.lastViewedAt, b.updatedAt, b.createdAt) - Math.max(a.lastViewedAt, a.updatedAt, a.createdAt)).slice(0, limit);
   }
-  add(title, text, category = '待整理', tags = '') {
-    title = String(title).trim(); text = String(text).trim();
-    if (!title || !text) throw new Error('请填写资料名称与内容');
+  add(title, text, category = '待整理', tags = '', { id = crypto.randomUUID(), source } = {}) {
+    title = String(title).trim();
+    text = source?.structuredBlocks ? source.text : String(text).trim();
+    if (!title || (!text && !source?.sourceUrl && source?.documentType !== 'pdf')) throw new Error('请填写资料名称与内容');
     if (text.length > 100000) throw new Error('单份资料请控制在 10 万字符以内');
-    const document = { id: crypto.randomUUID(), title: title.slice(0, 120), text, category: this.addCategory(category), tags: String(tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8), createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
+    if (this.documents.some(doc => doc.id === id)) throw new Error('该资料已存在。');
+    const document = { ...source, id, title: title.slice(0, 120), text, category: this.addCategory(category), tags: String(tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8), createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
     this.documents.push(document); this.persisted = this.save(); return document;
+  }
+  findZhihuSource(url) {
+    const key = zhihuSourceKey(url);
+    return key && this.documents.find(doc => doc.kind === 'zhihu' && zhihuSourceKey(doc.sourceUrl) === key);
+  }
+  addZhihuResult({ title, url, summary = '', author = '' }) {
+    if (!zhihuSourceKey(url)) throw new Error('无法识别这条知乎内容的来源链接。');
+    const existing = this.findZhihuSource(url);
+    if (existing) {
+      if (!existing.text && summary.trim()) this.update(existing.id, { text: summary, sourceExcerpt: true });
+      return { doc: existing, duplicate: true };
+    }
+    const doc = this.addWebLink(title, url, summary, author, { sourceExcerpt: Boolean(summary.trim()) });
+    return { doc, duplicate: false };
   }
   addZhihuLink(title, url, text = '') {
     const source = new URL(String(url).trim());
@@ -174,7 +210,7 @@ export class KnowledgeStore {
     }
     return this.addWebLink(title, source.href, text);
   }
-  addWebLink(title, url, text = '', author = '') {
+  addWebLink(title, url, text = '', author = '', { sourceExcerpt = false } = {}) {
     const source = new URL(String(url).trim());
     if (source.protocol !== 'https:' || source.username || source.password) {
       throw new Error('请填写有效的 HTTPS 网页链接');
@@ -183,7 +219,7 @@ export class KnowledgeStore {
     title = String(title).trim(); text = String(text).trim();
     if (!title) throw new Error('请填写网页标题');
     if (text.length > 100000) throw new Error('正文请控制在 10 万字符以内');
-    const document = { id: crypto.randomUUID(), title: title.slice(0, 120), text, sourceUrl: source.href, kind: isZhihu ? 'zhihu' : 'web', documentType: 'web', author: String(author).trim().slice(0, 120), category: '待整理', tags: [], createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
+    const document = { id: crypto.randomUUID(), title: title.slice(0, 120), text, sourceUrl: source.href, kind: isZhihu ? 'zhihu' : 'web', documentType: 'web', author: String(author).trim().slice(0, 120), ...(sourceExcerpt ? { sourceExcerpt: true } : {}), category: '待整理', tags: [], createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
     this.documents.push(document); this.persisted = this.save(); return document;
   }
   addImportedDocument(preview) {
@@ -196,7 +232,7 @@ export class KnowledgeStore {
     }
     const text = structuredBlocks.map(block => block.text).filter(Boolean).join('\n\n');
     if ((!text.trim() && (documentType !== 'pdf' || !structuredBlocks.some(block => block.type === 'page'))) ||
-        text.length > 100000) throw new Error('文档正文为空或超过阅读角限制。');
+        text.length > 100000) throw new Error('文档正文为空或超过写作台限制。');
     // Check the persisted copy too, for documents imported in another tab.
     let stored;
     try { stored = JSON.parse(this.storage?.getItem(KEY) || 'null'); } catch { /* Existing in-memory documents remain available. */ }

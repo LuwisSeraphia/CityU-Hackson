@@ -14,6 +14,17 @@ const checkpoint = {
   fraction: 0.4, progress: 0.5,
 };
 
+test('web article blocks preserve offsets and restore earlier reading location', () => {
+  const doc = { text: '  同一段 😀\r\n关键词\n\n 同一段 😀  ' };
+  const blocks = documentReadingBlocks(doc);
+  assert.deepEqual(blocks.map(block => block.text), ['同一段 😀', '关键词', '同一段 😀']);
+  assert.deepEqual(blocks.map(block => doc.text.slice(block.offset, block.offset + block.text.length)), blocks.map(block => block.text));
+  assert.equal(new Set(blocks.map(block => block.id)).size, 3);
+  assert.equal(documentReadingBlocks({ text: '新开头\n' + doc.text })[2].id, blocks[1].id);
+  const old = { version: fingerprint(doc.text), offset: doc.text.indexOf('关键词'), fraction: .2 };
+  assert.equal(restoreAnchor(blocks, old, old.version, doc.text.length).index, 1);
+});
+
 test('original page adapters restore visual PDF and slide checkpoints and migrate older anchors', () => {
   const doc = { fileHash: 'original', text: 'Page one\n\nPage two', structuredBlocks: [
     { id: 'p1', type: 'paragraph', page: 1, text: 'Page one' },
@@ -137,6 +148,26 @@ test('falls back to memory when writes fail and tolerates damaged storage', () =
   assert.deepEqual(store.get('one'), checkpoint);
   assert.equal(store.remove('one'), false);
   assert.equal(store.get('one'), null);
+});
+
+test('inline annotations persist independently per article and are removed with it', () => {
+  const records = new Map();
+  const storage = {
+    getItem: key => records.get(key),
+    setItem: (key, value) => records.set(key, value),
+    removeItem: key => records.delete(key),
+  };
+  const store = new ReadingMemoryStore(storage);
+  const annotation = { id: 'a', note: 'Comment', parts: [
+    { blockId: 'paragraph-1', start: 1, end: 4, quote: 'one' },
+    { blockId: 'paragraph-2', start: 0, end: 3, quote: 'two' },
+  ] };
+  assert.equal(store.saveAnnotations('article-one', [annotation]), true);
+  const reopened = new ReadingMemoryStore(storage);
+  assert.deepEqual(reopened.getAnnotations('article-one'), [annotation]);
+  assert.deepEqual(reopened.getAnnotations('article-two'), []);
+  assert.equal(reopened.remove('article-one'), true);
+  assert.deepEqual(store.getAnnotations('article-one'), []);
 });
 
 test('notes survive reopening and stay independent from checkpoint writes', () => {

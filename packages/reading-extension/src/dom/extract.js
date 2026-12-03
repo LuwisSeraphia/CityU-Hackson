@@ -23,7 +23,7 @@ export class ArticleDOMRegistry {
     // Never dismiss login/verification, fetch hidden APIs, or expand restricted content.
     const gate = firstVisible(document, '.SignFlow, .SignFlowModal, .Captcha, #captcha');
     if (gate) return this.result('restricted', '页面正在要求登录或验证，请先在知乎正常完成访问。');
-    const isAnswer = new URL(key).pathname.startsWith('/question/');
+    const isAnswer = new URL(key).pathname.includes('/answer/');
     const root = isAnswer
       ? document.querySelector('.QuestionAnswer-content .AnswerItem, .AnswerItem')
       : document.querySelector('article.Post-Main, .Post-Main');

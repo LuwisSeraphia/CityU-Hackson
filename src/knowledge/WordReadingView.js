@@ -19,7 +19,7 @@ function mappedNodes(content, blocks) {
   });
 }
 
-export function mountWordReader({ doc, body, store, autoResume, onRecovery, onStorageError }) {
+export function mountWordReader({ doc, body, store, autoResume, onStorageError, resumeHost }) {
   body.replaceChildren();
   const control = new AbortController();
   const { signal } = control;
@@ -38,12 +38,11 @@ export function mountWordReader({ doc, body, store, autoResume, onRecovery, onSt
   const reattach = body.querySelector('.word-restore-original');
   const viewport = body.querySelector('.word-reader-viewport');
   showReadingContext({
-    body, checkpoint, resume, doc, store, signal, compact: true,
+    body, checkpoint, resume, doc, store, signal, resumeHost, compact: true,
     onResume: () => {
       shouldResume = true;
       restorePosition?.();
     },
-    onRecovery: onRecovery && (trigger => onRecovery({ doc, checkpoint, anchor: resume, paragraphs: blocks, trigger })),
   });
 
   async function open(file) {

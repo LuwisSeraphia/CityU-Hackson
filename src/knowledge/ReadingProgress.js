@@ -19,7 +19,7 @@ function readPrefixLength(paragraph, top) {
   return /[\uD800-\uDBFF]/.test(node.data.charAt(start - 1)) ? start - 1 : start;
 }
 
-export function trackReading({ body, container, doc, paragraphs, nodes, store, onStorageError, onRecovery }) {
+export function trackReading({ body, container, doc, paragraphs, nodes, store, onStorageError, resumeHost }) {
   const version = fingerprint(doc.text);
   const checkpoint = store.get(doc.id);
   const resume = restoreAnchor(paragraphs, checkpoint, version, doc.text.length);
@@ -37,9 +37,8 @@ export function trackReading({ body, container, doc, paragraphs, nodes, store, o
   const readingOffset = () => viewportTop() - body.getBoundingClientRect().top;
 
   showReadingContext({
-    body, checkpoint, resume, doc, store, signal,
+    body, checkpoint, resume, doc, store, signal, resumeHost,
     excerpt: buildReconnectionExcerpt(doc.text, checkpoint, version),
-    onRecovery: onRecovery && (trigger => onRecovery({ doc, checkpoint, anchor: resume, paragraphs, trigger })),
     onResume: () => {
       const target = nodes[resume.index];
       const rect = target.getBoundingClientRect();

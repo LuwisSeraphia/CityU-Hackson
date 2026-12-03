@@ -1,7 +1,5 @@
 import { icon } from '../ui/icons.js';
 import { escapeText } from '../ui/WorkspacePanel.js';
-import { documentReadingBlocks, fingerprint, readingPositionLabel, restoreAnchor } from './readingAnchors.js';
-import { pdfReadingPage } from './PdfReadingView.js';
 import { convertPresentation } from './OriginalDocumentStore.js';
 
 const files = {
@@ -10,27 +8,41 @@ const files = {
   pptx: { label: 'PowerPoint', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' },
 };
 
-export function libraryHome(query) {
+export function libraryHome(query, agents) {
   return `<header class="zhihu-web-header library-header">
-    <span class="zhihu-web-logo">知乎</span>
+    <h1 class="article-reader-title">写作台</h1>
     <div class="library-header-actions">
-      <button type="button" data-library-settings aria-label="网页导入设置" aria-expanded="false" aria-controls="library-web-form">${icon('settings')}</button>
-      <button type="button" data-close aria-label="关闭阅读角">×</button>
+      <div class="writing-actions">
+        <button type="button" class="writing-action" data-writing-action="new">新建资料</button>
+        <button type="button" class="writing-action" data-writing-action="categories">管理分区</button>
+      </div>
+      <button type="button" data-close aria-label="关闭写作台">×</button>
     </div>
   </header>
+  <dialog class="knowledge-detail writing-dialog" aria-labelledby="writing-dialog-title"></dialog>
   <section class="mini-me-page" hidden></section>
-  <label class="zhihu-search-bar library-search">${icon('search')}<input type="search" aria-label="搜索阅读角" placeholder="搜索文章、文档和知识..." value="${escapeText(query || '')}"></label>
-  <div class="zhihu-web-content">
-    <section class="library-imports" aria-labelledby="library-import-title">
-      <h2 id="library-import-title">添加知识内容</h2>
+  <div class="article-reader-layout">
+    <section class="article-index" aria-label="资料标签">
+      <div class="article-tab-strip">
+        <div class="article-index-list" data-library-list role="tablist" aria-label="阅读器标签"></div>
+        <button type="button" class="article-tab-action" data-library-settings aria-label="添加知识内容" title="添加知识内容">＋</button>
+        <button type="button" class="article-tab-action article-search-toggle" data-library-search-toggle aria-label="搜索资料" title="搜索资料" aria-expanded="${Boolean(query)}" aria-controls="article-tab-search">${icon('search')}</button>
+      </div>
+      <label class="zhihu-search-bar library-search" id="article-tab-search" ${query ? '' : 'hidden'}>${icon('search')}<input type="search" aria-label="搜索资料" placeholder="搜索标题或正文" value="${escapeText(query || '')}"></label>
+      <div class="article-tab-search-results" data-reader-search-results hidden></div>
+      <p class="library-list-empty" data-library-empty role="status" hidden></p>
+    </section>
+    <div class="zhihu-web-content">
+      <section class="library-imports" id="library-imports" role="tabpanel" aria-labelledby="reader-import-tab" hidden>
+      <h2>添加知识内容</h2>
       <div class="library-import-grid">
         <section class="library-import-card">
-          <div class="library-import-heading"><span class="library-type-icon">${icon('web')}</span><h3>网页导入</h3><span class="library-badge">URL Import</span></div>
+          <div class="library-import-heading"><span class="library-type-icon">${icon('web')}</span><h3>网页导入</h3></div>
           <p>粘贴知乎或其他网页文章链接，可保存链接或手动粘贴正文。</p>
           <button class="workspace-primary" type="button" data-web-import aria-expanded="false" aria-controls="library-web-form">添加网页</button>
         </section>
         <section class="library-import-card">
-          <div class="library-import-heading"><span class="library-type-icon">${icon('doc')}</span><h3>本地文件导入</h3><span class="library-badge">New</span></div>
+          <div class="library-import-heading"><span class="library-type-icon">${icon('doc')}</span><h3>本地文件导入</h3></div>
           <p>选择 Word、PDF、PowerPoint 文件。</p>
           <div class="library-file-types" aria-label="支持的文件类型">${Object.keys(files).map(type => `<span class="library-badge">${type.toUpperCase()}</span>`).join('')}</div>
           <input type="file" accept=".docx,.pdf,.pptx" data-library-file hidden>
@@ -47,18 +59,44 @@ export function libraryHome(query) {
       <section class="library-document-preview" aria-labelledby="library-preview-title" hidden>
         <h3 id="library-preview-title">文档预览</h3>
         <div data-document-preview></div>
-        <button type="button" class="workspace-primary" data-save-document>保存到阅读角</button>
+        <button type="button" class="workspace-primary" data-save-document>保存到写作台</button>
       </section>
       <form class="workspace-form library-web-form" id="library-web-form" hidden>
         <label>网页链接<input name="url" type="url" required placeholder="https://www.zhihu.com/question/…"></label>
         <label>网页标题<input name="title" required maxlength="120" placeholder="输入文章或回答标题"></label>
         <label>作者（可选）<input name="author" maxlength="120"></label>
-        <label>网页正文（可选）<textarea name="text" rows="5" maxlength="100000" placeholder="粘贴正文后，可在阅读角阅读"></textarea></label>
-        <button class="workspace-primary" type="submit">保存到阅读角</button>
+        <label>网页正文（可选）<textarea name="text" rows="5" maxlength="100000" placeholder="粘贴正文后，可在写作台阅读"></textarea></label>
+        <button class="workspace-primary" type="submit">保存到写作台</button>
       </form>
     </section>
-    <div class="zhihu-reading-content"></div>
+    <div class="article-reading-split" data-reader-split>
+      <div class="zhihu-reading-content" id="article-reader-panel" role="tabpanel" aria-label="文章正文"></div>
+      <aside class="article-reading-sidebar" aria-label="阅读侧栏">
+        <section class="reading-resume-panel" data-reading-resume-panel aria-label="上次阅读" hidden></section>
+        <section class="reading-highlights" aria-label="刘看山的阅读重点" hidden>
+        <details class="reading-highlights-fold" open>
+          <summary><strong>阅读重点</strong><span data-reading-highlights-count></span></summary>
+          <header><p class="reading-highlights-caption">刘看山 · 本地自动选摘</p><button type="button" data-pause-highlights aria-pressed="false">暂停记录</button></header>
+          <p data-reading-highlights-empty>读到值得回看的段落时，刘看山会记在这里。</p>
+          <ol data-reading-highlights-list aria-label="重点时间线"></ol>
+        </details>
+        </section>
+      </aside>
+    </div>
     <div class="knowledge-results" aria-live="polite"></div>
+    </div>
+    <section class="mini-reading-tools" aria-label="阅读桌宠">
+      <div class="mini-reading-target" id="reading-pet-actions" aria-label="刘看山任务" hidden>
+        <p data-pet-quote hidden></p>
+        <div class="reading-pet-agent-list">${agents.map(agent => `<button type="button" data-pet-agent="${escapeText(agent.id)}">
+          <strong>${escapeText(agent.name)}</strong><small>${escapeText(agent.role)}</small>
+        </button>`).join('')}</div>
+      </div>
+      <button type="button" class="mini-reading-avatar" aria-label="刘看山，选择分身工作流" aria-controls="reading-pet-actions" aria-expanded="false" title="拖动刘看山，或点击选择分身工作流">
+        <span class="mini-reading-pet-fallback" aria-hidden="true">${icon('user')}</span><canvas aria-hidden="true"></canvas>
+        <span class="mini-reading-pet-name">刘看山</span>
+      </button>
+    </section>
   </div>`;
 }
 
@@ -250,21 +288,32 @@ export function libraryEntries(documents, memory, query) {
     .sort((a, b) => b.lastReadAt - a.lastReadAt || b.doc.createdAt - a.doc.createdAt);
 }
 
-export function libraryRows(entries, sourceLink) {
-  return entries.map(({ doc, checkpoint, type }) => {
-    const blocks = checkpoint && documentReadingBlocks(doc);
-    const anchor = blocks && restoreAnchor(blocks, checkpoint, fingerprint(doc.text), doc.text.length);
-    const visual = ['pdf', 'pptx'].includes(doc.documentType) && checkpoint && pdfReadingPage(doc, checkpoint, blocks);
-    const position = visual ? ` · 上次阅读第 ${visual.page} ${doc.documentType === 'pptx' ? '张幻灯片' : '页'}`
-      : anchor ? ` · 上次阅读${readingPositionLabel(blocks[anchor.index], anchor.index)}${anchor.approximate ? '（近似）' : ''}` : '';
-    const progress = anchor || visual ? ` · 约 ${Math.floor(checkpoint.progress * 100)}%` : '';
-    return `<article class="library-recent-row">
-      <span class="library-type-icon" data-type="${escapeText(type)}">${icon(doc.sourceUrl ? 'web' : 'doc')}</span>
-      <div class="library-row-main"><button type="button" class="zhihu-read-title" data-read="${escapeText(doc.id)}">${escapeText(doc.title)}</button>
-        <p>${escapeText(type)}${doc.author ? ' · ' + escapeText(doc.author) : ''}${position}${progress}</p>
-      </div>
-      <span class="library-row-status">${doc.text || doc.documentType === 'pdf' ? checkpoint?.finished ? '已读完' : '已保存' : '仅链接'}</span>
-      <div class="library-row-actions">${sourceLink(doc.sourceUrl)}<button type="button" data-remove="${escapeText(doc.id)}">移除</button></div>
-    </article>`;
+export function libraryRows(entries, selectedId, importOpen, importActive) {
+  const tabs = entries.map(({ doc }) => ({
+    id: 'article-tab-' + doc.id,
+    attribute: `data-read="${escapeText(doc.id)}"`,
+    title: doc.title,
+    glyph: doc.sourceUrl ? 'web' : 'doc',
+    panel: 'article-reader-panel',
+    selected: !importActive && doc.id === selectedId,
+  }));
+  if (importOpen) tabs.push({
+    id: 'reader-import-tab',
+    attribute: 'data-reader-import',
+    title: '添加知识内容',
+    glyph: 'doc',
+    panel: 'library-imports',
+    selected: importActive,
+  });
+  const focused = tabs.find(tab => tab.selected) ?? tabs[0];
+  return tabs.map(tab => {
+    const title = escapeText(tab.title);
+    return `<div class="article-tab">
+      <button type="button" class="article-index-entry" id="${escapeText(tab.id)}" ${tab.attribute} role="tab"
+        aria-controls="${tab.panel}" aria-selected="${tab.selected}" tabindex="${tab === focused ? 0 : -1}" title="${title}">
+        ${icon(tab.glyph)}<span>${title}</span>
+      </button>
+      <button type="button" class="article-tab-close" data-close-reader-tab aria-label="关闭标签：${title}" title="关闭标签">×</button>
+    </div>`;
   }).join('');
 }

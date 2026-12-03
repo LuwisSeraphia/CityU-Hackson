@@ -30,7 +30,7 @@ py -3.12 -m venv .venv
 ./scripts/setup-local.ps1
 ```
 
-配置脚本只生成 `apps/api/.env` 和 `infra/.env`，不覆盖已有配置，不再创建旧前端目录。按 `apps/api/.env.example` 配置后端；模型接入参考 [百炼教程](bailian-api-tutorial.md)。凭据只保留在后端文件中。不要将 API_TOKEN 或模型密钥写入前端。
+配置脚本只生成 `apps/api/.env` 和 `infra/.env`，不覆盖已有配置，不再创建旧前端目录。按 `apps/api/.env.example` 配置后端；模型接入参考 [百炼教程](bailian-api-tutorial.md)。服务端令牌和模型密钥保存在 `apps/api/.env`，Docker 数据库密码保存在 `infra/.env`。两个文件均被 Git 忽略。不要将密钥写入 `VITE_*` 变量。
 
 需要 PostgreSQL / pgvector 时，安装并启动 Docker，然后在两个终端分别运行：
 
@@ -75,3 +75,7 @@ python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 另开终端，激活同一环境，在仓库根目录运行 `npm run dev`。Vite 启动时读取后端 `.env` 中的 API_TOKEN，并仅在服务端代理 `/api/knowledge/classify`，浏览器不接收该凭据。修改凭据后需要重启 Vite。后端未运行或未配置时，页面显示错误提示，可继续使用本地建议和手动分区。
 
 该代理目前用于本地开发；部署 `dist/` 时，需要由部署服务器为同一路径提供认证代理。聊天和任务仍是本地演示，此次 AI 接入仅用于知识分区。
+
+## 知识星球接入知乎
+
+在知乎开放平台个人中心获取 Access Secret，填入后端 `apps/api/.env` 的 `ZHIHU_ACCESS_SECRET`，然后重启 Vite。知识星球从服务端读取知乎热榜和站内搜索，并把返回内容映射到图谱。热榜结果缓存两分钟。书墙继续读取本地资料。

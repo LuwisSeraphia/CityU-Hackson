@@ -20,7 +20,8 @@
   background:var(--page);
   accent-color:var(--accent);
 }
-.sidebar,.knowledge-page,.workspace-dialog,.knowledge-detail { background-color:var(--surface); }
+.knowledge-page,.workspace-dialog,.knowledge-detail { background-color:var(--surface); }
+.sidebar { background:var(--page); border-color:var(--line); box-shadow:0 6px 20px #263b3c0d; }
 .nav-link.active { background:var(--accent-warm-soft); color:var(--accent-warm); }
 .nav-link.active .icon { color:var(--accent-warm); }
 .connection-dot,.stage-topline i { background:var(--accent); }
@@ -65,7 +66,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 }
 
 /* Thin headings keep body text and compact graph labels readable. */
-.sidebar .brand .brand-name, .mobile-brand { font-weight:450; }
 :is(.workspace-dialog, .chat-drawer, .library-header, .zhihu-reader, .status-panel) :is(h1, h2, h3) { font-weight:450; }
 
 .office-stage:has(.scene-container[data-planet]) .scene-container { background: #4b5f87; }

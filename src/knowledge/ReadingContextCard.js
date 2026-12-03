@@ -1,11 +1,11 @@
 import { READING_NOTE_LIMIT } from './ReadingMemoryStore.js';
 
-export function showReadingContext({ body, checkpoint, resume, excerpt: readExcerpt, doc, store, signal, onResume, onRecovery, compact }) {
+export function showReadingContext({ body, checkpoint, resume, excerpt: readExcerpt, doc, store, signal, onResume, compact, resumeHost }) {
   const card = document.createElement('section');
   card.className = 'reading-context';
   card.setAttribute('aria-label', '阅读上下文');
   const heading = document.createElement('h3');
-  heading.textContent = resume ? '上次阅读' : '阅读备注';
+  heading.textContent = resume && !resumeHost ? '上次阅读' : '阅读备注';
   card.append(heading);
 
   if (resume) {
@@ -19,15 +19,16 @@ export function showReadingContext({ body, checkpoint, resume, excerpt: readExce
     button.className = 'knowledge-secondary reading-resume';
     button.textContent = resume.approximate ? '继续阅读（近似位置）' : '继续阅读';
     button.addEventListener('click', onResume, { signal });
-    card.append(excerpt, button);
-    if (onRecovery) {
-      const recovery = document.createElement('button');
-      recovery.type = 'button';
-      recovery.className = 'knowledge-secondary reading-recovery-trigger';
-      recovery.textContent = '思维重连';
-      recovery.addEventListener('click', () => onRecovery(recovery), { signal });
-      card.append(recovery);
-    }
+    if (resumeHost) {
+      const title = document.createElement('h3');
+      title.textContent = '上次阅读';
+      resumeHost.replaceChildren(title, excerpt, button);
+      resumeHost.hidden = false;
+      signal.addEventListener('abort', () => {
+        resumeHost.hidden = true;
+        resumeHost.replaceChildren();
+      }, { once: true });
+    } else card.append(excerpt, button);
   }
 
   const form = document.createElement('form');
@@ -60,8 +61,9 @@ export function showReadingContext({ body, checkpoint, resume, excerpt: readExce
     const summary = document.createElement('summary');
     summary.textContent = '阅读备注';
     details.append(summary, form);
-    if (!resume) heading.remove();
+    if (!resume || resumeHost) heading.remove();
     card.append(details);
   } else card.append(form);
-  body.before(card);
+  if (resumeHost) body.after(card);
+  else body.before(card);
 }

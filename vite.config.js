@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
+import { localZhihuApi } from './scripts/localZhihuApi.mjs';
 
 function pdfAssets() {
   const root = new URL('./node_modules/pdfjs-dist/', import.meta.url);
@@ -30,7 +31,7 @@ export default defineConfig(({ mode }) => {
   const backend = loadEnv(mode, fileURLToPath(new URL('./apps/api/', import.meta.url)), '');
   return {
     base: './',
-    plugins: [pdfAssets()],
+    plugins: [pdfAssets(), localZhihuApi((process.env.ZHIHU_ACCESS_SECRET || backend.ZHIHU_ACCESS_SECRET || '').trim())],
     optimizeDeps: { include: ['pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs', 'docx-preview'] },
     server: {
       host: '127.0.0.1', port: 5173,

@@ -28,23 +28,6 @@ function model() {
   return { svg, box, draw };
 }
 
-export function mountWritingDesk(host, openEditor) {
-  const stage = document.createElement('div');
-  stage.className = 'atlas-desk-stage';
-  for (const [action, label] of [['categories', '管理分区'], ['new', '新建资料']]) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'atlas-desk-object';
-    button.dataset.object = action;
-    const caption = document.createElement('span');
-    caption.textContent = label;
-    button.append(caption);
-    button.onclick = () => openEditor(action);
-    stage.append(button);
-  }
-  host.append(stage);
-}
-
 let cabinetRow;
 export function mountCrystalCabinet(host) {
   if (cabinetRow) {

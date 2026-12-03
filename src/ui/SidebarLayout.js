@@ -1,10 +1,12 @@
 import { icon } from './icons.js';
 
+export const brandContent = '<span class="zhihu-mark" aria-hidden="true">知乎</span><span class="brand-name">知识星球</span>';
+
 const STORAGE_KEY = 'hackson.sidebar.collapsed';
 const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 
 /** One navigation state across office, chat, and knowledge views. */
-export function mountSidebarLayout(container, { searchInput }) {
+export function mountSidebarLayout(container) {
   const cleanup = new AbortController(), { signal } = cleanup;
   const phone = matchMedia('(max-width:767px)'), compact = matchMedia('(max-width:1023px)');
   let saved = null;
@@ -16,7 +18,7 @@ export function mountSidebarLayout(container, { searchInput }) {
   const toggle = container.querySelector('[data-sidebar-toggle]');
   const header = document.createElement('header');
   header.className = 'mobile-app-header';
-  header.innerHTML = `<button class="mobile-menu-toggle" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button><a href="#office" class="mobile-brand" aria-label="返回办公室"><span>知</span>知识星球</a><span class="mobile-page-title">办公室</span>`;
+  header.innerHTML = `<button class="mobile-menu-toggle" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button><a href="#office" class="mobile-brand" aria-label="知乎知识星球，返回办公室">${brandContent}</a><span class="mobile-page-title">办公室</span>`;
   document.body.prepend(header);
   const mobileToggle = header.querySelector('button');
   const backdrop = document.createElement('button');
@@ -114,11 +116,6 @@ export function mountSidebarLayout(container, { searchInput }) {
   return {
     closeMobile,
     setTitle: title => { header.querySelector('.mobile-page-title').textContent = title; },
-    focusSearch: () => {
-      if (phone.matches) openMobile();
-      else if (collapsed) { collapsed = false; sync(); }
-      searchInput.focus();
-    },
     dispose: () => {
       cleanup.abort(); cancelAnimationFrame(focusFrame); restoreInert(); container.inert = false;
       document.body.classList.remove('sidebar-collapsed', 'sidebar-drawer-open');

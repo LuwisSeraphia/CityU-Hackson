@@ -19,5 +19,9 @@ const publicDirectory = fileURLToPath(new URL('../../../public/', import.meta.ur
 await mkdir(publicDirectory, { recursive: true });
 const archive = `${publicDirectory}reading-extension.zip`;
 await rm(archive, { force: true });
-execFileSync('zip', ['-q', '-r', archive, '.'], { cwd: out });
+if (process.platform === 'win32') {
+  execFileSync('tar.exe', ['-a', '-cf', archive, '-C', out, 'manifest.json', 'content.js', 'background.js', 'popup.js', 'popup.html', 'popup.css']);
+} else {
+  execFileSync('zip', ['-q', '-r', archive, '.'], { cwd: out });
+}
 console.log('Generated local installation download: public/reading-extension.zip');

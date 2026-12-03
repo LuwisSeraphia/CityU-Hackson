@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Hackson · 知乎阅读 DOM 诊断",
   "description": "知乎本地 DOM 诊断与 Hackson 侧边栏连接；正文仅在明确读取时传回本地页面。",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minimum_chrome_version": "110",
   "background": {
     "service_worker": "background.js",
@@ -11,7 +11,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.zhihu.com/*"
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/p/*"
       ],
       "js": [
         "content.js"
