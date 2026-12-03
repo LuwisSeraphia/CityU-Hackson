@@ -46,15 +46,29 @@ function retrieveKnowledge(id, query) {
 }
 const readingMemory = new ReadingMemoryStore();
 const knowledgePanel = new KnowledgePanel(knowledge, store.getSnapshot().agents, retrieveKnowledge, notify, readingMemory);
-const workspacePanel = new WorkspacePanel(store, notify);
+const workspacePanel = new WorkspacePanel(store);
 const chatDrawer = new ChatDrawer(store, notify, { knowledgeSearch: query => knowledge.search(query) });
 function navigate(page, readingId) {
-  if (page === 'knowledge' || page === 'zhihu') { chatDrawer.close(); workspacePanel.dialog.close(); store.select(null); knowledgePanel.open(page === 'zhihu' ? 'zhihu' : 'all', readingId); return; }
+  if (page === 'knowledge' || page === 'zhihu' || page === 'reuse' || page === 'alchemy') {
+    chatDrawer.close();
+    workspacePanel.dialog.close();
+    store.select(null);
+    if (page === 'knowledge') {
+      knowledgePanel.open('all');
+    } else {
+      if (readingId || !knowledgePanel.root.open || knowledgePanel.mode !== 'zhihu') {
+        knowledgePanel.open('zhihu', readingId);
+      }
+      knowledgePanel.showLibraryTab(page === 'zhihu' ? 'library' : page);
+    }
+    return;
+  }
   knowledgePanel.root.close();
   if (page === 'chat') { workspacePanel.dialog.close(); chatDrawer.open(); }
   else { chatDrawer.close(); if (page === 'office') workspacePanel.dialog.close(); else workspacePanel.open(page); }
 }
-const sidebar = Sidebar(document.querySelector('#sidebar'), notify, navigate);
+const sidebar = Sidebar(document.querySelector('#sidebar'), navigate);
+knowledgePanel.onLibraryTabChange = tab => sidebar.setActive(tab === 'library' ? 'zhihu' : tab);
 const readingRecovery = new ReadingRecoveryDialog({
   store: readingMemory,
   openArticle(id) {
@@ -66,8 +80,6 @@ const readingRecovery = new ReadingRecoveryDialog({
 knowledgePanel.onReadingRecovery = entry => readingRecovery.openPosition(entry);
 knowledgePanel.onReadingReopened = (entry, article) => readingRecovery.reopen(entry, article);
 knowledgePanel.onReadingStopped = () => readingRecovery.closeArticle();
-workspacePanel.isBackendBusy = () => chatDrawer.controller.busy;
-workspacePanel.onSkill = (agentId, prompt) => { if (chatDrawer.controller.busy) { notify('已有回答正在运行，请等待结束后再提交任务'); return; } knowledgePanel.close(); chatDrawer.startTask(agentId, prompt); sidebar.setActive('chat'); };
 knowledgePanel.onClose = () => { if (!chatDrawer.root.open) sidebar.setActive('office'); };
 workspacePanel.onClose = () => { if (!chatDrawer.root.open && !knowledgePanel.root.open) sidebar.setActive('office'); };
 chatDrawer.onClose = () => { if (!workspacePanel.dialog.open && !knowledgePanel.root.open) sidebar.setActive('office'); };
@@ -86,7 +98,6 @@ const stopHistory = chatDrawer.conversations.subscribe(() => {
     historyList.append(button);
   }
 });
-const scheduleTimer = setInterval(() => workspacePanel.tick(), 1000);
 const statusPanel = new StatusPanel(document.querySelector('#status-panel'), store);
 const agentPanel = new AgentPanel(document.querySelector('#agent-panel'), store, () => {}, (id, message) => {
   if (store.assignTask(id, message)) notify('任务已交代，Agent 开始工作');
@@ -165,6 +176,16 @@ knowledgePanel.onCategoryChange = category => {
 const pauseButton = document.querySelector('#toggle-animation');
 const speedControl = document.querySelector('#animation-speed');
 const walkControl = document.querySelector('#idle-walk');
+const styleButton = document.querySelector('#office-style');
+const styleKey = 'hackson.office.illustrated';
+let illustrated = false;
+try { illustrated = localStorage.getItem(styleKey) === 'true'; } catch { /* Optional preference. */ }
+
+function applyOfficeStyle() {
+  manager.setIllustratedOffice(office, illustrated);
+  container.closest('.office-stage').classList.toggle('is-illustrated', illustrated);
+  styleButton.setAttribute('aria-pressed', String(illustrated));
+}
 labels.hidden = true;
 for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = true;
 const updatePauseButton = () => {
@@ -181,13 +202,13 @@ function playAgentGesture(id, name) {
 function showRenderError(message) {
   const loading = document.querySelector('#scene-loading');
   loading.classList.add('is-error'); loading.hidden = false; loading.textContent = message;
-  labels.hidden = true; pauseButton.disabled = true; speedControl.disabled = true; walkControl.disabled = true;
+  labels.hidden = true; pauseButton.disabled = true; speedControl.disabled = true; walkControl.disabled = true; styleButton.disabled = true;
   document.querySelector('#reset-camera').disabled = true;
   loop?.dispose();
 }
 async function initializeOffice() {
 try {
-  manager = new SceneManager(container, { cameraMode: 'perspective', environment: 'island' });
+  manager = new SceneManager(container, { cameraMode: 'perspective', environment: 'island', curvedHorizon: true });
   const gltf = await loadRiggedModel(progress => {
     if (initializationDisposed) return;
     document.querySelector('#scene-loading').textContent = progress.total
@@ -195,6 +216,7 @@ try {
   });
   if (initializationDisposed) return;
   office = new IslandOfficeScene(manager.scene, definitions, id => store.finishCelebration(id), {
+    terrain: 'island',
     createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf),
   });
   syncWallData(knowledge.getCategoryStats());
@@ -233,8 +255,15 @@ try {
       label.element.style.transform = `translate(-50%, -100%) translate(${label.x}px, ${label.y}px)`;
     }
   }, () => { if (!chatDrawer.root.open && !knowledgePanel.root.open) manager.render(); });
+  if (illustrated && office.layout.type === 'planet-office') applyOfficeStyle();
   manager.render(); document.querySelector('#scene-loading').hidden = true; labels.hidden = false;
   for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = false;
+  styleButton.disabled = office.layout.type !== 'planet-office';
+  styleButton.onclick = () => {
+    illustrated = !illustrated;
+    applyOfficeStyle();
+    try { localStorage.setItem(styleKey, String(illustrated)); } catch { /* Optional preference. */ }
+  };
   updatePauseButton(); loop.start();
   pauseButton.onclick = () => { loop.paused = !loop.paused; updatePauseButton(); };
   speedControl.onchange = event => { loop.speed = Number(event.target.value); };
@@ -246,7 +275,7 @@ try {
   };
   container.addEventListener('render-unavailable', event => showRenderError(event.detail));
 } catch (error) {
-  loop?.dispose(); raycast?.dispose(); office?.dispose(); manager?.dispose(); unsubscribe?.();
+  loop?.dispose(); raycast?.dispose(); manager?.illustration?.dispose(); office?.dispose(); manager?.dispose(); unsubscribe?.();
   showRenderError('无法载入 3D 办公室。请检查模型资源连接及浏览器 WebGL 2 支持后刷新。');
   console.warn('知乎办公室初始化失败:', error.message);
 }
@@ -260,9 +289,7 @@ const keyboard = event => {
 document.addEventListener('keydown', keyboard);
 const openReuseRoute = () => {
   if (location.hash !== knowledgeReuseRoute) return;
-  if (!knowledgePanel.root.open || knowledgePanel.mode !== 'zhihu') navigate('zhihu');
-  sidebar.setActive('zhihu');
-  knowledgePanel.showLibraryTab('reuse');
+  navigate('reuse');
 };
 window.addEventListener('hashchange', openReuseRoute);
 if (location.hash === knowledgeReuseRoute) openReuseRoute();
@@ -271,8 +298,8 @@ if (import.meta.hot) import.meta.hot.dispose(() => {
   initializationDisposed = true;
   clearTimeout(notify.timeout); document.removeEventListener('keydown', keyboard);
   window.removeEventListener('hashchange', openReuseRoute);
-  unsubscribe?.(); loop?.dispose(); raycast?.dispose(); office?.dispose(); manager?.dispose();
+  unsubscribe?.(); loop?.dispose(); raycast?.dispose(); manager?.illustration?.dispose(); office?.dispose(); manager?.dispose();
   stopKnowledgeWall(); wallDock.remove(); readingRecovery.dispose(); knowledgePanel.dispose();
-  clearInterval(scheduleTimer); stopHistory(); workspacePanel.dispose(); chatDrawer.dispose();
+  stopHistory(); workspacePanel.dispose(); chatDrawer.dispose();
   sidebar.dispose(); statusPanel.dispose(); agentPanel.dispose();
 });

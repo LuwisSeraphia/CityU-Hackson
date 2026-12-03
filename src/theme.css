@@ -21,8 +21,8 @@
   accent-color:var(--accent);
 }
 .sidebar,.knowledge-page,.workspace-dialog,.knowledge-detail { background-color:var(--surface); }
-.nav-link.active,.toolbar-trigger[aria-expanded=true],.more-trigger[aria-expanded=true] { background:var(--accent-warm-soft); color:var(--accent-warm); }
-.nav-link.active .icon,.toolbar-trigger:hover>.icon,.toolbar-trigger[aria-expanded=true]>.icon,.toolbar-trigger:hover>span:not(.toolbar-hint),.toolbar-trigger[aria-expanded=true]>span:not(.toolbar-hint) { color:var(--accent-warm); }
+.nav-link.active { background:var(--accent-warm-soft); color:var(--accent-warm); }
+.nav-link.active .icon { color:var(--accent-warm); }
 .connection-dot,.stage-topline i { background:var(--accent); }
 .knowledge-primary,.workspace-primary,.chat-drawer form button,.agent-chat-form button,.build-submit { background:var(--accent); color:#fff; }
 .knowledge-primary:not(:disabled):hover,.workspace-primary:hover,.chat-drawer form button:hover,.agent-chat-form button:hover { background:var(--accent-hover)!important; }
@@ -30,11 +30,6 @@
 .knowledge-modes button[aria-pressed=true] { color:var(--accent); box-shadow:0 2px 8px #38595812; }
 .knowledge-modes { background:var(--accent-soft); }
 .knowledge-categories button[aria-pressed=true] { color:var(--accent); background:var(--accent-soft); border-color:var(--accent-line); }
-.radial-tool-icon { color:var(--accent); background:linear-gradient(145deg,#fff,var(--accent-soft)); border-color:var(--accent-line); }
-.radial-tool:hover .radial-tool-icon,.radial-tool:focus-visible .radial-tool-icon { color:var(--accent-hover); border-color:var(--accent-warm-line); box-shadow:0 8px 24px #38595824; }
-.radial-tool:hover .radial-tool-label,.radial-tool:focus-visible .radial-tool-label { color:var(--accent); box-shadow:0 5px 16px #38595818; }
-.radial-orbit { stroke:var(--accent-warm-line); }
-.radial-center { color:var(--accent-warm); }
 .chat-bubble.user { background:var(--accent-soft); border:1px solid var(--accent-line); }
 button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible { outline-color:var(--accent); }
 .knowledge-toggle input { accent-color:var(--accent); }
@@ -72,3 +67,46 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 /* Thin headings keep body text and compact graph labels readable. */
 .sidebar .brand .brand-name, .mobile-brand { font-weight:450; }
 :is(.workspace-dialog, .chat-drawer, .library-header, .zhihu-reader, .status-panel) :is(h1, h2, h3) { font-weight:450; }
+
+.office-stage:has(.scene-container[data-planet]) .scene-container { background: #4b5f87; }
+.office-stage:has(.scene-container[data-planet]) .stage-topline > span,
+.office-stage:has(.scene-container[data-planet]) .stage-help { color: #eff4fc; }
+.office-stage:has(.scene-container[data-planet]) .stage-topline i { background: #ffdf9b; }
+.office-stage:has(.scene-container[data-planet]) .world-label {
+  border: 1px solid #bfdad480;
+  background: #263552ed;
+  box-shadow: 0 3px 14px #26355255;
+}
+.office-stage:has(.scene-container[data-planet]) .world-label:hover,
+.office-stage:has(.scene-container[data-planet]) .world-label.selected,
+.office-stage:has(.scene-container[data-planet]) .world-label:focus-visible {
+  border-color: #ffdf9b;
+  background: #394d69;
+}
+.office-stage:has(.scene-container[data-planet]) .world-label .label-name { color: #f1f9ff; }
+.office-stage:has(.scene-container[data-planet]) .world-label .label-state { color: #c9e3f7; }
+.office-stage:has(.scene-container[data-planet]) .library-label { border-color: #d5ac648c; }
+.office-stage:has(.scene-container[data-planet]) .library-label .label-name { color: #ffdf9b; }
+
+.scene-controls #office-style[aria-pressed=true] {
+  background: #e0eee5;
+  color: #27463f;
+}
+.office-stage.is-illustrated .scene-container { background: #65c1b9; }
+.office-stage.is-illustrated .stage-topline > span,
+.office-stage.is-illustrated .stage-help { color: #273a37; }
+.office-stage.is-illustrated .stage-topline i { background: #365c4c; }
+.office-stage.is-illustrated .world-label {
+  color: #343c3d;
+  background: #f4ecd9f2;
+  border-color: #343c3d65;
+  box-shadow: 0 2px 6px #343c3d25;
+}
+.office-stage.is-illustrated .world-label:hover,
+.office-stage.is-illustrated .world-label.selected,
+.office-stage.is-illustrated .world-label:focus-visible {
+  background: #f5db9f;
+  border-color: #343c3d;
+}
+.office-stage.is-illustrated .world-label .label-name { color: #343c3d; }
+.office-stage.is-illustrated .world-label .label-state { color: #485955; }

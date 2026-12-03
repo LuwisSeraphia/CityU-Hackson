@@ -13,11 +13,6 @@ const files = {
 export function libraryHome(query) {
   return `<header class="zhihu-web-header library-header">
     <span class="zhihu-web-logo">知乎</span>
-    <nav class="mini-tabs" aria-label="阅读角功能">
-      <button type="button" data-library-tab="library" aria-pressed="true">阅读角</button>
-      <button type="button" data-library-tab="reuse" aria-pressed="false">知识复用</button>
-      <button type="button" data-library-tab="alchemy" aria-pressed="false">知识化学反应</button>
-    </nav>
     <div class="library-header-actions">
       <button type="button" data-library-settings aria-label="网页导入设置" aria-expanded="false" aria-controls="library-web-form">${icon('settings')}</button>
       <button type="button" data-close aria-label="关闭阅读角">×</button>

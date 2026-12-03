@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { islandDrop } from './IslandGround.js';
 
 const surface = color => new THREE.MeshStandardMaterial({ color, roughness: .9, flatShading: true });
 function instances(parent, name, geometry, material, transforms) {
@@ -6,7 +7,7 @@ function instances(parent, name, geometry, material, transforms) {
   mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true;
   const dummy = new THREE.Object3D();
   transforms.forEach(({ position, rotation = [0, 0, 0], scale = [1, 1, 1] }, i) => {
-    dummy.position.set(...position); dummy.rotation.set(...rotation); dummy.scale.set(...scale); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+    const [x, y, z] = position; dummy.position.set(x, y + islandDrop(x, z), z); dummy.rotation.set(...rotation); dummy.scale.set(...scale); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
   });
   mesh.instanceMatrix.needsUpdate = true; parent.add(mesh); return mesh;
 }

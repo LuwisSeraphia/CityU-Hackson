@@ -1,6 +1,17 @@
 import * as THREE from 'three';
 
 export const ISLAND_CENTER_Z = .7;
+export const COASTAL_PLANET_RADIUS = 125;
+
+export function sphereDrop(x, z) {
+  const distanceSquared = x * x + z * z;
+  return -distanceSquared / (COASTAL_PLANET_RADIUS + Math.sqrt(COASTAL_PLANET_RADIUS ** 2 - distanceSquared));
+}
+
+export function islandDrop(x, z) {
+  const coast = Math.hypot(x / 11.8, (z - ISLAND_CENTER_Z) / 11.2);
+  return sphereDrop(x, z) * THREE.MathUtils.smoothstep(coast, .65, .94);
+}
 /** Shared coastline keeps the sand, wet edge, and water animation aligned. */
 export function shoreline(angle, scale = 1) {
   const wobble = 1 + .045 * Math.sin(angle * 3 + .4) + .025 * Math.sin(angle * 5 - .6);
@@ -14,7 +25,7 @@ export function radialSurface(profiles, segments = 112) {
     for (let i = 0; i <= segments; i++) {
       const a = i / segments * Math.PI * 2;
       const point = shoreline(a, radius);
-      positions.push(point.x, y, point.z);
+      positions.push(point.x, y + islandDrop(point.x, point.z), point.z);
       colors.push(tint.r, tint.g, tint.b);
     }
   }

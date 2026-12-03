@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { radialSurface, ISLAND_CENTER_Z } from './IslandGround.js';
+import { radialSurface, ISLAND_CENTER_Z, COASTAL_PLANET_RADIUS } from './IslandGround.js';
 
 /** A single opaque water surface and two lightweight, animated foam ribbons. */
 export class Ocean extends THREE.Group {
   constructor() {
     super(); this.name = 'Turquoise ocean'; this.time = { value: 0 };
-    const geometry = new THREE.PlaneGeometry(180, 180, 96, 96);
-    geometry.rotateX(-Math.PI / 2);
+    const geometry = new THREE.SphereGeometry(COASTAL_PLANET_RADIUS, 144, 112);
     const position = geometry.attributes.position, colors = [];
     const shallow = new THREE.Color('#73d5c7'), deep = new THREE.Color('#2aa7b2');
     for (let i = 0; i < position.count; i++) {
@@ -28,7 +27,7 @@ export class Ocean extends THREE.Group {
     };
     water.customProgramCacheKey = () => 'island-ocean-v1';
     const surface = new THREE.Mesh(geometry, water);
-    surface.name = 'Ocean water'; surface.position.y = -.91; surface.receiveShadow = true;
+    surface.name = 'Ocean water'; surface.position.y = -.91 - COASTAL_PLANET_RADIUS; surface.receiveShadow = true;
     this.add(surface);
     this.foam = [];
     for (const [radius, opacity] of [[.985, .5], [1.06, .21]]) {

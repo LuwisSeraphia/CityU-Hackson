@@ -4,7 +4,7 @@ const STORAGE_KEY = 'hackson.sidebar.collapsed';
 const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 
 /** One navigation state across office, chat, and knowledge views. */
-export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
+export function mountSidebarLayout(container, { searchInput }) {
   const cleanup = new AbortController(), { signal } = cleanup;
   const phone = matchMedia('(max-width:767px)'), compact = matchMedia('(max-width:1023px)');
   let saved = null;
@@ -57,7 +57,7 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
   function closeMobile(restoreFocus = false) {
     if (!mobileOpen) return;
     cancelAnimationFrame(focusFrame);
-    mobileOpen = false; onCloseTools(); sync();
+    mobileOpen = false; sync();
     if (restoreFocus) mobileToggle.focus();
   }
 
@@ -73,7 +73,6 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
   }
 
   toggle.addEventListener('click', () => {
-    onCloseTools();
     if (phone.matches) { closeMobile(true); return; }
     collapsed = !collapsed;
     try { localStorage.setItem(STORAGE_KEY, String(collapsed)); } catch { /* Optional preference. */ }
@@ -102,7 +101,7 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
       // A subsequent explicit toggle becomes a persistent preference.
       try { const stored = localStorage.getItem(STORAGE_KEY); collapsed = stored === null ? compact.matches : stored === 'true'; } catch { collapsed = compact.matches; }
     }
-    onCloseTools(); sync();
+    sync();
   }
   phone.addEventListener('change', onBreakpoint, { signal }); compact.addEventListener('change', onBreakpoint, { signal });
   function syncViewport() {

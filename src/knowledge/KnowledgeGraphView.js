@@ -49,7 +49,7 @@ export function layoutKnowledgeNodes(nodes, documents) {
   return points;
 }
 
-const typeName = { category: 'Shelf', document: 'Entry', tag: 'Tag' };
+const typeName = { category: '分区', document: '资料', tag: '标签' };
 const shortExamples = new Map([
   ['给好奇心留一个位置', '好奇心'], ['星光是一封迟到的信', '星光'],
   ['一片叶子的能量旅行', '光合作用'], ['留白，让设计呼吸', '留白'],
@@ -98,22 +98,22 @@ export class KnowledgeGraphView {
     const visible = docs.slice(page * graphPageSize, (page + 1) * graphPageSize);
     const pages = Math.ceil(docs.length / graphPageSize);
     root.innerHTML = `
-      <section class="knowledge-graph" aria-label="Knowledge graph">
-        <div class="knowledge-graph-viewport" role="group" aria-label="Graph canvas">
+      <section class="knowledge-graph" aria-label="知识图谱">
+        <div class="knowledge-graph-viewport" role="group" aria-label="图谱画布">
           <canvas class="knowledge-graph-lines" aria-hidden="true"></canvas>
           <div class="knowledge-graph-nodes"></div>
           <div class="knowledge-graph-preview" role="tooltip" hidden></div>
         </div>
-        <button type="button" class="atlas-dome-toggle" data-dome aria-pressed="false" title="Double-click the background to switch views">Star dome</button>
-        <div class="knowledge-graph-controls" role="group" aria-label="Graph zoom">
-          <button type="button" aria-label="Zoom out" data-zoom="0.8">−</button>
-          <button type="button" data-reset>Overview</button>
-          <button type="button" aria-label="Zoom in" data-zoom="1.25">＋</button>
+        <button type="button" class="atlas-dome-toggle" data-dome aria-pressed="false" title="双击背景切换视图">星空视图</button>
+        <div class="knowledge-graph-controls" role="group" aria-label="图谱缩放">
+          <button type="button" aria-label="缩小" data-zoom="0.8">−</button>
+          <button type="button" data-reset>总览</button>
+          <button type="button" aria-label="放大" data-zoom="1.25">＋</button>
         </div>
         ${pages > 1 ? `<div class="knowledge-graph-pages">
-          <button type="button" data-page="-1" ${page === 0 ? 'disabled' : ''}>Previous</button>
+          <button type="button" data-page="-1" ${page === 0 ? 'disabled' : ''}>上一页</button>
           <span>${page + 1} / ${pages}</span>
-          <button type="button" data-page="1" ${page + 1 === pages ? 'disabled' : ''}>Next</button>
+          <button type="button" data-page="1" ${page + 1 === pages ? 'disabled' : ''}>下一页</button>
         </div>` : ''}
         <div class="knowledge-graph-focus" hidden></div>
       </section>`;
@@ -231,7 +231,7 @@ export class KnowledgeGraphView {
     this.hovered = node.id;
     const doc = this.documents.get(node.documentId);
     const excerpt = doc?.text?.trim().replace(/\s+/g, ' ').slice(0, 110);
-    const description = excerpt || (doc ? 'Bookmark' : `${this.neighbors.get(node.id).size} connections`);
+    const description = excerpt || (doc ? '网页收藏' : `${this.neighbors.get(node.id).size} 条关联`);
     this.preview.innerHTML = `<small>${typeName[node.type]}</small><strong>${escapeText(node.label)}</strong><p>${escapeText(description)}</p>`;
     this.preview.hidden = false;
     this.paint();
@@ -252,15 +252,15 @@ export class KnowledgeGraphView {
     const scale = Math.min(this.zoomRange().max, Math.max(this.camera.scale, 1.05, this.overviewScale() * 1.8));
     const linked = [...this.neighbors.get(id)];
     this.focus.hidden = false;
-    this.focus.innerHTML = `<header><div><small>${typeName[node.type]}</small><h3>${escapeText(node.label)}</h3></div>${node.documentId ? '<button type="button" class="knowledge-secondary" data-open>Open entry ↗</button>' : node.type === 'tag' ? '<button type="button" class="knowledge-secondary" data-filter>Filter by tag</button>' : ''}<button type="button" data-dismiss aria-label="Close node">×</button></header>
-      <div class="knowledge-graph-neighbors"><span>Connections</span>${linked.map(other => `<button type="button" data-linked="${escapeText(other)}">${escapeText(this.catalogNodes.get(other).label)}</button>`).join('')}</div>`;
+    this.focus.innerHTML = `<header><div><small>${typeName[node.type]}</small><h3>${escapeText(node.label)}</h3></div>${node.documentId ? '<button type="button" class="knowledge-secondary" data-open>打开资料 ↗</button>' : node.type === 'tag' ? '<button type="button" class="knowledge-secondary" data-filter>按标签筛选</button>' : ''}<button type="button" data-dismiss aria-label="关闭节点">×</button></header>
+      <div class="knowledge-graph-neighbors"><span>关联</span>${linked.map(other => `<button type="button" data-linked="${escapeText(other)}">${escapeText(this.catalogNodes.get(other).label)}</button>`).join('')}</div>`;
     const choices = [...this.catalogNodes.values()].filter(n => n.id !== id);
     if (choices.length) {
       const options = choices.map(n => `<option value="${escapeText(n.id)}">${typeName[n.type]} · ${escapeText(n.label)}</option>`).join('');
-      this.focus.insertAdjacentHTML('beforeend', `<details class="atlas-relations"><summary>Edit connections</summary><select aria-label="Target node">${options}</select><button type="button" data-relation></button></details>`);
+      this.focus.insertAdjacentHTML('beforeend', `<details class="atlas-relations"><summary>编辑关联</summary><select aria-label="目标节点">${options}</select><button type="button" data-relation></button></details>`);
       const picker = this.focus.querySelector('select');
       const action = this.focus.querySelector('[data-relation]');
-      const sync = () => { action.textContent = this.neighbors.get(id).has(picker.value) ? 'Disconnect' : 'Connect'; };
+      const sync = () => { action.textContent = this.neighbors.get(id).has(picker.value) ? '取消关联' : '建立关联'; };
       picker.onchange = sync;
       sync();
       action.onclick = () => {
@@ -458,7 +458,7 @@ export class KnowledgeGraphView {
   updateMode() {
     this.viewport.classList.toggle('is-dome', this.dome);
     this.modeButton.setAttribute('aria-pressed', String(this.dome));
-    this.modeButton.textContent = this.dome ? 'Orbit view' : 'Star dome';
+    this.modeButton.textContent = this.dome ? '环绕视图' : '星空视图';
   }
 
   toggleDome() {
@@ -565,7 +565,7 @@ export class KnowledgeGraphView {
     context.setLineDash([]);
     context.shadowBlur = 0;
     context.globalAlpha = 1;
-    context.strokeStyle = '#b5d1bb30';
+    context.strokeStyle = '#a6d3d124';
     context.lineWidth = .7;
     context.beginPath();
     for (const line of [...skyMeridians, ...skyParallels]) {
@@ -580,7 +580,7 @@ export class KnowledgeGraphView {
       }
     }
     context.stroke();
-    context.fillStyle = '#e2d7ad88';
+    context.fillStyle = '#ffedbdab';
     for (const star of stars) {
       const p = this.project(star);
       if (!p.behind) context.fillRect(p.x, p.y, 1.2, 1.2);

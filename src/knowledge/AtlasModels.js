@@ -7,8 +7,8 @@ function model() {
   renderer.setPrecision(2);
   const svg = renderer.domElement;
   svg.setAttribute('aria-hidden', 'true');
-  scene.add(new THREE.AmbientLight(0xffefce, 1.1));
-  const light = new THREE.DirectionalLight(0xffe3a3, 1.2);
+  scene.add(new THREE.AmbientLight(0xfff5e4, 1.1));
+  const light = new THREE.DirectionalLight(0xfff4dc, 1.2);
   light.position.set(-4, 8, 5);
   scene.add(light);
   function mesh(geometry, color, x, y, z, opacity = 1) {
@@ -31,7 +31,7 @@ function model() {
 export function mountWritingDesk(host, openEditor) {
   const stage = document.createElement('div');
   stage.className = 'atlas-desk-stage';
-  for (const [action, label] of [['categories', 'Manage shelves'], ['new', 'New entry']]) {
+  for (const [action, label] of [['categories', '管理分区'], ['new', '新建资料']]) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'atlas-desk-object';
@@ -56,10 +56,10 @@ export function mountCrystalCabinet(host) {
   const camera = new THREE.OrthographicCamera(-5.3, 5.3, 1.6, -1.6, .1, 50);
   camera.position.set(.9, 1.65, 12);
   camera.lookAt(0, 0, 0);
-  for (const x of [-5.02, 5.02]) box(.12, 3.4, 1.02, 0xa77b41, x, 0, 0, .67);
-  box(10.16, .20, 1.30, 0xd4a456, 0, -1.26, .08, .62);
-  box(10.16, .034, .04, 0xffdea2, 0, -1.18, .74, .92);
-  box(10.0, 3.24, .055, 0x806c48, 0, .08, -.62, .11);
+  for (const x of [-5.02, 5.02]) box(.12, 3.4, 1.02, 0xb29773, x, 0, 0, .92);
+  box(10.16, .20, 1.30, 0xd3bc99, 0, -1.26, .08, .94);
+  box(10.16, .034, .04, 0xf4e7cf, 0, -1.18, .74, .92);
+  box(10.0, 3.24, .055, 0xac9271, 0, .08, -.62, .12);
   draw(camera, 900, 260);
   svg.setAttribute('preserveAspectRatio', 'none');
   // Tile the same model for wrapped rows so every line of books has a shelf.

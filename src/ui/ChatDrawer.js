@@ -64,7 +64,6 @@ export class ChatDrawer {
     }
   }
   newConversation(agentId = 'browser', draft = '') { const session = this.conversations.create(agentId); session.draft = draft; this.conversations.save(); this.openActive(); }
-  startTask(agentId, prompt) { this.newConversation(agentId, prompt); this.root.querySelector('form').requestSubmit(); }
   open(id) {
     if (id) { if (!this.conversations.select(id)) return; }
     else this.conversations.create();

@@ -4,12 +4,24 @@ import { IslandGround } from './Island/IslandGround.js';
 import { Beach } from './Island/Beach.js';
 import { Ocean } from './Island/Ocean.js';
 import { Decorations } from './Island/Decorations.js';
+import { createPlanetGround, createPlanetLandscape } from './Island/Planet.js';
 import { OfficeBuilding } from './Office/OfficeBuilding.js';
 
 /** Add an island around the existing Office API; chat/state remain outside Three.js. */
 export class IslandOfficeScene extends Office {
   constructor(scene, definitions, onCelebrationEnd, options = {}) {
-    super(scene, definitions, onCelebrationEnd, { createLibrary: () => new KnowledgeWall(), coffeePosition: [-4.4, 0, 3.5], plantPosition: [-4.4, 5.4], ...options });
+    const { terrain = 'island', ...officeOptions } = options;
+    super(scene, definitions, onCelebrationEnd, { createLibrary: () => new KnowledgeWall(), coffeePosition: [-4.4, 0, 3.5], plantPosition: [-4.4, 5.4], ...officeOptions });
+    if (terrain === 'planet') {
+      this.group.name = 'Hackson Planet Office';
+      this.ground = createPlanetGround();
+      this.building = new OfficeBuilding({ planet: true });
+      this.group.add(this.ground, createPlanetLandscape(), this.building);
+      this.layout = Object.freeze({
+        version: 2, type: 'planet-office', office: { minX: -5.7, maxX: 5.7, minZ: -5.5, maxZ: 6.9, floorY: 0 },
+      });
+      return;
+    }
     this.group.name = 'Hackson Island Office';
     this.ground = new IslandGround();
     this.beach = new Beach();
@@ -25,7 +37,7 @@ export class IslandOfficeScene extends Office {
   }
 
   update(delta) {
-    super.update(delta); this.ocean.update(delta);
+    super.update(delta); this.ocean?.update(delta);
   }
 
   getSceneDescription() {
