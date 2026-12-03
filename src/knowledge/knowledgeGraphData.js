@@ -28,8 +28,11 @@ export function graphRequest(page, matches) {
   };
 }
 
-export function localKnowledgeGraph({ documents, shared_tags }) {
-  const nodes = new Map();
+export function localKnowledgeGraph({ documents, shared_tags }, categories = new Map()) {
+  const nodes = new Map(Array.from(categories, ([category, label]) => {
+    const id = 'category:' + category;
+    return [id, { id, type: 'category', label, category }];
+  }));
   const edges = [];
   const tagged = new Map();
   const shared = new Set(shared_tags);
@@ -37,7 +40,7 @@ export function localKnowledgeGraph({ documents, shared_tags }) {
     const category = doc.category.trim() || '待整理';
     const group = 'category:' + category;
     const id = 'document:' + doc.id;
-    nodes.set(group, { id: group, type: 'category', label: category, category });
+    nodes.set(group, { id: group, type: 'category', label: categories.get(category) ?? category, category });
     nodes.set(id, { id, type: 'document', label: doc.title, category, documentId: doc.id });
     edges.push({ from: group, to: id, type: 'category' });
     for (const [key, label] of labels(doc.tags)) {

@@ -21,13 +21,16 @@ body .knowledge-page.knowledge-atlas {
   font-weight: 350;
 }
 .knowledge-atlas::before,
-.knowledge-atlas::after {
+.knowledge-atlas::after,
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))::before,
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))::after {
   content: '';
   position: absolute;
   pointer-events: none;
   z-index: -1;
 }
-.knowledge-atlas::before {
+.knowledge-atlas::before,
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))::before {
   inset: -10%;
   background:
     radial-gradient(ellipse at 29% 73%, #4c77732a, transparent 53%),
@@ -36,7 +39,8 @@ body .knowledge-page.knowledge-atlas {
   filter: blur(25px);
   animation: atlas-current 19s ease-in-out infinite alternate;
 }
-.knowledge-atlas::after {
+.knowledge-atlas::after,
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))::after {
   inset: -7% -6%;
   z-index: -2;
   background:
@@ -303,7 +307,11 @@ body .knowledge-page.knowledge-atlas {
   12% { opacity: .58; }
   51%, 100% { scale: 2.25; opacity: 0; }
 }
+.knowledge-graph-node[data-type="category"][aria-current="true"] i { outline:1px solid #ffdf9b9c; outline-offset:4px; }
 .knowledge-graph-node[data-type="category"] span { top: 33px; color: #ffdf9b; font-weight: 350; letter-spacing: .09em; }
+.knowledge-graph-node.is-label-above span { top:auto; bottom:29px; }
+.knowledge-graph-node.is-label-above[data-type="category"] span { bottom:33px; }
+.knowledge-graph-node.is-label-hidden:not(:focus-visible) span { visibility:hidden; }
 .knowledge-graph-node[data-type="tag"] { --node-size: 6.5px; }
 .knowledge-graph-node[data-type="tag"] span { color: #e2c48e; }
 
@@ -392,6 +400,13 @@ body .knowledge-page.knowledge-atlas {
   font-size: 11px;
 }
 .knowledge-graph-focus { right: var(--atlas-gutter); top: 24%; width: min(255px, 32%); padding: 14px; max-height: 47%; overflow: auto; }
+.knowledge-graph-category-action {
+  position:absolute; z-index:4; padding:7px 10px; border-radius:8px;
+  border:1px solid #b98166; background:#251d1b; color:#ffe2ca; font-size:12px;
+  white-space:nowrap; box-shadow:0 4px 16px #0007;
+}
+.knowledge-graph-category-action:hover { background:#482d25; }
+.knowledge-graph-category-action[hidden] { display:none; }
 .knowledge-graph-focus header { display: grid; gap: 10px; }
 .knowledge-graph-focus h3 { margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
 .knowledge-graph-focus .knowledge-secondary { justify-self: start; white-space: normal; }
@@ -659,19 +674,16 @@ body .knowledge-page.knowledge-atlas {
 }
 .knowledge-graph-focus header { padding-right: 18px; }
 @media (prefers-reduced-motion: reduce) {
-  .knowledge-atlas::before, .knowledge-atlas::after, .knowledge-atlas *, .knowledge-atlas *::before, .knowledge-atlas *::after { animation: none !important; transition: none !important; }
+  .knowledge-atlas::before, .knowledge-atlas::after, .knowledge-atlas *, .knowledge-atlas *::before, .knowledge-atlas *::after,
+  .app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))::before, .app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))::after { animation: none !important; transition: none !important; }
 }
 
-.atlas-dome-toggle {
-  position:absolute; bottom:22px; left:var(--atlas-gutter); z-index:3; padding:7px 12px;
-  border:1px solid #cea75c70; border-radius:5px; color:#e8d4ab; background:#122122de; font-size:11px;
+.knowledge-graph-viewport.is-dome,
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]) > .zhihu-planet-workspace[data-planet-dome="true"]) {
+  background:var(--night-sky);
 }
-.knowledge-graph-viewport.is-dome {
-  background:
-    radial-gradient(ellipse at 50% 94%, #3b6c7270, transparent 61%),
-    linear-gradient(180deg, #101e32, #183445 56%, #214e57);
-}
-.knowledge-graph-viewport.is-dome::before {
+.knowledge-graph-viewport.is-dome::before,
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]) > .zhihu-planet-workspace[data-planet-dome="true"])::after {
   content: '';
   position: absolute;
   inset: 88% -32% -68%;
@@ -682,11 +694,10 @@ body .knowledge-page.knowledge-atlas {
   box-shadow: 0 -1px #9acfcf66, 0 -10px 34px #8ad9da1a;
   pointer-events: none;
 }
-.atlas-dome-toggle[aria-pressed="true"] {
-  border-color: #98c6c18c;
-  color: #fff0c9;
-  background: #243f49;
-}
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]) > .zhihu-planet-workspace[data-planet-dome="true"])::before { content:none; }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]) > .zhihu-planet-workspace[data-planet-dome="true"])::after { animation:none; filter:none; }
+.zhihu-planet-workspace .knowledge-graph-viewport.is-dome { background:none; }
+.zhihu-planet-workspace .knowledge-graph-viewport.is-dome::before { content:none; }
 .atlas-relations { margin-top:10px; border-top:1px solid #b599644c; padding-top:8px; font-size:12px; }
 .atlas-relations summary { cursor:pointer; color:#f2dba4; }
 .atlas-relations select { display:block; width:100%; margin:8px 0; color:#f6ecd4; background:#223132; border:1px solid #a38b5d; }
@@ -791,22 +802,77 @@ body .knowledge-page.knowledge-atlas[data-atlas-mode="library"] {
   box-shadow: 0 8px 24px #345b6329;
 }
 
+body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) { background:#070f11; }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) { position:relative; isolation:isolate; overflow:clip; background-color:#070f11; }
+body .app-shell > .knowledge-page.knowledge-atlas[data-atlas-mode="graph"] { background:none; }
+.knowledge-atlas[data-atlas-mode="graph"]::before,
+.knowledge-atlas[data-atlas-mode="graph"]::after { content:none; }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) > .sidebar,
+body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) > .mobile-app-header {
+  --line:#d1b17b3d;
+  --accent:#ffdf9b;
+  --accent-soft:#b9915729;
+  background:#344d597d;
+  color:var(--ink);
+  border-color:var(--line);
+  backdrop-filter:blur(10px);
+}
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) > .sidebar { background:linear-gradient(180deg,#203444a8,#375761c9); box-shadow:0 8px 28px #030c1266; }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .sidebar :is(.nav-link, .account-button, .notification-button) { color:var(--ink); }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .sidebar :is(.nav-caption, .account-button .icon) { color:var(--muted); }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .sidebar :is(.brand, .nav-link):hover,
+body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .mobile-brand:hover { background:var(--accent-soft); }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .sidebar :is(.nav-link.active, .nav-link.active .icon) { color:var(--accent); }
+.app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .sidebar .nav-link.active { background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--line); }
+body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .mobile-app-header {
+  background:var(--night-rail);
+}
+body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) .mobile-app-header :is(.mobile-page-title, .mobile-menu-toggle) { color:var(--ink); }
+@media (max-width:767px) {
+  .app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) > .sidebar { background:var(--night-sidebar); }
+  .sidebar-drawer-open .app-shell:has(> .knowledge-atlas[data-atlas-mode="graph"]:not([hidden])) { z-index:46; }
+}
+
+.zhihu-planet-workspace {
+  container-type:inline-size; height:100%; display:grid; grid-template-rows:auto minmax(0,1fr);
+  gap:clamp(10px,2vh,20px); padding:clamp(15px,4vh,44px) var(--atlas-gutter) clamp(14px,3vh,30px);
+}
+.knowledge-atlas .zhihu-planet-workspace > .atlas-header {
+  position:relative; inset:auto; align-items:center;
+}
 .zhihu-planet-actions { flex-wrap:wrap; }
+.zhihu-planet-views { display:flex; gap:3px; padding:2px; border:1px solid var(--atlas-line); border-radius:10px; }
+.knowledge-atlas .zhihu-planet-views [data-planet-view] { border-color:transparent; background:transparent; white-space:nowrap; }
+.knowledge-atlas .zhihu-planet-views [data-planet-view]:is(:hover,[aria-pressed="true"]) { background:#23322e; }
+.knowledge-atlas .zhihu-planet-views [data-planet-view][aria-pressed="true"] { border-color:var(--atlas-line); color:#ffe6ae; }
+.zhihu-planet-feed-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
+.zhihu-planet-feed-actions [hidden] { display:none; }
+.zhihu-planet-actions :is([data-planet-list][aria-expanded="true"],[aria-pressed="true"]) { background:#21312e; }
+.planet-list-narrow,.planet-map-narrow { display:none; }
+.zhihu-planet-layout { display:grid; grid-template-columns:minmax(0,1fr); min-height:0; }
+.zhihu-planet-layout[hidden] { display:none; }
+.zhihu-planet-layout.has-feed { grid-template-columns:minmax(0,1fr) clamp(245px,34cqw,385px); gap:clamp(12px,1.8cqw,24px); }
+.zhihu-planet-graph {
+  position:relative; min-width:0; min-height:0; overflow:hidden; border-radius:12px;
+  --atlas-gutter:12px;
+}
+.zhihu-planet-graph .knowledge-graph-controls { bottom:12px; }
+.zhihu-planet-graph .knowledge-graph-pages { bottom:60px; }
 .knowledge-atlas .zhihu-planet-actions button,.zhihu-planet-feed button {
   padding:7px 10px; border:1px solid var(--atlas-line); border-radius:8px; background:var(--atlas-glass); color:var(--atlas-gold);
 }
 .zhihu-planet-feed {
-  z-index:3; position:absolute; inset:clamp(85px,14vh,112px) var(--atlas-gutter) auto auto;
-  width:min(340px,calc(100% - 2 * var(--atlas-gutter))); max-height:65%; display:flex; flex-direction:column;
-  padding:12px; border:1px solid var(--atlas-line); border-radius:13px; background:var(--atlas-glass); box-shadow:0 8px 30px #070e13a0;
+  min-width:0; min-height:0; display:flex; flex-direction:column;
+  padding:12px; border:1px solid var(--atlas-line); border-radius:13px; background:var(--atlas-glass); box-shadow:0 8px 30px #070e1355;
 }
+.zhihu-planet-feed[hidden] { display:none; }
 .zhihu-planet-feed form,.zhihu-planet-feed-heading { display:flex; align-items:center; gap:7px; }
 .zhihu-planet-feed form input { flex:1; min-width:0; border:1px solid var(--atlas-line); border-radius:8px; background:#192b31; color:var(--atlas-text); padding:7px 8px; }
 .zhihu-planet-feed button { flex:none; font-size:12px; }
 .zhihu-planet-feed-heading { justify-content:space-between; margin-top:10px; }
 .zhihu-planet-feed-heading h2 { font-size:16px; }
 .zhihu-planet-feed [data-planet-status] { margin:6px 0; color:var(--atlas-muted); font-size:12px; }
-.zhihu-planet-feed ol { margin:0; padding:0; overflow:auto; scrollbar-width:thin; list-style:none; }
+.zhihu-planet-feed ol { flex:1; min-height:0; margin:0; padding:0; overflow:auto; scrollbar-width:none; overscroll-behavior:contain; list-style:none; }
 .zhihu-planet-feed li { padding:9px 3px; border-top:1px solid var(--atlas-line); }
 .zhihu-planet-feed .zhihu-planet-item-title {
   display:block; width:100%; padding:0; border:0; background:transparent; color:var(--atlas-text); font-size:13px; line-height:1.55; text-align:start; overflow-wrap:anywhere;
@@ -815,4 +881,65 @@ body .knowledge-page.knowledge-atlas[data-atlas-mode="library"] {
 .zhihu-planet-feed .zhihu-planet-item-title:hover,.zhihu-planet-original { color:var(--atlas-gold); }
 .zhihu-planet-original { display:inline-block; margin-top:4px; font-size:11px; }
 .zhihu-planet-feed li p,.zhihu-planet-feed li small { display:block; margin:4px 0 0; color:var(--atlas-muted); font-size:12px; line-height:1.55; }
-@media(max-width:680px) { .zhihu-planet-feed { max-height:52%; } }
+.zhihu-planet-feed li.is-selected { background:#d5ac641e; box-shadow:inset 2px 0 var(--atlas-gold); padding-inline-start:8px; }
+.world-news-globe { background:radial-gradient(ellipse at center,#40707c20,transparent 69%); }
+.world-news-globe canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+.world-news-globe canvas:active { cursor:grabbing; }
+.world-news-globe canvas:focus-visible { outline-offset:-4px; }
+.world-news-marker {
+  position:absolute; translate:-50% -50%; z-index:2; width:24px; height:24px;
+  display:grid; place-items:center; border-radius:50%; color:var(--atlas-gold);
+}
+.world-news-marker[hidden] { display:none; }
+.world-news-marker::before {
+  content:''; width:8px; height:8px; border-radius:50%; background:#ffdf9b; box-shadow:0 0 12px #ffce77;
+}
+.world-news-marker:is([aria-pressed="true"],:hover)::before { outline:1px solid #ffe0a39c; outline-offset:4px; }
+.world-news-marker span {
+  position:absolute; top:100%; white-space:nowrap; background:#14272be6;
+  border-radius:6px; padding:2px 5px; font-size:11px; line-height:1.4;
+}
+.world-news-marker-layer { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.world-news-star {
+  position:absolute; translate:-50% -50%; display:grid; place-items:center;
+  width:16px; height:16px; border-radius:50%; pointer-events:auto;
+}
+.world-news-star[hidden] { display:none; }
+.world-news-star::before {
+  content:''; width:4px; height:4px; border-radius:50%; background:#fbe3a6;
+  box-shadow:0 0 6px #ffcf7999;
+}
+.world-news-star.is-active-region::before { width:5px; height:5px; box-shadow:0 0 8px #ffbe58de; }
+.world-news-star:is(:hover,:focus-visible,[aria-pressed="true"]) { z-index:1; }
+.world-news-star:is(:hover,:focus-visible,[aria-pressed="true"])::before { outline:1px solid #ffe5a8; outline-offset:3px; }
+.world-news-tooltip {
+  position:absolute; z-index:3; width:max-content; max-width:min(260px,calc(100% - 16px));
+  padding:7px 9px; border:1px solid var(--atlas-line); border-radius:8px;
+  background:var(--atlas-glass); color:var(--atlas-text); font-size:12px; line-height:1.4;
+  overflow-wrap:anywhere; pointer-events:none;
+}
+.world-news-feed li[aria-current="true"] { border-radius:5px; background:#d5ac641e; box-shadow:inset 2px 0 var(--atlas-gold); padding-inline-start:8px; }
+.world-news-attribution { position:absolute; inset:auto auto 12px 12px; color:var(--atlas-muted); font-size:10px; pointer-events:none; }
+.world-news-feed .zhihu-planet-feed-heading { margin-top:0; }
+.world-news-regions { display:flex; flex-wrap:wrap; gap:5px; margin:9px 0; }
+.world-news-feed .world-news-regions button { padding:4px 7px; }
+.world-news-regions button[aria-pressed="true"] { background:#30413a; border-color:var(--atlas-gold); }
+.world-news-feed [data-news-status] { margin:6px 0; color:var(--atlas-muted); font-size:12px; }
+.world-news-article { color:var(--atlas-text); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.world-news-article:is(:hover,:focus-visible) { color:var(--atlas-gold); }
+.world-news-article span,.world-news-feed time { color:var(--atlas-muted); font-size:11px; }
+.world-news-feed time { display:block; margin-top:4px; }
+@container (max-width:720px) {
+  .zhihu-planet-layout.has-feed { grid-template-columns:minmax(0,1fr); gap:0; }
+  .zhihu-planet-layout.has-feed .zhihu-planet-graph { display:none; }
+  .planet-list-wide { display:none; }
+  [data-planet-list][aria-expanded="false"] .planet-list-narrow,
+  [data-planet-list][aria-expanded="true"] .planet-map-narrow { display:inline; }
+}
+@container (max-width:410px) {
+  .knowledge-atlas .zhihu-planet-workspace > .atlas-header { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .zhihu-planet-actions { grid-area:2 / 1; justify-content:flex-start; }
+  .zhihu-planet-actions button { font-size:12px; }
+  .zhihu-planet-views { flex:none; }
+  .zhihu-planet-actions [data-close] { margin-inline-start:auto; }
+}

@@ -1,18 +1,18 @@
-/* White surfaces with teal actions and gold selection accents. */
+/* Night surfaces with soft white text and muted gold selection. */
 :root {
   --font-ui:'Avenir Next','PingFang SC','Noto Sans CJK SC','Segoe UI',system-ui,sans-serif;
-  --accent:#233f40;
-  --accent-hover:#172c2e;
-  --accent-soft:#ecf3ef;
-  --accent-line:#c9dcd4;
-  --accent-warm:#805d30;
-  --accent-warm-soft:#fff3d7;
-  --accent-warm-line:#e7bb70;
-  --surface:#fff;
-  --page:#f8faf8;
-  --ink:#263b3c;
-  --muted:#586d6b;
-  --line:#e1e9e4;
+  --accent:#cbd0d1;
+  --accent-hover:#dce0e0;
+  --accent-soft:#e2ba8130;
+  --accent-line:#c5a77e82;
+  --accent-warm:#dfd0b5;
+  --accent-warm-soft:#edbb682b;
+  --accent-warm-line:#b69765;
+  --surface:#152936;
+  --page:#101e32;
+  --ink:#dedfdf;
+  --muted:#b8bfc1;
+  --line:#aac8d047;
   --green:var(--accent);
   font-family:var(--font-ui);
   font-weight:350;
@@ -88,10 +88,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 .office-stage:has(.scene-container[data-planet]) .library-label { border-color: #d5ac648c; }
 .office-stage:has(.scene-container[data-planet]) .library-label .label-name { color: #ffdf9b; }
 
-.scene-controls #office-style[aria-pressed=true] {
-  background: #e0eee5;
-  color: #27463f;
-}
 .office-stage.is-illustrated .scene-container { background: #65c1b9; }
 .office-stage.is-illustrated .stage-topline > span,
 .office-stage.is-illustrated .stage-help { color: #273a37; }

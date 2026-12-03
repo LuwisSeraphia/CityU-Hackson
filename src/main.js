@@ -3,6 +3,7 @@ import './theme.css';
 import './responsive.css';
 import './knowledge/miniMeWorkflow.css';
 import './knowledge/knowledgeGraph.css';
+import './starfield.css';
 import * as THREE from 'three';
 import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels, KNOWLEDGE_ZONES } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
@@ -33,7 +34,7 @@ function retrieveKnowledge(id, query) {
   if (!hits.length) { notify('未找到相关片段，请先添加资料或调整问题'); return null; }
   store.assignTask(id, query);
   chatDrawer.close(); workspacePanel.dialog.close(); store.select(null);
-  if (loop) { loop.paused = false; updatePauseButton(); }
+  if (loop) loop.paused = false;
   const started = office.retrieve(id, () => {
     notify('伙伴已取书回到工位，可查看检索来源');
     knowledgePanel.showResults(hits);
@@ -45,7 +46,7 @@ function retrieveKnowledge(id, query) {
 }
 const readingMemory = new ReadingMemoryStore();
 const knowledgePanel = new KnowledgePanel(knowledge, store.getSnapshot().agents, retrieveKnowledge, notify, readingMemory);
-const workspacePanel = new WorkspacePanel(store);
+const workspacePanel = new WorkspacePanel(store, () => loop);
 const chatDrawer = new ChatDrawer(store, notify, { knowledgeSearch: query => knowledge.search(query) });
 function navigate(page, readingId) {
   const graph = page === 'planet';
@@ -146,10 +147,6 @@ knowledgePanel.onCategoryChange = category => {
   office?.library.selectCategory(category);
   wallButtons.forEach((button, name) => button.setAttribute('aria-pressed', String(category === name)));
 };
-const pauseButton = document.querySelector('#toggle-animation');
-const speedControl = document.querySelector('#animation-speed');
-const walkControl = document.querySelector('#idle-walk');
-const styleButton = document.querySelector('#office-style');
 const styleKey = 'hackson.office.illustrated';
 let illustrated = false;
 try { illustrated = localStorage.getItem(styleKey) === 'true'; } catch { /* Optional preference. */ }
@@ -157,31 +154,23 @@ try { illustrated = localStorage.getItem(styleKey) === 'true'; } catch { /* Opti
 function applyOfficeStyle() {
   manager.setIllustratedOffice(office, illustrated);
   container.closest('.office-stage').classList.toggle('is-illustrated', illustrated);
-  styleButton.setAttribute('aria-pressed', String(illustrated));
 }
 labels.hidden = true;
-for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = true;
-const updatePauseButton = () => {
-  if (!loop) return;
-  pauseButton.innerHTML = loop.paused ? '▶ <span>播放动画</span>' : 'Ⅱ <span>暂停动画</span>';
-  pauseButton.setAttribute('aria-pressed', String(loop.paused));
-};
 function playAgentGesture(id, name) {
   const actor = office?.agents.get(id);
   if (!actor) { notify('办公室还在加载，请稍后再试'); return; }
   if (!actor.playGesture(name)) { notify('伙伴正在取书，请等它回到工位后再播放动作'); return; }
-  if (loop) { loop.paused = false; updatePauseButton(); }
+  if (loop) loop.paused = false;
 }
 function showRenderError(message) {
   const loading = document.querySelector('#scene-loading');
   loading.classList.add('is-error'); loading.hidden = false; loading.textContent = message;
-  labels.hidden = true; pauseButton.disabled = true; speedControl.disabled = true; walkControl.disabled = true; styleButton.disabled = true;
-  document.querySelector('#reset-camera').disabled = true;
+  labels.hidden = true;
   loop?.dispose();
 }
 async function initializeOffice() {
 try {
-  manager = new SceneManager(container, { cameraMode: 'perspective', environment: 'island', curvedHorizon: true });
+  manager = new SceneManager(container, { cameraMode: 'perspective', environment: 'island', curvedHorizon: true, transparentSky: true, fogColor: '#193545' });
   const gltf = await loadRiggedModel(progress => {
     if (initializationDisposed) return;
     document.querySelector('#scene-loading').textContent = progress.total
@@ -190,10 +179,10 @@ try {
   if (initializationDisposed) return;
   office = new IslandOfficeScene(manager.scene, definitions, id => store.finishCelebration(id), {
     terrain: 'island',
+    nightWater: true,
     createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf),
   });
   syncWallData(knowledge.getCategoryStats());
-  office.walkController.enabled = walkControl.checked;
   raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, id => { store.select(id); if (id) office.agents.get(id)?.playGesture('Nod'); }, {
     interactionRoots: office.library.interactionRoots,
     onInteract: target => { if (target.kind === 'knowledge') openWallCategory(target.categoryId); },
@@ -230,22 +219,7 @@ try {
   }, () => { if (!chatDrawer.root.open && !knowledgePanel.root.open) manager.render(); });
   if (illustrated && office.layout.type === 'planet-office') applyOfficeStyle();
   manager.render(); document.querySelector('#scene-loading').hidden = true; labels.hidden = false;
-  for (const control of [pauseButton, speedControl, walkControl, document.querySelector('#reset-camera')]) control.disabled = false;
-  styleButton.disabled = office.layout.type !== 'planet-office';
-  styleButton.onclick = () => {
-    illustrated = !illustrated;
-    applyOfficeStyle();
-    try { localStorage.setItem(styleKey, String(illustrated)); } catch { /* Optional preference. */ }
-  };
-  updatePauseButton(); loop.start();
-  pauseButton.onclick = () => { loop.paused = !loop.paused; updatePauseButton(); };
-  speedControl.onchange = event => { loop.speed = Number(event.target.value); };
-  walkControl.onchange = () => { office.walkController.enabled = walkControl.checked; };
-  document.querySelector('#reset-camera').onclick = () => {
-    manager.controls.reset();
-    loop.paused = false; loop.speed = 1; speedControl.value = '1'; updatePauseButton();
-    notify('已重置视角及动画设置');
-  };
+  loop.start();
   container.addEventListener('render-unavailable', event => showRenderError(event.detail));
 } catch (error) {
   loop?.dispose(); raycast?.dispose(); manager?.illustration?.dispose(); office?.dispose(); manager?.dispose(); unsubscribe?.();

@@ -3,8 +3,6 @@ screenshoots/
 dist/
 .DS_Store
 *.log
-.env
-.env.*
 .aws/
 .codex/
 .agents/

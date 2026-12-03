@@ -39,6 +39,16 @@ npm run dev
 npm run dev -- --port 3000
 ```
 
+## 知乎开放平台配置
+
+知识星球的知乎热榜和站内搜索使用仓库自带的服务端代理。前端分别请求 `/api/zhihu/hot` 和 `/api/zhihu/search?q=关键词`，代理在 `scripts/localZhihuApi.mjs` 中，由 `vite.config.js` 加载。
+
+1. 如果还没有 `apps/api/.env`，将 `apps/api/.env.example` 复制为 `apps/api/.env`。
+2. 在 `apps/api/.env` 中填写 `ZHIHU_ACCESS_SECRET`。已有配置的用户可以保留原文件。也可以在启动服务的进程环境中设置同名变量。
+3. 重启 `npm run dev`，打开「知识星球」，刷新热榜或搜索一个关键词。构建后也可用 `npm run preview -- --host 127.0.0.1` 在本机验证。
+
+上传 GitHub 时，提交 `apps/api/.env.example`、`vite.config.js` 和 `scripts/localZhihuApi.mjs`。模板里的密钥字段保持为空，实际 `.env` 已由 Git 忽略。部署时在服务端环境中设置密钥，避免使用会暴露给浏览器的 `VITE_` 前缀。纯静态托管（例如 GitHub Pages）需要另有服务端处理这两个接口。
+
 ## 构建与检查
 
 ```bash

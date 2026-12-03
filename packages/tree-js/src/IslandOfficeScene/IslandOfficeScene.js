@@ -1,6 +1,6 @@
 import { KnowledgeWall } from '../world/KnowledgeWall.js';
 import { Office } from '../world/Office.js';
-import { IslandGround } from './Island/IslandGround.js';
+import { IslandGround, ISLAND_CENTER_Z, ISLAND_RADIUS_X, ISLAND_RADIUS_Z } from './Island/IslandGround.js';
 import { Beach } from './Island/Beach.js';
 import { Ocean } from './Island/Ocean.js';
 import { Decorations } from './Island/Decorations.js';
@@ -10,7 +10,7 @@ import { OfficeBuilding } from './Office/OfficeBuilding.js';
 /** Add an island around the existing Office API; chat/state remain outside Three.js. */
 export class IslandOfficeScene extends Office {
   constructor(scene, definitions, onCelebrationEnd, options = {}) {
-    const { terrain = 'island', ...officeOptions } = options;
+    const { terrain = 'island', nightWater, ...officeOptions } = options;
     super(scene, definitions, onCelebrationEnd, { createLibrary: () => new KnowledgeWall(), coffeePosition: [-4.4, 0, 3.5], plantPosition: [-4.4, 5.4], ...officeOptions });
     if (terrain === 'planet') {
       this.group.name = 'Hackson Planet Office';
@@ -25,14 +25,14 @@ export class IslandOfficeScene extends Office {
     this.group.name = 'Hackson Island Office';
     this.ground = new IslandGround();
     this.beach = new Beach();
-    this.ocean = new Ocean();
+    this.ocean = new Ocean({ night: nightWater });
     this.decorations = new Decorations();
     this.building = new OfficeBuilding();
     this.group.add(this.ocean, this.ground, this.beach, this.decorations, this.building);
     // Data-only interface for a future collider/MCP adapter. No physics engine starts here.
     this.layout = Object.freeze({
       version: 2, type: 'island-office', office: { minX: -5.7, maxX: 5.7, minZ: -5.5, maxZ: 6.9, floorY: 0 },
-      coast: { radiusX: 11.8, radiusZ: 11.2, centerZ: .7 }, oceanY: -.91,
+      coast: { radiusX: ISLAND_RADIUS_X, radiusZ: ISLAND_RADIUS_Z, centerZ: ISLAND_CENTER_Z }, oceanY: -.91,
     });
   }
 

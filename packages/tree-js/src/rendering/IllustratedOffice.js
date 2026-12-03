@@ -22,7 +22,7 @@ export class IllustratedOffice {
     this.enabled = enabled;
     const { manager, office } = this;
     if (this.sky) this.sky.visible = !enabled;
-    manager.scene.background = enabled ? new THREE.Color(illustrationPalette.sky) : this.background;
+    manager.scene.background = enabled && this.background ? new THREE.Color(illustrationPalette.sky) : this.background;
     manager.renderer.toneMapping = enabled ? THREE.NeutralToneMapping : this.toneMapping;
     manager.renderer.toneMappingExposure = enabled ? 1 : this.exposure;
     for (const [index, { light, color, ground, intensity }] of this.lighting.entries()) {

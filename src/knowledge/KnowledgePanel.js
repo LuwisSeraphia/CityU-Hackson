@@ -551,7 +551,7 @@ export class KnowledgePanel {
     this.libraryTab = tab;
     this.updateReuseRoute(tab === 'reuse');
     this.root.querySelector('.article-reader-layout').hidden = !reading;
-    const title = reading ? '写作台' : '桌宠分身';
+    const title = reading ? '写作台' : '看山分身';
     this.root.setAttribute('aria-label', title);
     this.root.querySelector('.article-reader-title').textContent = title;
     this.root.querySelector('.writing-actions').hidden = !reading;
@@ -579,7 +579,7 @@ export class KnowledgePanel {
     const back = document.createElement('button');
     back.type = 'button';
     back.className = 'knowledge-secondary';
-    back.textContent = '返回桌宠分身';
+    back.textContent = '返回看山分身';
     back.onclick = () => { back.remove(); this.showLibraryTab(tab); };
     article.querySelector('.mini-source-return')?.remove();
     back.classList.add('mini-source-return');

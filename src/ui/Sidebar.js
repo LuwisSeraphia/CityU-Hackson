@@ -6,8 +6,8 @@ const sections = [
     links: [['planet', '知识星球', 'orbit']],
   },
   {
-    id: 'office', title: '桌宠与办公室',
-    links: [['mini-me', '桌宠分身', 'user'], ['office', '办公室']],
+    id: 'office', title: '看山分身',
+    links: [['mini-me', '看山分身', 'user'], ['office', '办公室']],
   },
   { id: 'personal', title: '我的', links: [['knowledge', '知识书墙'], ['chat', '总控台'], ['desk', '写作台', 'pen']] },
 ];

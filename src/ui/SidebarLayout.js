@@ -23,7 +23,7 @@ export function mountSidebarLayout(container) {
   const mobileToggle = header.querySelector('button');
   const backdrop = document.createElement('button');
   backdrop.className = 'sidebar-backdrop'; backdrop.hidden = true; backdrop.tabIndex = -1;
-  backdrop.setAttribute('aria-label', '关闭导航菜单'); document.body.append(backdrop);
+  backdrop.setAttribute('aria-label', '关闭导航菜单'); container.parentElement.append(backdrop);
 
   function restoreInert() {
     for (const [element, previous] of inertBefore) element.inert = previous;
@@ -41,7 +41,7 @@ export function mountSidebarLayout(container) {
       container.setAttribute('role', 'dialog'); container.setAttribute('aria-modal', 'true'); container.setAttribute('aria-label', '导航菜单');
       const siblings = [...document.querySelector('.app-shell').children, header];
       for (const element of siblings) {
-        if (element === container || inertBefore.has(element)) continue;
+        if (element === container || element === backdrop || inertBefore.has(element)) continue;
         inertBefore.set(element, element.inert); element.inert = true;
       }
     } else {

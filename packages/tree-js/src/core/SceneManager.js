@@ -6,16 +6,16 @@ import { CameraManager } from './CameraManager.js';
 import { PerspectiveCameraController } from '../IslandOfficeScene/Camera/PerspectiveCameraController.js';
 
 export class SceneManager {
-  constructor(container, { cameraMode = 'orthographic', environment = 'studio', curvedHorizon = false } = {}) {
+  constructor(container, { cameraMode = 'orthographic', environment = 'studio', curvedHorizon = false, transparentSky = false, fogColor = '#b5e0e3' } = {}) {
     const planet = environment === 'planet';
     this.container = container;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(environment === 'island' ? '#b5e0e3' : '#f7faff');
-    if (environment === 'island') this.scene.fog = new THREE.Fog('#b5e0e3', 65, 140);
+    if (!transparentSky) this.scene.background = new THREE.Color(environment === 'island' ? '#b5e0e3' : '#f7faff');
+    if (environment === 'island') this.scene.fog = new THREE.Fog(fogColor, 65, 140);
     if (planet) this.scene.add(createDeepSpace());
-    this.cameraManager = cameraMode === 'perspective' ? new PerspectiveCameraController({ planet: planet || curvedHorizon }) : new CameraManager();
+    this.cameraManager = cameraMode === 'perspective' ? new PerspectiveCameraController({ planet, curvedHorizon }) : new CameraManager();
     this.camera = this.cameraManager.camera;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparentSky, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
