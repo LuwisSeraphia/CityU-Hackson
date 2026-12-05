@@ -584,6 +584,10 @@ export class KnowledgePanel {
     article.querySelector('.mini-source-return')?.remove();
     back.classList.add('mini-source-return');
     article.prepend(back);
+    this.scrollToReadingAnchor(doc, card);
+  }
+  scrollToReadingAnchor(doc, card) {
+    const article = this.root.querySelector('.zhihu-reader');
     const page = card.page ?? card.slide;
     if (page) {
       const input = article.querySelector('.pdf-reader-toolbar input');

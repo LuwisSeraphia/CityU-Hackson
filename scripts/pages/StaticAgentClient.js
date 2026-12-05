@@ -39,7 +39,18 @@ export class AgentClient {
     const id = crypto.randomUUID();
     conversation.messages.push({ id: crypto.randomUUID(), role: 'user', text: body.text, createdAt: Date.now() });
     conversation.title = conversation.messages[0].text.slice(0, 28);
-    this.data.runs[id] = { id, requestId: body.request_id, conversationId: conversation.id, text: body.text, fileIds: body.file_ids || [], status: 'RUNNING', stage: 'received' };
+    const fileIds = [...(body.file_ids || [])];
+    if (body.recall_reading && body.reading_focus) {
+      const { title, document_id, version, origin, passages } = body.reading_focus;
+      for (const passage of passages) {
+        const sourceId = crypto.randomUUID();
+        this.data.files[sourceId] = { title, text: passage.text, conversationId: conversation.id,
+          anchor: { document_id, version, origin, quote: passage.quote, quote_offset: passage.quote_offset,
+            offset: passage.offset + passage.quote_offset } };
+        fileIds.push(sourceId);
+      }
+    }
+    this.data.runs[id] = { id, requestId: body.request_id, conversationId: conversation.id, text: body.text, fileIds, status: 'RUNNING', stage: 'received' };
     this.save(); return { run_id: id };
   }
   async cancel(id) { return this.finish(id, 'CANCELLED'); }

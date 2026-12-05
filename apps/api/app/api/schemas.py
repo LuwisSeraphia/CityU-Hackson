@@ -7,9 +7,30 @@ from app.validation import Strict as Strict, validate_text as validate_text
 from app.domain.memory.legacy_schemas import Candidate as Candidate, Extraction as Extraction
 
 
+class FocusPassage(Strict):
+    offset: int = Field(ge=0)
+    text: str = Field(min_length=1, max_length=6500)
+    quote: str = Field(min_length=1, max_length=2000)
+    quote_offset: int = Field(ge=0)
+    label: str = Field(min_length=1, max_length=240)
+    summary: str = Field(default="", max_length=500)
+
+
+class ReadingFocus(Strict):
+    origin: Literal["browser"]
+    document_id: str = Field(min_length=1, max_length=128)
+    version: str = Field(min_length=1, max_length=128)
+    title: str = Field(min_length=1, max_length=512)
+    intent: Literal["explain", "resume", "overview"]
+    reader_note: str = Field(default="", max_length=1000)
+    passages: list[FocusPassage] = Field(min_length=1, max_length=5)
+
+
 class ChatInput(Strict):
+    reading_focus: ReadingFocus | None = None
     world_id: str | None = Field(default=None, min_length=1, max_length=64)
     response_options: ResponseOptions | None = None
+    recall_reading: bool = False
     knowledge_collection_ids: list[str] = Field(default_factory=list, max_length=32)
     conversation_id: str
     text: str = Field(min_length=1, max_length=16000)

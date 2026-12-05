@@ -1,3 +1,4 @@
+import { prepareReadingFocus } from '../src/knowledge/ReadingFocus.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReadingMemoryStore } from '../src/knowledge/ReadingMemoryStore.js';
@@ -241,4 +242,37 @@ test('reopening checks the selected document, including slides with only a visua
   assert.equal(store.unfinished(presentation).checkpoint.slideNumber, 2);
   store.saveCheckpoint(article.id, { ...saved, finished: true });
   assert.equal(store.unfinished(article), null);
+});
+
+test('选句按版本定位，重复句在新版中必须重新选择', async () => {
+  const doc = { id: 'a', title: '同名', text: '开头。\n\n重复。重复。\n\n未读结局。' };
+  const scope = { origin: 'browser', document_id: 'a', version: 'old', quote: '重复', intent: 'explain' };
+  const knowledge = { documents: [doc] };
+  await assert.rejects(prepareReadingFocus(scope, '解释', knowledge), e => e.choices.length === 2);
+  const offset = doc.text.lastIndexOf(scope.quote);
+  const exact = await prepareReadingFocus({ ...scope, version: fingerprint(doc.text), offset }, '解释', knowledge);
+  const selected = exact.passages[0];
+  assert.equal(selected.offset + selected.quote_offset, offset);
+  assert.ok(!selected.text.includes('未读结局'));
+  const resume = await prepareReadingFocus({ ...scope, version: exact.version, offset, intent: 'resume',
+    checkpoint: { version: exact.version, offset, readEnd: offset } }, '继续', knowledge);
+  assert.equal(resume.passages[0].text, doc.text.slice(0, offset));
+});
+
+test('改问全文时使用结构分析，保留末节及原文位置', async t => {
+  const blocks = ['甲'.repeat(2200), '乙'.repeat(2200), '丙'.repeat(2200)];
+  const doc = { id: 'long', title: '长篇', text: blocks.join('\n\n') };
+  const version = fingerprint(doc.text);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/knowledge/article-structure');
+    assert.deepEqual(JSON.parse(options.body).paragraphs, blocks);
+    return { ok: true, json: async () => ({ documentId: doc.id, version, sections: blocks.map((_, i) =>
+      ({ start: i, end: i, title: '第' + (i + 1) + '节', summary: '章节概括' })) }) };
+  });
+  const focus = await prepareReadingFocus({ origin: 'browser', document_id: doc.id, version,
+    intent: 'explain', quote: '甲' }, '请总结全文', { documents: [doc] });
+  assert.equal(focus.intent, 'overview');
+  assert.equal(focus.passages.length, 3);
+  assert.equal(focus.passages[2].offset, doc.text.indexOf('丙'));
+  assert.equal(focus.passages[2].summary, '章节概括');
 });

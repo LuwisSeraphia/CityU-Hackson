@@ -13,6 +13,10 @@ export class ConversationStore {
     this.listeners = new Set();
   }
   get active() { return this.sessions.find(s => s.id === this.activeId); }
+  get history() {
+    return this.sessions.filter(s => s.draft.trim() || s.pendingRequest?.text?.trim() || s.pendingRunId ||
+      s.messages.some(message => message.text.trim()));
+  }
   subscribe(callback) { this.listeners.add(callback); callback(); return () => this.listeners.delete(callback); }
   save() {
     try { this.storage?.setItem(KEY, JSON.stringify(this.sessions)); } catch { this.storageFailed = true; }

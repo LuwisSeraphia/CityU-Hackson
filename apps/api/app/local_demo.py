@@ -45,6 +45,10 @@ class LocalDemoProvider:
                 ),
             }
         system = messages[0]["content"]
+        if "\n本轮阅读原文：" in system:
+            reading = json.loads(system.split("\n本轮阅读原文：", 1)[1].split("\n", 1)[0])
+            excerpt = "\n\n".join(f"《{item['title']}》{item['content'][:480]} [{item['id']}]" for item in reading)
+            return {"role": "assistant", "content": prefix + "本轮附带的原文节选：\n" + excerpt}
         try:
             files = json.loads(system.split("\n会话文件：", 1)[1].split("\n", 1)[0])
         except (ValueError, IndexError):

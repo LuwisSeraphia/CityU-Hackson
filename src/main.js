@@ -1,3 +1,4 @@
+import { bindReadingShelf } from './knowledge/ReadingShelf.js';
 import './style.css';
 import './theme.css';
 import './responsive.css';
@@ -69,6 +70,15 @@ function navigate(page, readingId) {
   else { chatDrawer.close(); if (page === 'office') workspacePanel.dialog.close(); else workspacePanel.open(page); }
 }
 const sidebar = Sidebar(document.querySelector('#sidebar'), navigate);
+const stopReadingShelf = bindReadingShelf({
+  chat: chatDrawer, knowledge, memory: readingMemory, panel: knowledgePanel, notify,
+  openLibrary: () => { navigate('desk'); sidebar.setActive('desk'); },
+  openArticle: (doc, anchor) => {
+    navigate('desk', doc.id);
+    sidebar.setActive('desk');
+    if (anchor) knowledgePanel.scrollToReadingAnchor(doc, anchor);
+  },
+});
 knowledgePanel.onLibraryTabChange = tab => sidebar.setActive(tab === 'library' ? 'desk' : 'mini-me');
 knowledgePanel.onWallOpen = () => sidebar.setActive('knowledge');
 knowledgePanel.onClose = () => { if (!chatDrawer.root.open) sidebar.setActive('office'); };
@@ -244,6 +254,6 @@ if (import.meta.hot) import.meta.hot.dispose(() => {
   window.removeEventListener('hashchange', openReuseRoute);
   unsubscribe?.(); loop?.dispose(); raycast?.dispose(); manager?.illustration?.dispose(); office?.dispose(); manager?.dispose();
   stopKnowledgeWall(); wallDock.remove(); knowledgePanel.dispose();
-  workspacePanel.dispose(); chatDrawer.dispose();
+  stopReadingShelf(); workspacePanel.dispose(); chatDrawer.dispose();
   sidebar.dispose(); statusPanel.dispose(); agentPanel.dispose();
 });

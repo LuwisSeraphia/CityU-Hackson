@@ -130,6 +130,11 @@ def create_app(settings=default_settings, *, database=None, provider=None):
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, error):
+        if any(tuple(issue["loc"][:2]) == ("body", "reading_focus") for issue in error.errors()):
+            return JSONResponse(
+                AppError("INVALID_READING_FOCUS", "所选原文资料格式无效，请重新选择文章或段落后发送。", 422).body(),
+                status_code=422,
+            )
         return JSONResponse(
             AppError("INVALID_REQUEST", "请求格式不正确，请检查输入。", 422).body(), status_code=422
         )
@@ -243,6 +248,7 @@ def create_app(settings=default_settings, *, database=None, provider=None):
     async def health():
         return {
             "mode": settings.runtime_mode,
+            "supports_reading_focus": True,
             "worker_required": settings.worker_enabled,
             "database": bool(state["db"] and not state["error"]),
             "model_configured": bool(settings.dashscope_api_key.get_secret_value())
@@ -450,7 +456,8 @@ def create_app(settings=default_settings, *, database=None, provider=None):
                 return {
                     "id": identifier,
                     "kind": "source",
-                    "origin": "web",
+                    "anchor": row.get("anchor"),
+                    "origin": "knowledge" if external_id.startswith("reading:") else "web",
                     "url": row["url"],
                     "title": row["title"],
                     "text": row.get("content", "") or "搜索接口未提供摘要，可打开原网页核验。",

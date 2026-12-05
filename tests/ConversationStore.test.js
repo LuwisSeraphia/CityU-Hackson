@@ -26,6 +26,24 @@ test('new sessions preserve independent messages, agent identity and drafts acro
   assert.equal(restored.active.messages[1].agentId, 'file');
 });
 
+test('history hides empty sessions across reload and sync, while keeping drafts and sent messages accessible', () => {
+  const storage = memory();
+  const store = new ConversationStore(storage);
+  store.create();
+  const draft = store.create();
+  draft.draft = '  ';
+  store.upsertRemote({ id: 'remote', title: '新对话', messages: [] });
+  assert.deepEqual(store.history, []);
+  assert.deepEqual(new ConversationStore(storage).history, []);
+  draft.draft = '接着读';
+  store.save();
+  assert.deepEqual(new ConversationStore(storage).history.map(s => s.id), [draft.id]);
+  draft.draft = '';
+  assert.deepEqual(store.history, []);
+  const remote = store.upsertRemote({ id: 'remote', title: '文章要点', messages: [{ role: 'user', text: '文章要点' }] });
+  assert.deepEqual(store.history, [remote]);
+});
+
 test('missing sessions and unavailable storage do not discard in-memory conversations', () => {
   const store = new ConversationStore({ getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
   const session = store.create();
