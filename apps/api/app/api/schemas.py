@@ -21,7 +21,7 @@ class ReadingFocus(Strict):
     document_id: str = Field(min_length=1, max_length=128)
     version: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=512)
-    intent: Literal["explain", "resume", "overview"]
+    intent: Literal["explain", "resume", "overview", "lookup"]
     reader_note: str = Field(default="", max_length=1000)
     passages: list[FocusPassage] = Field(min_length=1, max_length=5)
 

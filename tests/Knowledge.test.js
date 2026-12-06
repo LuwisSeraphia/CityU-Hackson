@@ -445,6 +445,9 @@ test('reading associations use saved undirected edges, resolve short mentions an
   answer = store.graphContext('博士生失败');
   assert.match(answer, /连过这些节点：分区「生活」/);
   assert.doesNotMatch(answer.split('顺着')[0], /追手记/);
+  assert.match(store.graphContext('教育分区有哪些文章'), /收录 1 份资料：《博士生/);
+  assert.match(store.graphContext('知识书墙有哪些分区'), /教育（1份）/);
+  assert.equal(store.readingMatch('追手记').document_id, book.id);
   store.remove(book.id);
   assert.doesNotMatch(store.graphContext('博士生失败'), /追手记/);
   assert.equal(store.graphContext('今天下雨吗'), '');

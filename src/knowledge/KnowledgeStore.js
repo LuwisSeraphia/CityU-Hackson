@@ -1,3 +1,4 @@
+import { fingerprint } from './readingAnchors.js';
 import { graphPair, graphTagKey } from './knowledgeGraphData.js';
 import { MORE_EXAMPLE_KNOWLEDGE, STARTER_KNOWLEDGE } from './exampleKnowledge.js';
 const KEY = 'office-knowledge-v1';
@@ -157,12 +158,22 @@ export class KnowledgeStore {
     }
     matches.sort((a, b) => b.score - a.score);
     const best = matches[0];
+    if (!best && /书墙|知识库|知识星球/.test(question)) {
+      return '书墙共有 ' + this.documents.length + ' 份资料。已有分区：' +
+        this.getCategoryStats().slice(0, 40).map(c => c.name + '（' + c.count + '份）').join('、') + '。';
+    }
     if (!best || (best.score < 100 && matches[1]?.score >= best.score * .9)) return '';
     const node = best.node;
     const name = item => item.type === '资料' ? '《' + item.label + '》' : item.type + '「' + item.label + '」';
     const lines = [name(node) + (node.category ? '归在「' + node.category + '」。' : '。')];
     const direct = node.links.slice(0, 8);
     if (direct.length) lines.push('你为它连过这些节点：' + direct.map(name).join('、') + '。');
+    else lines.push('这个节点目前没有手动连线。');
+    if (node.type === '分区' || node.type === '标签') {
+      const members = this.documents.filter(doc => node.type === '分区' ? doc.category === node.label :
+        doc.tags.some(tag => graphTagKey(tag) === graphTagKey(node.label)));
+      lines.push('收录 ' + members.length + ' 份资料：' + members.slice(0, 6).map(doc => '《' + doc.title + '》').join('、'));
+    }
     const seen = new Set([node.id, ...node.links.map(item => item.id)]);
     let remaining = 3;
     for (const via of direct) {
@@ -174,6 +185,14 @@ export class KnowledgeStore {
     }
     if (direct.length) lines.push('如果现在还没想清楚，也可以先只看一处。想沿着这条线回看时，可以先从' + name(direct[0]) + '开始，看看当时是什么让你把它们放在一起。');
     return lines.join('\n');
+  }
+  readingMatch(question) {
+    const hit = this.search(question)[0];
+    if (!hit || hit.score < 4) return undefined;
+    const doc = this.documents.find(item => item.id === hit.documentId);
+    return { origin: 'browser', document_id: doc.id, version: fingerprint(doc.text), title: doc.title,
+      intent: 'lookup', passages: [{ offset: hit.offset, text: hit.excerpt, quote: hit.excerpt.slice(0, 80),
+        quote_offset: 0, label: '书墙正文节选' }] };
   }
   setGraphRelation(a, b, linked) {
     if (a === b) throw new Error('请选择另一个节点');

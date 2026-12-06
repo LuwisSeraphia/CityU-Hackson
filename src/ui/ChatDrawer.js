@@ -5,8 +5,8 @@ import { ChatController } from '../state/ChatController.js';
 
 /** Backend conversations with a local cache; no fallback to simulated replies. */
 export class ChatDrawer {
-  constructor(store, notify, { knowledgeSearch = () => [], graphRecall = () => '', client } = {}) {
-    Object.assign(this, { store, notify, knowledgeSearch, graphRecall, officeRuns: new Map() });
+  constructor(store, notify, { readingMatch = () => undefined, graphRecall = () => '', client } = {}) {
+    Object.assign(this, { store, notify, readingMatch, graphRecall, officeRuns: new Map() });
     this.conversations = new ConversationStore();
     this.root = document.createElement('dialog'); this.root.className = 'chat-drawer'; this.root.setAttribute('aria-label', '对话内容');
     this.root.innerHTML = `
@@ -181,14 +181,12 @@ export class ChatDrawer {
       const session = this.conversations.active, text = input.value.trim();
       if (!text || !session || this.controller.busy) return;
       session.draft = text; this.conversations.save();
-      let context = '';
-      if (!session.readingFocus && this.root.querySelector('[data-knowledge]').checked) {
-        const matches = this.knowledgeSearch(text);
-        const hits = matches.filter(hit => hit.score >= (matches[0]?.score || 0) * .6);
-        if (hits.length) context = '# 用户从本地知识墙选择的资料节选\n\n' + hits.map(hit => `## ${hit.title}\n原文第 ${hit.offset + 1} 字起${hit.sourceUrl ? '\n来源：' + hit.sourceUrl : ''}\n\n${hit.excerpt}`).join('\n\n');
-      }
-      const graphContext = this.root.querySelector('[data-knowledge]').checked ? this.graphRecall(text, session.readingFocus?.document_id) : '';
-      await this.controller.send(text, { context, graphContext, recallReading: this.root.querySelector('[data-knowledge]').checked, focus: session.readingFocus });
+      const recallReading = this.root.querySelector('[data-knowledge]').checked;
+      const focus = session.readingFocus;
+      const graphContext = recallReading ? this.graphRecall(text, focus?.document_id) : '';
+      const autoReading = recallReading && !focus && !/^(分区|标签|书墙共有)/.test(graphContext)
+        ? this.readingMatch(text) : undefined;
+      await this.controller.send(text, { recallReading, graphContext, focus, autoReading });
       if (this.conversations.active === session) { input.value = session.draft || ''; if (!this.controller.busy) input.focus(); }
       if (this.conversations.storageFailed) notify('本地缓存无法保存，消息仍可从后端恢复');
     };

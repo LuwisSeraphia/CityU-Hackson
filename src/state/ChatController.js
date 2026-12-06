@@ -23,7 +23,7 @@ export class ChatController {
     try { this.conversations.upsertRemote(await this.client.conversation(session.backendId), session.agentId, session.id); }
     catch (error) { this.error = error.message; this.emit(); }
   }
-  async send(text, { context = '', graphContext = '', recallReading = true, focus, retryMessageId } = {}) {
+  async send(text, { context = '', graphContext = '', autoReading, recallReading = true, focus, retryMessageId } = {}) {
     const session = this.conversations.active;
     text = text.trim();
     if (!session || !text || this.busy) return;
@@ -40,7 +40,7 @@ export class ChatController {
       if (!session.pendingRequest || session.pendingRequest.text !== text || session.pendingRequest.retry !== retryMessageId ||
           session.pendingRequest.focusKey !== (focus && JSON.stringify(focus)) ||
           (session.pendingRequest.recallReading !== undefined && session.pendingRequest.recallReading !== recallReading)) {
-        const readingFocus = focus && recallReading ? await this.prepareFocus(focus, text) : undefined;
+        const readingFocus = focus && recallReading ? await this.prepareFocus(focus, text) : autoReading;
         session.pendingRequest = { focusKey: focus && JSON.stringify(focus), readingFocus, graphContext, id: crypto.randomUUID(), text, context, recallReading, retry: retryMessageId, fileIds: [] };
         this.conversations.save();
       }

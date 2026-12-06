@@ -454,7 +454,8 @@ class AgentRuntime:
         if reading:
             scope["external"].extend(reading)
 
-        files = self.files.list(scope["owner"], scope["conversation_id"])
+        files = self.files.list(scope["owner"], scope["conversation_id"],
+                                hide_wall_snapshots=bool(scope.get("recall_reading")))
         messages = [
             {
                 "role": "system",
@@ -484,12 +485,13 @@ class AgentRuntime:
             )
         if scope.get("graph_context"):
             messages[0]["content"] += (
-                "\n用户提供了本轮星球连线数据。先回应用户的问题，再自然地指出所属分区和相关节点。"
+                "\n用户提供了本轮星球连线数据。涉及书墙节点或分类时，先给出实际所属分区、手动连线及已收录的资料，再按问题解释。不要把内部书墙检索说成用户上传的文件，不要要求用户选择内部资料文件。"
                 "连线只表示用户建立过关联。不要把它说成因果、原文观点或用户的亲身经历。"
                 "如果适合，用一个具体、可选择的比较问题帮用户接着想。遇到挫败感时温和回应，避免说教或猜测情绪。"
             )
             messages.insert(-1, {"role": "user", "content": "本轮星球连线数据\n" + scope["graph_context"]})
         focus_instruction = {
+            "lookup": "依据本轮书墙原文和连线回答。片段不足时说明范围。",
             "explain": "用户点选了原文。先解释选句，再说它在本段的作用。只依据所附段落，不预告后文。",
             "resume": "仅用已读范围简短回顾，再提出一个承接上文的问题；不要猜测后续情节。",
             "overview": "结合各段原文及章节摘要梳理主线，区分概括与推断；按实际依据逐段引用。",
