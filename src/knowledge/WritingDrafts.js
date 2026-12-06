@@ -41,7 +41,7 @@ export class WritingDrafts {
   save(values, original) {
     const title = String(values.title ?? original?.title ?? '').trim().slice(0, 120);
     const text = values.text === undefined ? original?.text ?? '' : String(values.text).trim();
-    if (!title || (!text && !original?.sourceUrl && original?.documentType !== 'pdf')) {
+    if (!title || (!text && !values.allowEmpty && !original?.sourceUrl && original?.documentType !== 'pdf')) {
       throw new Error('请填写资料标题和正文。');
     }
     if (text.length > 100000) throw new Error('单份资料请控制在 10 万字符以内。');

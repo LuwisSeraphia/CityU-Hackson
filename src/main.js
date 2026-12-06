@@ -123,7 +123,7 @@ const stopReadingShelf = bindReadingShelf({
 knowledgePanel.onLibraryTabChange = tab => sidebar.setActive(tab === 'library' ? 'desk' : 'mini-me');
 knowledgePanel.onImportToChat = () => {
   const session = openSharedChat();
-  chatDrawer.importCurrentChrome(false, session);
+  chatDrawer.openChromeImportGuide(session);
 };
 knowledgePanel.onImportPlanet = () => {
   navigate('planet');

@@ -535,6 +535,26 @@ export class KnowledgePanel {
     this.root.querySelector('[data-library-settings]').onclick = () => this.openReaderImport();
     this.root.querySelector('[data-import-planet]').onclick = () => this.onImportPlanet?.();
     this.root.querySelector('[data-import-to-chat]').onclick = () => this.onImportToChat?.();
+    this.root.querySelector('[data-open-wall]')?.addEventListener('click', () => this.openCategory(''));
+    this.root.querySelector('[data-import-from-wall]')?.addEventListener('click', () => {
+      const id = this.root.querySelector('[data-import-wall-select]')?.value;
+      if (!id) { this.notify('知识书墙里还没有可导入的资料。'); return; }
+      this.openReaderArticle(id);
+      this.notify('已从知识书墙导入到写作台。');
+    });
+    this.root.querySelector('[data-new-blank-doc]')?.addEventListener('click', () => {
+      const count = [...this.writingDrafts.entries.values()].filter(d => d.title.startsWith('未命名文档')).length;
+      const title = count ? `未命名文档 ${count + 1}` : '未命名文档';
+      const { doc } = this.writingDrafts.save({ title, text: '', category: '待整理', tags: '', allowEmpty: true });
+      const state = this.blockDocuments.load(doc, () => [{ id: crypto.randomUUID(), type: 'paragraph', content: '' }]);
+      state.dirty = true;
+      this.blockDocuments.save(doc.id, state);
+      this.selectReaderArticle(doc.id);
+      this.deferOriginalResume = false;
+      this.renderZhihuContent();
+      this.focusReaderTab();
+      this.notify(`已新建空白文档《${doc.title}》，点击上方「编辑」即可开始写作。`);
+    });
     this.root.querySelector('[data-close]').onclick = () => this.root.close();
     const search = this.root.querySelector('.library-search');
     const searchInput = search.querySelector('input');
@@ -892,6 +912,15 @@ export class KnowledgePanel {
   syncReaderTabPanels() {
     const imports = this.root.querySelector('.library-imports');
     imports.hidden = !this.readerImportActive;
+    if (this.readerImportActive) {
+      const wallSelect = imports.querySelector('[data-import-wall-select]');
+      if (wallSelect) {
+        const docs = this.knowledge.documents;
+        wallSelect.innerHTML = docs.length
+          ? docs.map(doc => `<option value="${escapeText(doc.id)}">${escapeText(doc.title)}（${escapeText(doc.category)}）</option>`).join('')
+          : '<option value="">书墙暂无资料</option>';
+      }
+    }
     this.root.querySelector('[data-reader-split]').hidden = Boolean(this.readerImportActive);
     this.root.querySelector('.knowledge-results').hidden = Boolean(this.readerImportActive);
   }

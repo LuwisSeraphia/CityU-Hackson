@@ -38,14 +38,31 @@ export function libraryHome(query, agents) {
       <h2>添加知识内容</h2>
       <div class="library-import-grid">
         <section class="library-import-card">
-          <h3>浏览器导入</h3>
-          <p>在 Chrome 打开原文，在连接页选择并批准该标签页。文章会附到当前对话。</p>
-          <button type="button" class="workspace-primary" data-import-to-chat>从 Chrome 导入聊天</button>
+          <h3>浏览器导入（Chrome 插件）</h3>
+          <p>安装「Hackson · 网页阅读助手」扩展，在文章页点击图标读取正文，即可一键导入写作台或对话。</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button type="button" class="workspace-primary" data-import-to-chat>从 Chrome 导入</button>
+            <a class="workspace-secondary" href="/reading-extension.zip" download="reading-extension.zip" style="text-decoration:none;">下载 Chrome 扩展 (.zip)</a>
+          </div>
         </section>
         <section class="library-import-card">
           <h3>知识星球</h3>
           <p>浏览知乎热榜或搜索资料，选中后导入写作台。</p>
           <button type="button" class="workspace-secondary" data-import-planet>打开知识星球 ↗</button>
+        </section>
+        <section class="library-import-card">
+          <h3>从书墙导入</h3>
+          <p>从知识书墙已收藏的资料中选择一篇，直接在写作台打开阅读与编辑。</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select data-import-wall-select aria-label="选择知识书墙资料" style="max-width:220px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);"></select>
+            <button type="button" class="workspace-primary" data-import-from-wall>导入写作台</button>
+            <button type="button" class="workspace-secondary" data-open-wall>打开书墙 ↗</button>
+          </div>
+        </section>
+        <section class="library-import-card">
+          <h3>新建空白文档</h3>
+          <p>直接创建一篇空白 BlockNote 文档，立即开始写作或粘贴整理内容。</p>
+          <button type="button" class="workspace-primary" data-new-blank-doc>＋ 新建空白文档</button>
         </section>
       </div>
     </section>
