@@ -1,0 +1,98 @@
+body:has(.writing-desk-theme:not([hidden])) {
+  background: var(--night-sidebar);
+  background-attachment: fixed;
+}
+@media (min-width: 761px) {
+  body:has(.writing-desk-theme:not([hidden])) .sidebar {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+.knowledge-page.zhihu-web-window.writing-desk-theme {
+  color-scheme: light;
+  --page: #f8f9fa;
+  --surface: #fff;
+  --night-raised: #f6f7f9;
+  --night-rail: #f6f7f9;
+  --night-rail-line: #e1e5ea;
+  --night-input: #fff;
+  --line: #e1e5ea;
+  --ink: #252a31;
+  --muted: #5b6470;
+  --accent: #305782;
+  --accent-hover: #244667;
+  --accent-soft: #eef3f8;
+  --accent-line: #d5e0ec;
+  background: transparent;
+  color: var(--ink);
+}
+.writing-desk-theme .library-import-card [data-import-to-chat] { margin-top: 10px; }
+.writing-desk-theme .library-import-card .workspace-primary { color: #fff; }
+.writing-desk-theme .article-reader-layout {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.writing-desk-theme .article-index {
+  border: 0; border-radius: 11px 11px 0 0;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(#fdfdfd, #f7f7f7);
+}
+.writing-desk-theme .article-tab:has([aria-selected="true"]) { border-bottom: 1px solid var(--surface); margin-bottom: -1px; }
+.writing-desk-theme .article-reader-layout :is(.zhihu-reader, .article-reader-empty, .library-imports) {
+  border: 0; border-radius: 0 0 11px 11px; background: var(--surface);
+}
+.writing-desk-theme .article-document-bar { background: var(--surface); color: var(--ink); }
+.writing-desk-theme .article-document-content { padding-block-start: clamp(18px, 3vw, 36px); }
+.writing-desk-theme .article-reading-split:has(.reading-memory-map:not([hidden])) {
+  gap: 0; align-items: start; grid-template-columns: minmax(136px, 168px) minmax(0,1fr);
+  border-radius: 0 0 11px 11px;
+  min-height: min(70dvh, 650px);
+}
+.writing-desk-theme .article-reading-split:has(.reading-memory-map:not([hidden])):has(.hackson-block-notes:not([hidden])) {
+  grid-template-columns: minmax(136px,168px) minmax(0,1fr) minmax(145px,190px);
+}
+.writing-desk-theme .reading-memory-map {
+  align-self: stretch; position: relative; top: auto;
+  padding: 0; border: 0; border-inline-end: 1px solid var(--line);
+  border-radius: 0 0 0 11px; background: var(--surface);
+}
+.writing-desk-theme .reading-memory-map details { position: sticky; top: 12px; padding: 10px 9px; }
+.writing-desk-theme .reading-memory-map summary { line-height: 20px; letter-spacing: .01em; font-size: 13px; }
+.writing-desk-theme .memory-map-grid {
+  grid-template-columns: repeat(7, minmax(0,1fr));
+  gap: 4px; max-height: none; overflow: visible; margin-block: 10px; padding: 2px;
+}
+.writing-desk-theme .memory-map-grid button { min-height: 18px; aspect-ratio: .82; border-radius: 4px; }
+.writing-desk-theme .reading-memory-map [data-state="unread"] { --memory-color: #e2e5e9; }
+.writing-desk-theme .reading-memory-map [data-state="seen"] { --memory-color: #a4c8b6; }
+.writing-desk-theme .reading-memory-map [data-state="memory"] { --memory-color: #e5c68a; }
+.writing-desk-theme .reading-memory-map [data-state="current"] { --memory-color: #7fa7dc; }
+.writing-desk-theme .memory-map-key { gap: 6px 10px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.writing-desk-theme .memory-map-actions > button,
+.writing-desk-theme .memory-map-bookmarks button { border: 1px solid var(--line); background: var(--night-raised); }
+.writing-desk-theme .memory-map-actions > button:hover:not(:disabled),
+.writing-desk-theme .memory-map-bookmarks button:hover:not(:disabled) { background: var(--accent-soft); }
+.writing-desk-theme .hackson-block-desk .bn-editor a { color: var(--accent); }
+.writing-desk-theme .hackson-block-desk .bn-editor :is([data-content-type="codeBlock"], pre) { background: var(--night-input); color: var(--ink); }
+.writing-desk-theme .hackson-block-desk .bn-editor :is(th, td) { border-color: var(--line); }
+.writing-desk-theme .hackson-bn-actions button { border-color: var(--line); }
+.writing-desk-theme .hackson-bn-status[data-error="true"] { color: #a13526; }
+.writing-desk-theme .writing-mode-controls [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-hover); }
+.writing-desk-theme .hackson-block-assistant { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.writing-desk-theme .hackson-block-desk .bn-editor img { height: auto; border: 1px solid var(--line); border-radius: 7px; }
+.writing-desk-theme .desk-chat[open] { box-shadow: 0 12px 36px #1a243025; }
+
+@media (min-width: 1240px) {
+  .writing-desk-theme:has(.desk-chat[open]) .article-reading-split:has(.reading-memory-map:not([hidden])) {
+    grid-template-columns: minmax(150px, 180px) minmax(0,1fr);
+  }
+}
+@media (max-width: 1020px) {
+  .writing-desk-theme .article-reading-split:has(.reading-memory-map:not([hidden])):has(.hackson-block-notes:not([hidden])) {
+    grid-template-columns: minmax(160px, 192px) minmax(0,1fr);
+  }
+}
+@media (max-width: 650px) {
+  .writing-desk-theme .reading-memory-map { border-inline-end: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; }
+  .writing-desk-theme .reading-memory-map .memory-map-grid { grid-template-columns: repeat(10,minmax(0,1fr)); max-height: 142px; }
+  .writing-desk-theme .memory-map-grid button { min-height: 26px; }
+}

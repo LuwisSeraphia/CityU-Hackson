@@ -1,5 +1,6 @@
 import { escapeText } from './WorkspacePanel.js';
 import { STATE_LABELS } from '../state/AgentStore.js';
+import kanshanAvatar from './kanshan-avatar.png';
 const TASK_LABELS = { ...STATE_LABELS, cancelled: '已重置' };
 
 export class StatusPanel {
@@ -63,7 +64,7 @@ export class StatusPanel {
     const list = this.container.querySelector('#agent-list');
     if (!list.children.length) list.innerHTML = agents.map(agent => `
       <button class="team-agent" data-select-agent="${agent.id}" style="--agent-color:${agent.color}">
-        <span class="avatar"><span class="avatar-eyes">••</span></span>
+        <span class="avatar" style="overflow:hidden;padding:0;background:#68b7f0;border:2px solid var(--agent-color);"><img src="${kanshanAvatar}" alt="${agent.name}" style="width:100%;height:100%;object-fit:cover;display:block;"/></span>
         <span class="team-copy"><strong>${agent.name}</strong><small>${agent.role}</small></span>
         <span class="team-status"></span>
       </button>`).join('');

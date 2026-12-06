@@ -1,31 +1,70 @@
+import { mountCrystalCabinet } from './AtlasModels.js';
+import { icon } from '../ui/icons.js';
 import { documentReadingBlocks } from './readingAnchors.js';
 import { renderDocumentReading } from './DocumentReadingView.js';
-import { removeOriginal, saveOriginal } from './OriginalDocumentStore.js';
+import { mountArticleAnnotations } from './ArticleAnnotations.js';
+import { WritingDrafts } from './WritingDrafts.js';
+import { BlockDocumentStore, projectBlockDocument } from './BlockDocuments.js';
+import { createWorkflowDeskService, formatProvenance } from './BlockWorkflowBridge.js';
+import { loadWritingDesk, saveWritingDesk } from './WritingDeskState.js';
+import { removeOriginal } from './OriginalDocumentStore.js';
 import { mountPdfReader } from './PdfReadingView.js';
 import { mountWordReader } from './WordReadingView.js';
-import { bindLibraryFile, libraryDocumentType, libraryEntries, libraryHome, libraryRows } from './KnowledgeLibraryView.js';
+import { libraryDocumentType, libraryEntries, libraryHome, libraryRows } from './KnowledgeLibraryView.js';
 import { trackReading } from './ReadingProgress.js';
 import { MiniMeCardStore } from './MiniMeCards.js';
 import { MiniMeView } from './MiniMeView.js';
 import { bindMiniMeSelection } from './MiniMeSelection.js';
 import { ZhihuReadingLauncher } from './ZhihuReadingLauncher.js';
-import { InspirationField } from './InspirationField.js';
+import { paintOctahedron } from './octahedron.js';
+import { mountReadingMemoryMap } from './ReadingMemoryMap.js';
+import { ReadingHighlights } from './ReadingHighlights.js';
+import { ZhihuPlanetView } from './ZhihuPlanetView.js';
+import { graphTagKey, requestKnowledge } from './knowledgeGraphData.js';
 import { escapeText } from '../ui/WorkspacePanel.js';
 import { categoryColor, suggestCategory } from './KnowledgeStore.js';
 
 const symbols = {
-  inspiration: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="10" r="6"/><circle cx="18" cy="17" r="3"/><circle cx="19" cy="5" r="1.5"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M7 12h10m-7 6h4"/><circle cx="8" cy="6" r="1.4" fill="currentColor"/><circle cx="15" cy="12" r="1.4" fill="currentColor"/></svg>',
+  import: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 15V3m-4 4 4-4 4 4M4 14v6h16v-6"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 20 4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20ZM14.5 7l3 3M12 20h8"/></svg>',
+  graph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 10 8-4M8 14l8 4"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h4v15H4zM10 4h4v15h-4zM16 5l3-1 4 14-3 1zM2 21h21"/></svg>',
 };
+const localizedErrorMessage = (error, fallback) => /\p{Script=Han}/u.test(error?.message) ? error.message : fallback;
+
 export const knowledgeReuseRoute = '#knowledge-reuse';
 
 export class KnowledgePanel {
   constructor(knowledge, agents, onRetrieve, notify, readingMemory) {
-    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'inspiration', query: '', category: '', cycle: 0 });
+    Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'library' });
+    Object.assign(this, loadWritingDesk(knowledge.storage));
+    this.writingDrafts = new WritingDrafts(knowledge.storage);
+    this.blockDocuments = new BlockDocumentStore(knowledge.storage);
+    this.knowledge.blockDocuments = this.blockDocuments;
+    this.knowledge.resolveReadingDraft = id => this.writingDrafts.entries.get(id);
+    this.planet = new ZhihuPlanetView(knowledge);
+    this.readingHighlights = readingMemory && new ReadingHighlights(readingMemory);
+    this.shelfFilters = { query: '', category: '' };
+    this.workflowDeskService = createWorkflowDeskService({
+      panel: this,
+      writingDrafts: this.writingDrafts,
+      blockDocuments: this.blockDocuments,
+      readingMemory: this.readingMemory,
+      readingHighlights: this.readingHighlights,
+      onPendingChange: () => this.renderPendingDelivery(),
+    });
     this.miniMe = new MiniMeView({
-      cards: new MiniMeCardStore(knowledge, readingMemory), notify,
+      agents,
+      cards: new MiniMeCardStore(knowledge, readingMemory, id => this.readerDocument(id)),
+      knowledge,
+      deskService: this.workflowDeskService,
       onTab: tab => this.showLibraryTab(tab),
       onSource: card => this.openMiniMeSource(card),
+      onOpenDoc: id => this.openWorkflowDocument(id),
+      onConversation: agentId => this.onAgentConversation?.(agentId),
+      onSendToChat: (agentId, text) => this.onWorkflowChat?.(agentId, text),
+      notify,
     });
     this.root = document.createElement('section');
     this.root.className = 'knowledge-page'; this.root.hidden = true;
@@ -33,163 +72,393 @@ export class KnowledgePanel {
     Object.defineProperty(this.root, 'open', { get: () => !this.root.hidden });
     this.root.close = () => this.close();
     document.querySelector('.app-shell').append(this.root);
-    this.timer = setInterval(() => {
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && this.root.open && this.mode !== 'zhihu' && this.view === 'inspiration' && !this.selectedId && !this.editor && !this.root.querySelector('input:focus, textarea:focus, select:focus') && !this.root.querySelector('.inspiration-field')?.matches(':hover, :focus-within')) {
-        this.cycle++; this.renderView();
-      }
-    }, 14000);
   }
-  open(mode = 'all', readingId) {
+  open(mode = 'all', readingId, view = 'library') {
     this.stopReading();
     this.previousFocus = document.activeElement;
-    this.root.setAttribute('aria-label', mode === 'zhihu' ? '阅读角' : '知识书墙');
     this.mode = mode; this.editor = null; this.selectedId = null;
+    this.root.setAttribute('aria-label', this.atlasTitle(mode, view));
     if (mode === 'zhihu') {
-      this.readingId = readingId ?? null;
+      if (readingId) this.selectReaderArticle(readingId);
       this.deferOriginalResume = Boolean(readingId);
+    } else {
+      this.view = view;
     }
     this.root.hidden = false;
     document.body.classList.add('knowledge-mode');
     this.render();
     this.root.querySelector('[data-close]')?.focus();
   }
-  openCategory(category) {
-    if (!this.knowledge.categories.includes(category)) return false;
-    this.category = category; this.query = ''; this.view = 'library'; this.cycle = 0;
-    this.open(); return true;
+  atlasTitle(mode = this.mode, view = this.view) {
+    if (mode === 'zhihu') return '写作台';
+    if (view === 'graph') return '知识星球';
+    return '知识书墙';
+  }
+  openCategory(category = '') {
+    if (category && !this.knowledge.categories.includes(category)) return false;
+    Object.assign(this.shelfFilters, { category, query: '' });
+    this.open('all', undefined, 'library');
+    this.onWallOpen?.();
+    return true;
+  }
+  openSavedOnWall(doc) {
+    if (!this.openCategory(doc.category)) return;
+    this.root.querySelector(`[data-doc="${CSS.escape(doc.id)}"]`)?.focus();
   }
   close() {
     if (!this.root.open) return;
     this.updateReuseRoute(false);
+    this.onCloseDeskChat?.();
     this.stopReading();
-    this.cancelLibraryImport?.();
-    this.fieldMotion?.dispose();
+    cancelAnimationFrame(this.crystalFrame);
+    this.planet.dispose();
+    this.stopReadingPet?.();
+    this.stopReadingPet = null;
+    this.root.querySelector('.writing-dialog[open]')?.close();
     this.root.hidden = true; document.body.classList.remove('knowledge-mode');
     this.onClose?.();
     if (this.previousFocus?.isConnected) this.previousFocus.focus();
   }
   color(category) { return categoryColor(category, Math.max(0, this.knowledge.categories.indexOf(category))); }
   options(value) { return this.knowledge.categories.map(c => `<option ${c === value ? 'selected' : ''}>${escapeText(c)}</option>`).join(''); }
-  persistNotice() { if (!this.knowledge.persisted) this.notify('浏览器存储不可用，修改仅保留在本次会话'); }
+  persistNotice() { if (!this.knowledge.persisted) this.notify('存储不可用，修改仅在本次会话中有效。'); }
   render() {
-    this.cancelLibraryImport?.();
-    this.cancelLibraryImport = null;
+    cancelAnimationFrame(this.crystalFrame);
+    this.stopReadingPet?.();
+    this.stopReadingPet = null;
     this.stopReading();
-    this.fieldMotion?.dispose();
-    this.root.classList.toggle('is-inspiration', this.mode !== 'zhihu' && this.view === 'inspiration');
+    this.planet.dispose();
     this.root.classList.toggle('zhihu-web-window', this.mode === 'zhihu');
+    this.root.classList.toggle('writing-desk-theme', this.mode === 'zhihu');
+    this.root.classList.toggle('knowledge-atlas', this.mode !== 'zhihu');
     if (this.mode === 'zhihu') { this.renderZhihu(); return; }
-    this.root.innerHTML = `<header class="knowledge-header"><div><span class="knowledge-eyebrow">A LITTLE KNOWLEDGE, EVERY DAY</span><h1>知识书墙<span>${this.knowledge.documents.length} 份收藏</span></h1><p>让每一次好奇，都有自己的栖息地。</p></div><button data-close class="knowledge-exit" aria-label="返回办公室">返回办公室 ↗</button></header>
-      <div class="knowledge-toolbar"><div class="knowledge-modes" role="group" aria-label="知识展示模式">${['inspiration', 'library'].map(v => `<button data-view="${v}" aria-pressed="${this.view === v}" title="${v === 'inspiration' ? '灵感模式' : '图书馆模式'}">${symbols[v]}<span>${v === 'inspiration' ? '灵感' : '图书馆'}</span></button>`).join('')}</div><label class="knowledge-searchbox"><span>⌕</span><input type="search" aria-label="搜索知识" placeholder="寻找一束灵感…" value="${escapeText(this.query)}"></label><button data-import aria-label="导入 TXT 或 Markdown" class="knowledge-secondary">↥ <span>导入</span></button><button data-add class="knowledge-primary">＋ 添加知识</button></div>
-      <div class="knowledge-filter-summary" aria-live="polite" hidden></div><div class="knowledge-body"><div class="knowledge-main"><div class="knowledge-categories" aria-label="知识分区"></div><div class="knowledge-view"></div>
-      <details class="knowledge-retrieval"><summary>⌕ 让伙伴帮你查找资料</summary><form class="workspace-form" id="knowledge-search"><label>调用伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="输入要查找的知识"></label><button class="knowledge-primary">调用知识区并取书</button></form><div class="knowledge-results" aria-live="polite"></div></details></div><aside class="knowledge-detail" hidden aria-label="知识详情"></aside></div>
-      <footer class="knowledge-footnote"><span>◌ 保存在此浏览器 · 随时回来继续探索</span><span data-mode-note></span></footer>`;
+    this.root.onkeydown = null;
+    this.root.dataset.atlasMode = this.view;
+    if (this.view === 'graph') {
+      this.root.classList.remove('has-detail', 'is-library-reading');
+      this.planet.mount(this.root, { onClose: () => this.close(), onImport: item => this.importPlanetArticle(item),
+        openSaved: id => this.open('zhihu', id), filterTag: tag => { this.shelfFilters = { category: '', query: tag }; this.open(); } });
+      return;
+    }
+    const searchLabel = '搜索知识书墙';
+    this.root.innerHTML = `
+      <header class="knowledge-header atlas-header">
+        <div class="atlas-title"><h1>${this.atlasTitle()} <span>${this.knowledge.documents.length} 份资料</span></h1></div>
+        <div class="atlas-actions">
+          <details class="atlas-categories">
+            <summary class="atlas-icon" aria-label="知识分区" title="知识分区">${symbols.filter}</summary>
+            <div class="knowledge-categories atlas-menu" aria-label="知识分区"></div>
+          </details>
+          <button data-import class="atlas-icon" aria-label="导入纯文本或 Markdown 文件" title="导入资料">${symbols.import}</button>
+          <button data-desk type="button" class="atlas-icon" aria-label="写作台" title="写作台">${symbols.pen}</button>
+          <button data-close class="atlas-icon atlas-exit" aria-label="返回办公室" title="返回办公室">×</button>
+        </div>
+      </header>
+      <div class="knowledge-body">
+        <div class="knowledge-main"><div class="knowledge-view"></div></div>
+        <div class="atlas-reader-veil" aria-hidden="true"></div>
+        <aside class="knowledge-detail" hidden aria-label="资料详情"></aside>
+      </div>
+      <button type="button" class="atlas-crystal" data-open-crystal aria-expanded="false" aria-controls="atlas-search-tray" aria-label="打开搜索" title="${searchLabel}"><canvas width="144" height="144" aria-hidden="true"></canvas></button>
+      <section class="atlas-search-tray" id="atlas-search-tray" aria-labelledby="atlas-search-title" hidden>
+        <header><h2 id="atlas-search-title">${searchLabel}</h2><button type="button" class="atlas-icon" data-close-crystal aria-label="关闭搜索">×</button></header>
+        <form class="atlas-search-form" role="search">
+          <label class="knowledge-searchbox">${icon('search')}<input type="search" aria-label="${searchLabel}" placeholder="标题、正文或标签" value="${escapeText(this.shelfFilters.query)}"></label>
+          <button type="submit" class="knowledge-primary">查看结果</button>
+        </form>
+        <details class="atlas-partner-search"><summary>请伙伴检索</summary>
+          <form class="workspace-form" id="knowledge-search"><label>伙伴<select name="agent">${this.agents.map(a => `<option value="${a.id}">${escapeText(a.name)}</option>`).join('')}</select></label><label>检索问题<input name="query" required maxlength="240" placeholder="请输入想查找的内容"></label><button class="knowledge-primary">检索资料</button></form>
+        </details>
+        <div class="knowledge-results" aria-live="polite"></div>
+      </section>`;
+    const crystal = this.root.querySelector('[data-open-crystal]');
+    const tray = this.root.querySelector('.atlas-search-tray');
+    const search = tray.querySelector('input[type="search"]');
+    const partnerSearch = tray.querySelector('.atlas-partner-search');
+    const setSearchOpen = open => {
+      tray.hidden = !open;
+      crystal.setAttribute('aria-expanded', String(open));
+      crystal.setAttribute('aria-label', open ? '关闭搜索' : '打开搜索');
+      if (open) {
+        if (partnerSearch) partnerSearch.open = false;
+        search.focus({ preventScroll: true });
+      } else crystal.focus({ preventScroll: true });
+    };
+    crystal.onclick = () => setSearchOpen(tray.hidden);
+    tray.querySelector('[data-close-crystal]').onclick = () => setSearchOpen(false);
+    tray.querySelector('.atlas-search-form').onsubmit = event => {
+      event.preventDefault();
+      setSearchOpen(false);
+    };
+    this.root.onkeydown = event => {
+      if (event.key === 'Escape' && this.root.classList.contains('has-detail')) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.root.querySelector('[data-detail-close]')?.click();
+      } else if (event.key === 'Escape' && !tray.hidden) {
+        event.stopPropagation();
+        setSearchOpen(false);
+      }
+    };
+    const context = crystal.querySelector('canvas').getContext('2d');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    paintOctahedron(context, 0);
+    const drawCrystal = time => {
+      if (!motion.matches && !document.hidden) paintOctahedron(context, time / 1000);
+      this.crystalFrame = requestAnimationFrame(drawCrystal);
+    };
+    if (!motion.matches) this.crystalFrame = requestAnimationFrame(drawCrystal);
+    this.root.querySelector('[data-desk]').onclick = () => {
+      this.open('zhihu');
+      this.onLibraryTabChange?.('library');
+    };
     this.root.querySelector('[data-close]').onclick = () => this.close();
-    this.root.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { this.view = b.dataset.view; this.cycle = 0; this.render(); });
-    this.root.querySelector('input[type="search"]').oninput = e => { this.query = e.target.value; this.cycle = 0; this.renderView(); };
-    this.root.querySelector('[data-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
-    this.root.querySelector('[data-import]').onclick = () => this.importFiles();
-    this.root.querySelector('#knowledge-search').onsubmit = e => {
+    search.oninput = () => {
+      this.shelfFilters.query = search.value;
+      this.renderView();
+      this.renderDetail();
+    };
+    const importButton = this.root.querySelector('[data-import]');
+    if (importButton) importButton.onclick = () => this.importFiles();
+    if (partnerSearch) partnerSearch.querySelector('form').onsubmit = e => {
       e.preventDefault(); const data = new FormData(e.target);
       const result = this.onRetrieve(data.get('agent'), data.get('query'));
       if (result?.hits?.length) { this.close(); this.showResults(result.hits); }
     };
-    if (this.view === 'inspiration') this.root.append(this.root.querySelector('.knowledge-searchbox'));
     this.renderCategories(); this.renderView(); this.renderDetail();
     if (this.lastHits) this.showResults(this.lastHits);
   }
   renderCategories() {
     const target = this.root.querySelector('.knowledge-categories');
-    if (this.category && !this.knowledge.categories.includes(this.category)) this.category = '';
-    this.onCategoryChange?.(this.category);
-    target.innerHTML = `<button data-category="" aria-pressed="${!this.category}">全部 <small>${this.knowledge.documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${this.knowledge.documents.filter(d => d.category === c).length}</small></button>`).join('')}<button data-manage title="编辑分区">＋ 管理分区</button>`;
-    target.querySelectorAll('[data-category]').forEach(b => b.onclick = () => { this.category = b.dataset.category; this.cycle = 0; this.renderCategories(); this.renderView(); });
-    target.querySelector('[data-manage]').onclick = () => { this.editor = 'categories'; this.selectedId = null; this.renderDetail(); };
+    if (this.shelfFilters.category && !this.knowledge.categories.includes(this.shelfFilters.category)) this.shelfFilters.category = '';
+    this.onCategoryChange?.(this.shelfFilters.category);
+    const documents = this.readerDocuments();
+    target.innerHTML = `<button data-category="" aria-pressed="${!this.shelfFilters.category}">全部分区 <small>${documents.length}</small></button>${this.knowledge.categories.map(c => `<button data-category="${escapeText(c)}" aria-pressed="${this.shelfFilters.category === c}" style="--category-color:${this.color(c)}"><i></i>${escapeText(c)} <small>${documents.filter(d => d.category === c).length}</small></button>`).join('')}`;
+    const menu = target.closest('details');
+    target.querySelectorAll('[data-category]').forEach(button => button.onclick = () => {
+      this.shelfFilters.category = button.dataset.category;
+      menu.open = false;
+      this.renderCategories();
+      this.renderView();
+      menu.querySelector('summary').focus();
+    });
   }
   filtered() {
-    const q = this.query.trim().toLowerCase();
-    return this.knowledge.recent(Infinity).filter(d => (!this.category || d.category === this.category) && `${d.title} ${d.text} ${d.tags.join(' ')} ${d.category}`.toLowerCase().includes(q));
+    const q = this.shelfFilters.query.trim().toLowerCase();
+    return this.readerDocuments().sort((a, b) =>
+      Math.max(b.lastViewedAt || 0, b.updatedAt || 0) - Math.max(a.lastViewedAt || 0, a.updatedAt || 0)).filter(d => {
+      if (this.shelfFilters.category && d.category !== this.shelfFilters.category) return false;
+      return `${d.title} ${d.text} ${d.tags.join(' ')} ${d.category}`.toLowerCase().includes(q);
+    });
   }
-  renderView() {
+  renderView(selectedNode) {
     const target = this.root.querySelector('.knowledge-view'); if (!target) return;
-    this.fieldMotion?.dispose();
     const docs = this.filtered();
-    const summary = this.root.querySelector('.knowledge-filter-summary');
-    summary.hidden = !this.category;
-    if (this.category) {
-      summary.innerHTML = `<span>知识墙 / <strong>${escapeText(this.category)}</strong> · ${docs.length} 份${this.query ? '匹配知识' : '知识'}</span><button data-clear-filter>查看全部分区 ↗</button>`;
-      summary.querySelector('button').onclick = () => { this.category = ''; this.cycle = 0; this.renderCategories(); this.renderView(); };
-    }
-    this.root.querySelector('[data-mode-note]').textContent = this.view === 'inspiration' ? '最近新增 / 阅读优先 · 停留时暂停轮换' : '按分区收纳 · 点击卡片展开阅读';
+    const categoryControl = this.root.querySelector('.atlas-categories summary');
+    const categoryLabel = this.shelfFilters.category ? `分区 · ${this.shelfFilters.category}` : '知识分区';
+    categoryControl.setAttribute('aria-label', categoryLabel);
+    categoryControl.title = categoryLabel;
+    categoryControl.closest('details').classList.toggle('is-filtered', Boolean(this.shelfFilters.category));
     if (!docs.length) {
-      target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.query ? '还没有找到这束灵感' : '给好奇心留一个位置'}</h2><p>${this.query ? '换个关键词，或查看其他分区。' : '添加第一份知识，让它在这里慢慢生长。'}</p><button class="knowledge-primary" data-empty-add>＋ 添加知识</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>体验示例泡泡</button>' : ''}</div>`;
-      target.querySelector('[data-empty-add]').onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
+      target.innerHTML = `<div class="knowledge-empty"><span>${symbols[this.view]}</span><h2>${this.shelfFilters.query ? '未找到匹配的资料' : '这里还没有资料'}</h2><p>${this.shelfFilters.query || this.shelfFilters.category ? '试试其他关键词或分区。' : '添加第一份资料。'}</p><button class="knowledge-primary" data-empty-add>添加资料</button>${!this.knowledge.documents.length ? '<button class="knowledge-secondary" data-examples>加载示例资料</button>' : ''}</div>`;
+      const add = target.querySelector('[data-empty-add]');
+      if (add) add.onclick = () => { this.editor = 'new'; this.selectedId = null; this.renderDetail(); };
       const examples = target.querySelector('[data-examples]');
-      if (examples) examples.onclick = () => { const count = this.knowledge.addExamples(); this.query = ''; this.category = ''; this.render(); this.persistNotice(); this.notify(`已添加 ${count} 份示例知识，可以自由编辑或删除`); };
+      if (examples) examples.onclick = () => { const count = this.knowledge.addExamples(); this.shelfFilters.query = ''; this.shelfFilters.category = ''; this.render(); this.persistNotice(); this.notify(`已添加 ${count} 份示例资料。`); };
       return;
     }
-    if (this.view === 'inspiration') {
-      // Keep six recent items visible; rotate older knowledge into the remaining six slots.
-      const older = docs.slice(6); const start = older.length ? (this.cycle * 6) % older.length : 0;
-      const ranked = [...docs.slice(0, 6), ...older.slice(start), ...older.slice(0, start)].slice(0, 12);
-      const shift = ranked.length ? this.cycle % ranked.length : 0;
-      const shown = [...ranked.slice(shift), ...ranked.slice(0, shift)];
-      target.innerHTML = `<div class="inspiration-caption"><span>灵感在此相遇</span><small>${docs.length} 份知识 · 当前浮现 ${shown.length} 份</small><button data-refresh aria-label="换一组灵感">换一组 ↻</button></div><div class="inspiration-field">${shown.map((d, i) => `<div class="bubble-slot" style="--delay:${i * -.7}s"><button class="knowledge-bubble" data-doc="${escapeText(d.id)}" style="--bubble-color:${this.color(d.category)};--bubble-size:${136 + Math.min(70, Math.sqrt(d.text.length) * 1.8)}px;--enter-delay:${i * 45}ms"><small>${escapeText(d.category)}</small><strong>${escapeText(d.title)}</strong><span>${escapeText(d.tags[0] || (docs.indexOf(d) < 3 ? '最近的灵感' : '点击探索'))} ↗</span></button></div>`).join('')}</div>`;
-      this.fieldMotion = new InspirationField(target.querySelector('.inspiration-field'));
-      target.querySelector('[data-refresh]').onclick = () => { this.cycle++; this.renderView(); };
-    } else {
-      const categories = this.category ? [this.category] : this.knowledge.categories;
-      target.innerHTML = `<div class="library-intro"><div><h2>你的私人图书馆</h2><p>把零散的发现，整理成有迹可循的收藏。</p></div><span>${docs.length} 份知识</span></div><div class="library-shelves">${categories.map(c => {
-        const items = docs.filter(d => d.category === c);
-        if (this.query && !items.length) return '';
-        return `<section class="library-section" style="--category-color:${this.color(c)}"><h3><i></i>${escapeText(c)}<small>${items.length.toString().padStart(2, '0')}</small></h3><div class="knowledge-card-grid">${items.map(d => `<button class="knowledge-card" data-doc="${escapeText(d.id)}"><span class="card-topline">${d.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}<span>↗</span></span><h4>${escapeText(d.title)}</h4><p>${escapeText(d.text.slice(0, 95) || '仅保存链接，点击查看来源。')}</p><footer><span>${escapeText(d.tags.slice(0, 2).map(t => '#' + t).join(' ') || c)}</span><small>${d.text.length} 字</small></footer></button>`).join('') || '<p class="category-empty">一层空书架，等待下一次发现。</p>'}</div></section>`;
-      }).join('')}</div>`;
+    const categories = this.shelfFilters.category ? [this.shelfFilters.category] : this.knowledge.categories;
+    target.innerHTML = `<div class="atlas-library"><header class="atlas-library-header"><h2>书架</h2><span>${docs.length} 份资料</span></header>
+      <div class="library-shelves atlas-shelves">${categories.map((category, index) => {
+        const items = docs.filter(doc => doc.category === category);
+        if (this.shelfFilters.query && !items.length) return '';
+        return `<section class="library-section atlas-shelf" style="--shelf-index:${Math.min(index, 7)}">
+          <h3>${escapeText(category)}<small>${items.length}</small></h3>
+          <div class="atlas-bookcase">
+            <div class="atlas-books">${items.map((doc, bookIndex) => `<button type="button" class="atlas-book" data-doc="${escapeText(doc.id)}" aria-label="${escapeText(doc.title)}" style="--book-style:${bookIndex % 4}">
+              <span class="atlas-book-model" aria-hidden="true"><span class="atlas-book-spine">${escapeText(doc.title)}</span><i class="atlas-book-cover"></i><i class="atlas-book-pages"></i></span>
+            </button>`).join('') || '<p class="category-empty">这个分区还没有资料。</p>'}</div>
+          </div>
+        </section>`;
+      }).join('')}</div></div>`;
+    target.querySelectorAll('.atlas-bookcase').forEach(mountCrystalCabinet);
+    target.querySelectorAll('[data-doc]').forEach(book => {
+      book.onclick = () => this.openKnowledgeDetail(book.dataset.doc);
+    });
+  }
+  openKnowledgeDetail(id) {
+    this.selectedId = id;
+    this.editor = null;
+    if (this.knowledge.documents.some(doc => doc.id === id)) {
+      this.knowledge.touch(id);
+      this.persistNotice();
     }
-    target.querySelectorAll('[data-doc]').forEach(b => b.onclick = () => { this.selectedId = b.dataset.doc; this.editor = null; this.knowledge.touch(this.selectedId); this.persistNotice(); this.renderDetail(); });
+    this.renderDetail();
   }
   renderDetail() {
-    this.stopReading();
+    const writing = this.mode === 'zhihu';
+    if (!writing) this.stopReading();
     const target = this.root.querySelector('.knowledge-detail'); if (!target) return;
-    const doc = this.knowledge.documents.find(d => d.id === this.selectedId);
-    target.hidden = !doc && !this.editor;
-    this.root.classList.toggle('has-detail', !target.hidden);
-    if (target.hidden) return;
-    const close = '<button data-detail-close class="detail-close" aria-label="关闭详情">×</button>';
+    const doc = this.readerDocument(this.selectedId);
+    const reading = this.view === 'library' && Boolean(doc) && !this.editor;
+    this.root.classList.toggle('is-library-reading', reading);
+    for (const element of this.root.querySelectorAll('.knowledge-main, .atlas-header, .atlas-crystal, .atlas-search-tray')) element.inert = reading;
+    const hasDetail = Boolean(doc || this.editor);
+    if (writing) {
+      if (!hasDetail) { target.close(); return; }
+    } else {
+      target.hidden = !hasDetail;
+      this.root.classList.toggle('has-detail', hasDetail);
+      target.classList.toggle('atlas-paper-form', Boolean(this.editor));
+      if (!hasDetail) return;
+    }
+    const close = '<button type="button" data-detail-close class="detail-close" aria-label="关闭详情">×</button>';
     target.scrollTop = 0;
     if (this.editor === 'categories') {
-      target.innerHTML = `${close}<small class="knowledge-eyebrow">MAKE ROOM FOR IDEAS</small><h2>整理你的分区</h2><p class="detail-muted">重命名会同步更新资料。删除分区后，资料移至待整理。</p><div class="category-edit-list">${this.knowledge.categories.map((c, i) => `<form data-rename="${i}"><input aria-label="分区名称" value="${escapeText(c)}" maxlength="30" required ${c === '待整理' ? 'disabled' : ''}><button ${c === '待整理' ? 'disabled' : ''}>保存</button><button type="button" data-delete-category="${i}" aria-label="删除${escapeText(c)}分区" ${c === '待整理' ? 'disabled' : ''}>×</button></form>`).join('')}</div><form data-new-category class="workspace-form"><label>新分区<input name="name" maxlength="30" placeholder="例如：旅行见闻" required></label><button class="knowledge-primary">＋ 新增分区</button></form>`;
-      target.querySelectorAll('[data-rename]').forEach(f => f.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const old = this.knowledge.categories[Number(f.dataset.rename)]; const next = f.querySelector('input').value; this.knowledge.renameCategory(old, next); if (this.category === old) this.category = next.trim(); this.refresh(); }); });
-      target.querySelectorAll('[data-delete-category]').forEach(b => b.onclick = () => this.tryAction(() => { const c = this.knowledge.categories[Number(b.dataset.deleteCategory)]; this.knowledge.removeCategory(c); if (this.category === c) this.category = ''; this.refresh(); }));
-      target.querySelector('[data-new-category]').onsubmit = e => { e.preventDefault(); this.tryAction(() => { this.knowledge.addCategory(new FormData(e.target).get('name')); this.refresh(); }); };
+      const documents = this.readerDocuments();
+      target.innerHTML = `${close}<h2 id="writing-dialog-title">知识分区</h2><ol class="category-edit-list">${this.knowledge.categories.map(category => `<li>${escapeText(category)} · ${documents.filter(doc => doc.category === category).length} 份资料</li>`).join('')}</ol>`;
     } else if (this.editor) {
-      target.innerHTML = `${close}<small class="knowledge-eyebrow">COLLECT SOMETHING GOOD</small><h2>${doc ? '编辑知识' : '一份新的发现'}</h2><form class="workspace-form" id="knowledge-add"><label>资料名称<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>知识正文<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>所属分区<select name="category">${this.options(doc?.category || this.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>✧ 本地分类建议</button><button type="button" data-ai>✦ AI 识别分区</button></div><p class="classification-status" role="status">AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。</p><label>标签 · 用逗号分隔<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感, 阅读"></label><button class="knowledge-primary" type="submit">${doc ? '保存修改' : '放入书墙'} ↗</button></form>`;
+      target.innerHTML = `${close}<h2 id="writing-dialog-title">${doc ? '编辑知识' : '新建资料'}</h2><form class="workspace-form" id="knowledge-add"><label>标题<input name="title" value="${escapeText(doc?.title || '')}" maxlength="120" required></label><label>正文<textarea name="text" rows="9" maxlength="100000" ${doc?.sourceUrl ? '' : 'required'}>${escapeText(doc?.text || '')}</textarea></label><label>分区<select name="category">${this.options(doc?.category || this.shelfFilters.category || '待整理')}</select></label><div class="classification-actions"><button type="button" data-suggest>推荐分区</button><button type="button" data-ai>请模型推荐</button></div><p class="classification-status" role="status">此操作会将标题和正文的前 6000 个字符发送给你配置的模型。请确认推荐分区后再保存。</p><label>标签（用逗号分隔）<input name="tags" maxlength="200" value="${escapeText(doc?.tags.join(', ') || '')}" placeholder="例如：灵感，阅读"></label><div class="classification-actions"><button type="button" data-suggest-tags>推荐标签</button></div><div data-tag-suggestions class="knowledge-tag-suggestions"></div><p class="classification-status" role="status" data-tag-status>在标题和正文的前 6000 个字符中匹配已有标签。点击推荐标签即可添加。</p><button class="knowledge-primary" type="submit">${writing ? '保存到写作台' : doc ? '保存修改' : '保存资料'} ↗</button></form>`;
       const form = target.querySelector('form');
       if (doc?.structuredBlocks) form.elements.text.readOnly = true;
-      form.onsubmit = e => { e.preventDefault(); this.tryAction(() => { const data = Object.fromEntries(new FormData(form)); const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags); this.selectedId = saved.id; this.editor = null; this.category = saved.category; this.query = ''; this.render(); this.notify('已保存到知识书墙'); }); };
-      target.querySelector('[data-suggest]').onclick = () => { const data = new FormData(form); this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), '本地关键词建议，可手动调整。'); };
+      form.querySelector('[data-suggest-tags]').onclick = () => this.suggestTags(form);
+      form.onsubmit = event => {
+        event.preventDefault();
+        this.tryAction(() => {
+          const data = Object.fromEntries(new FormData(form));
+          if (writing) {
+            this.saveWritingDraft(data, doc, target);
+            return;
+          }
+          const saved = doc ? this.knowledge.update(doc.id, data) : this.knowledge.add(data.title, data.text, data.category, data.tags);
+          this.editor = null;
+          this.selectedId = saved.id;
+          this.shelfFilters.category = saved.category;
+          this.shelfFilters.query = '';
+          this.render();
+          if (this.knowledge.persisted) this.notify('资料已保存。');
+        });
+      };
+      target.querySelector('[data-suggest]').onclick = () => { const data = new FormData(form); this.setSuggestion(form, suggestCategory(data.get('title'), data.get('text')), '已根据关键词推荐分区，你可以手动修改。'); };
       target.querySelector('[data-ai]').onclick = async e => {
         const button = e.currentTarget; const data = new FormData(form);
-        if (!String(data.get('title')).trim() && !String(data.get('text')).trim()) { target.querySelector('.classification-status').textContent = '先填写标题或正文，再识别分区。'; return; }
-        button.disabled = true; target.querySelector('.classification-status').textContent = '正在识别分区…';
+        if (!String(data.get('title')).trim() && !String(data.get('text')).trim()) { target.querySelector('.classification-status').textContent = '请先填写标题或正文。'; return; }
+        button.disabled = true; target.querySelector('.classification-status').textContent = '正在推荐分区…';
         try {
           const response = await fetch('/api/knowledge/classify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: data.get('title'), text: String(data.get('text')).slice(0, 6000), categories: this.knowledge.categories }), signal: AbortSignal.timeout(55000) });
           const result = await response.json().catch(() => null);
-          if (!response.ok) throw new Error(result?.error?.message || 'AI 服务尚未就绪，请配置并启动后端；也可以使用本地分类建议。');
-          if (typeof result?.category !== 'string' || !result.category.trim()) throw new Error('AI 未返回有效分区，请重试。');
-          if (form.isConnected) this.setSuggestion(form, result.category.trim().slice(0, 30), 'AI 已建议分区，保存知识时生效。');
-        } catch (error) { if (form.isConnected) target.querySelector('.classification-status').textContent = error.name === 'TimeoutError' ? 'AI 响应超时，可以重试或使用本地建议。' : error.message; }
+          if (!response.ok) throw new Error(result?.error?.message || '模型暂时不可用，请试试本地分区推荐。');
+          if (typeof result?.category !== 'string' || !result.category.trim()) throw new Error('模型未返回分区建议，请重试。');
+          if (form.isConnected) this.setSuggestion(form, result.category.trim().slice(0, 30), '请确认推荐分区后再保存。');
+        } catch (error) { if (form.isConnected) target.querySelector('.classification-status').textContent = error.name === 'TimeoutError' ? '模型响应超时，请重试或使用本地推荐。' : localizedErrorMessage(error, '分区推荐失败，请重试或使用本地推荐。'); }
         finally { button.disabled = false; }
       };
     } else if (doc) {
-      target.innerHTML = `${close}<small class="detail-category" style="color:${this.color(doc.category)}">${escapeText(doc.category)} / ${doc.kind === 'zhihu' ? '知乎收藏' : '知识笔记'}</small><h2>${escapeText(doc.title)}</h2><div class="detail-tags">${doc.tags.map(t => `<span># ${escapeText(t)}</span>`).join('')}</div><small class="detail-muted">${doc.isExample ? '示例知识 · ' : ''}${doc.text.length} 字 · 已保存于本浏览器</small><div class="knowledge-reading">${escapeText(doc.text || '这份收藏仅保存了链接，可以打开原文阅读。')}</div>${this.sourceLink(doc.sourceUrl)}<div class="detail-actions"><button data-edit class="knowledge-secondary">编辑知识</button><button data-remove class="knowledge-danger">移除资料</button></div><div class="delete-confirm" hidden><p>确定移除这份资料？此操作无法撤销。</p><button data-confirm-remove class="knowledge-danger">确定移除</button><button data-cancel-remove>保留</button></div>`;
-      this.startReading(doc, target.querySelector('.knowledge-reading'), target);
-      target.querySelector('[data-edit]').onclick = () => { this.editor = 'edit'; this.renderDetail(); };
-      target.querySelector('[data-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = false; };
-      target.querySelector('[data-cancel-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = true; };
-      target.querySelector('[data-confirm-remove]').onclick = () => { this.removeDocument(doc.id); this.selectedId = null; this.persistNotice(); this.refresh(); };
+      target.innerHTML = `${close}<small class="detail-category" style="color:${this.color(doc.category)}">${escapeText(doc.category)} / ${doc.kind === 'zhihu' ? '知乎收藏' : '笔记'}</small><h2>${escapeText(doc.title)}</h2><div class="detail-tags">${doc.tags.map(t => `<span># ${escapeText(t)}</span>`).join('')}</div><small class="detail-muted">${doc.isExample ? '示例 · ' : ''}${doc.text.length} 字符 · 已保存在本地</small><div class="knowledge-reading">${escapeText(doc.text || '请打开原文阅读。')}</div>${this.sourceLink(doc.sourceUrl)}${this.view === 'graph' ? '' : '<div class="detail-actions"><button data-edit class="knowledge-secondary">编辑知识</button><button data-remove class="knowledge-danger">移除资料</button></div><div class="delete-confirm" hidden><p>永久移除这份资料？</p><button data-confirm-remove class="knowledge-danger">移除</button><button data-cancel-remove>保留</button></div>'}`;
+      const linked = this.knowledge.relationIndex().get('document:' + doc.id)?.links || [];
+      if (linked.length) {
+        const related = document.createElement('p');
+        related.className = 'detail-muted';
+        related.textContent = '星球连线 · ' + linked.map(node => node.type + '「' + node.label + '」').join('、');
+        target.querySelector('.detail-tags').after(related);
+      }
+      if (reading) {
+        const titlePage = document.createElement('section');
+        titlePage.className = 'atlas-title-leaf';
+        titlePage.append(...target.querySelectorAll('.detail-category, h2, .detail-tags, .detail-muted'));
+        const textPage = document.createElement('section');
+        textPage.className = 'atlas-text-leaf';
+        const closeButton = target.querySelector('[data-detail-close]');
+        textPage.append(...[...target.children].filter(child => child !== closeButton));
+        target.append(titlePage, textPage);
+      }
+      const body = target.querySelector('.knowledge-reading');
+      const bookUsesWritingDesk = reading && (this.writingDrafts.entries.has(doc.id) ||
+        this.blockDocuments.workingCopy(doc) || doc.html || doc.images?.length);
+      if (bookUsesWritingDesk) this.mountWritingDeskBook(doc, body, target);
+      else this.startReading(doc, body, target);
+      if (this.view !== 'graph') {
+        target.querySelector('[data-edit]').onclick = () => {
+          if (bookUsesWritingDesk) { this.onOpenWritingBook?.(doc.id); return; }
+          this.editor = 'edit';
+          this.renderDetail();
+        };
+        target.querySelector('[data-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = false; };
+        target.querySelector('[data-cancel-remove]').onclick = () => { target.querySelector('.delete-confirm').hidden = true; };
+        target.querySelector('[data-confirm-remove]').onclick = () => { if (this.writingDrafts.entries.has(doc.id)) this.removeWritingDraft(doc);
+          else this.removeDocument(doc.id);
+          this.selectedId = null;
+          this.persistNotice();
+          this.refresh(); };
+      }
     }
-    target.querySelector('[data-detail-close]').onclick = () => { this.editor = null; this.selectedId = null; this.renderDetail(); };
+    const closeDetail = () => {
+      this.editor = null;
+      this.selectedId = null;
+      this.renderDetail();
+      if (reading) this.root.querySelector('[data-doc="' + CSS.escape(doc.id) + '"]')?.focus({ preventScroll: true });
+    };
+    target.querySelector('[data-detail-close]').onclick = closeDetail;
+    if (writing) {
+      if (!target.open) target.showModal();
+      target.oncancel = event => { event.preventDefault(); closeDetail(); };
+      target.onkeydown = event => { if (event.key === 'Escape') event.stopPropagation(); };
+    } else this.root.querySelector('.atlas-reader-veil').onclick = closeDetail;
     target.querySelector('input, textarea, [data-detail-close]')?.focus();
+  }
+  async suggestTags(form) {
+    const status = form.querySelector('[data-tag-status]');
+    const target = form.querySelector('[data-tag-suggestions]');
+    const button = form.querySelector('[data-suggest-tags]');
+    const input = form.elements.tags;
+    const readTags = () => input.value.split(/[,，]/).map(tag => tag.trim().slice(0, 24)).filter(Boolean);
+    const vocabulary = new Map();
+    for (const doc of this.knowledge.recent(Infinity)) {
+      for (const tag of doc.tags) {
+        const label = tag.trim().slice(0, 24);
+        const key = graphTagKey(label);
+        if (key && key !== '示例' && !vocabulary.has(key)) vocabulary.set(key, label);
+      }
+      if (vocabulary.size >= 160) break;
+    }
+    target.replaceChildren();
+    if (!vocabulary.size) { status.textContent = '请先给已有资料添加标签。'; return; }
+    button.disabled = true;
+    status.textContent = '正在匹配标签…';
+    const title = form.elements.title.value;
+    const text = form.elements.text.value.slice(0, 6000);
+    try {
+      const { suggestions } = await requestKnowledge('suggest-tags', {
+        title, text,
+        vocabulary: [...vocabulary.values()].slice(0, 160), existing_tags: readTags().slice(0, 8),
+      }, AbortSignal.timeout(6000));
+      if (!form.isConnected) return;
+      if (title !== form.elements.title.value || text !== form.elements.text.value.slice(0, 6000)) {
+        status.textContent = '资料内容已更改，请重新获取推荐。';
+        return;
+      }
+      status.textContent = suggestions.length ? '请选择标签，再保存资料。' : '没有可添加的匹配标签。';
+      for (const { label, matched_in } of suggestions) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = `＋ ${label} · ${matched_in}`;
+        option.onclick = () => {
+          const tags = readTags();
+          if (tags.length >= 8) { status.textContent = '最多可添加八个标签。'; return; }
+          if (!tags.some(tag => graphTagKey(tag) === graphTagKey(label))) {
+            const next = [...tags, label].join(', ');
+            if (next.length > input.maxLength) { status.textContent = '标签总长度已达上限。'; return; }
+            input.value = next;
+          }
+          option.remove();
+          status.textContent = '标签已添加，保存资料后生效。';
+          input.focus();
+        };
+        target.append(option);
+      }
+    } catch {
+      if (form.isConnected) status.textContent = '暂时无法推荐标签，可以手动填写。';
+    } finally { button.disabled = false; }
   }
   setSuggestion(form, category, message) {
     const select = form.elements.category;
@@ -197,66 +466,158 @@ export class KnowledgePanel {
     select.value = category;
     form.querySelector('.classification-status').textContent = message;
   }
-  refresh() { this.persistNotice(); const total = this.root.querySelector('.knowledge-header h1 span'); if (total) total.textContent = `${this.knowledge.documents.length} 份收藏`; this.renderCategories(); this.renderView(); this.renderDetail(); }
-  tryAction(action) { try { action(); this.persistNotice(); } catch (error) { this.notify(error.message); } }
+  refresh() { this.persistNotice(); if (this.mode === 'zhihu') { this.renderDetail(); return; } const total = this.root.querySelector('.knowledge-header h1 span'); if (total) total.textContent = `${this.knowledge.documents.length} 份资料`; this.renderCategories(); this.renderView(); this.renderDetail(); }
+  tryAction(action) { try { action(); this.persistNotice(); } catch (error) { this.notify(localizedErrorMessage(error, '操作失败，请重试。')); } }
   importFiles() {
     const input = document.createElement('input'); input.type = 'file'; input.multiple = true; input.accept = '.txt,.md,text/plain,text/markdown';
     input.onchange = async () => {
       for (const file of input.files) {
         try {
-          if (file.size > 400000) throw new Error(`${file.name} 过大，请控制在 400KB 内`);
-          const text = await file.text(); this.knowledge.add(file.name, text, this.category || suggestCategory(file.name, text));
-        } catch (error) { this.notify(error.message); }
+          if (file.size > 400000) throw new Error(`${file.name} 超过 400 KB 的大小限制。`);
+          const text = await file.text(); this.knowledge.add(file.name, text, this.shelfFilters.category || suggestCategory(file.name, text));
+        } catch (error) { this.notify(localizedErrorMessage(error, '操作失败，请重试。')); }
       }
       this.persistNotice(); this.render();
     }; input.click();
   }
+  importWebClip(clip, token) {
+    const source = new URL(clip.key);
+    const kind = source.hostname === 'zhihu.com' || source.hostname.endsWith('.zhihu.com') ? 'zhihu' : 'web';
+    const images = clip.images.filter(image => /^https:\/\//i.test(image.url));
+    if (!clip.text.trim() && !images.length) throw new Error('请选择要导入的文字或图片。');
+    const existing = [...this.writingDrafts.entries.values()].find(doc => doc.extensionImportToken === token);
+    if (existing) return existing;
+    const original = kind === 'zhihu' ? this.knowledge.findZhihuSource(source.href) : null;
+    const summary = original?.sourceExcerpt && !this.writingDrafts.entries.has(original.id) ? original : null;
+    const id = summary?.id ?? token;
+    const { doc, persisted } = this.writingDrafts.save(
+      { title: clip.title || summary?.title || '网页摘录', text: clip.text },
+      { ...summary, id, kind, documentType: 'web', author: clip.author || summary?.author, sourceUrl: source.href,
+        images, sourceExcerpt: false, extensionImportToken: token },
+    );
+    if (!persisted) {
+      this.writingDrafts.entries.delete(id);
+      throw new Error('浏览器无法保存写作台草稿，请检查可用存储后重试。');
+    }
+    return doc;
+  }
+  importPlanetArticle(item) {
+    try {
+      const { doc, duplicate } = this.knowledge.addZhihuResult(item);
+      this.persistNotice();
+      this.open('zhihu', doc.id);
+      this.onLibraryTabChange?.('library');
+      if (this.knowledge.persisted) this.notify(duplicate ? '已打开写作台中的资料' : '已导入写作台');
+    } catch (error) {
+      this.notify(localizedErrorMessage(error, '无法导入这条知乎内容。'));
+    }
+  }
   renderZhihu() {
-    this.root.innerHTML = libraryHome(this.zhihuQuery);
+    this.onCloseDeskChat?.();
+    this.root.innerHTML = libraryHome(this.zhihuQuery, this.agents);
     this.libraryTab = 'library';
     this.miniMe.mount(this.root.querySelector('.mini-me-page'));
-    this.root.querySelectorAll('[data-library-tab]').forEach(button => {
-      button.onclick = () => this.showLibraryTab(button.dataset.libraryTab);
+    this.mountReadingPet();
+    this.root.querySelectorAll('[data-writing-action]').forEach(button => {
+      button.onclick = () => {
+        this.editor = button.dataset.writingAction;
+        this.selectedId = null;
+        this.renderDetail();
+      };
     });
-    const form = this.root.querySelector('#library-web-form');
-    const toggles = this.root.querySelectorAll('[data-library-settings], [data-web-import]');
-    toggles.forEach(button => button.onclick = () => {
-      form.hidden = !form.hidden;
-      toggles.forEach(toggle => toggle.setAttribute('aria-expanded', String(!form.hidden)));
-      if (!form.hidden) form.elements.url.focus();
+    this.root.querySelector('[data-recent-extension-import]').onclick = () => {
+      const imported = this.readerDocuments()
+        .filter(doc => doc.extensionImportToken || (doc.sourceUrl && Array.isArray(doc.images)))
+        .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (imported) this.openReaderArticle(imported.id);
+      else this.notify('当前浏览器的写作台还没有扩展导入记录。');
+    };
+    this.root.querySelector('[data-library-settings]').onclick = () => this.openReaderImport();
+    this.root.querySelector('[data-import-planet]').onclick = () => this.onImportPlanet?.();
+    this.root.querySelector('[data-import-to-chat]').onclick = () => this.onImportToChat?.();
+    this.root.querySelector('[data-open-wall]')?.addEventListener('click', () => this.openCategory(''));
+    this.root.querySelector('[data-import-from-wall]')?.addEventListener('click', () => {
+      const id = this.root.querySelector('[data-import-wall-select]')?.value;
+      if (!id) { this.notify('知识书墙里还没有可导入的资料。'); return; }
+      this.openReaderArticle(id);
+      this.notify('已从知识书墙导入到写作台。');
     });
-    this.cancelLibraryImport = bindLibraryFile(this.root, async (preview, file, isCurrent, rendered) => {
-      try { await saveOriginal(preview.fileHash, file, rendered); }
-      catch { throw new Error('无法保存原始文件，请检查浏览器存储权限和剩余空间。'); }
-      if (!isCurrent()) return;
-      const { doc, duplicate } = this.knowledge.addImportedDocument(preview);
-      if (duplicate) this.notify('该文件已在阅读角中，已打开原记录');
-      this.zhihuQuery = '';
+    this.root.querySelector('[data-new-blank-doc]')?.addEventListener('click', () => {
+      const count = [...this.writingDrafts.entries.values()].filter(d => d.title.startsWith('未命名文档')).length;
+      const title = count ? `未命名文档 ${count + 1}` : '未命名文档';
+      const { doc } = this.writingDrafts.save({ title, text: '', category: '待整理', tags: '', allowEmpty: true });
+      const state = this.blockDocuments.load(doc, () => [{ id: crypto.randomUUID(), type: 'paragraph', content: '' }]);
+      state.dirty = true;
+      this.blockDocuments.save(doc.id, state);
+      this.selectReaderArticle(doc.id);
       this.deferOriginalResume = false;
-      this.readingId = doc.id;
-      this.render();
+      this.renderZhihuContent();
+      this.focusReaderTab();
+      this.notify(`已新建空白文档《${doc.title}》，点击上方「编辑」即可开始写作。`);
     });
     this.root.querySelector('[data-close]').onclick = () => this.root.close();
-    this.root.querySelector('.zhihu-search-bar input').oninput = event => {
-      this.zhihuQuery = event.target.value; this.readingId = null; this.renderZhihuContent();
+    const search = this.root.querySelector('.library-search');
+    const searchInput = search.querySelector('input');
+    const searchToggle = this.root.querySelector('[data-library-search-toggle]');
+    searchToggle.onclick = () => {
+      search.hidden = !search.hidden;
+      searchToggle.setAttribute('aria-expanded', String(!search.hidden));
+      if (!search.hidden) searchInput.focus();
+      else if (searchInput.value) {
+        searchInput.value = '';
+        this.zhihuQuery = '';
+        this.renderLibraryList();
+      }
     };
-    this.root.onkeydown = event => { if (event.key === 'Escape') this.root.close(); };
-    form.onsubmit = event => {
-      event.preventDefault(); const data = new FormData(event.target);
-      try {
-        const doc = this.knowledge.addWebLink(data.get('title'), data.get('url'), data.get('text'), data.get('author'));
-        if (!this.knowledge.persisted) this.notify('存储已满，链接仅保留在本次会话');
-        this.zhihuQuery = ''; this.readingId = doc.id; this.render();
-      } catch (error) { this.notify(error.message); }
+    searchInput.oninput = () => {
+      this.zhihuQuery = searchInput.value;
+      this.renderLibraryList();
+    };
+    this.root.querySelector('[data-library-list]').onkeydown = event => {
+      const tabs = [...event.currentTarget.querySelectorAll('[role=tab]')];
+      const index = tabs.indexOf(event.target);
+      if (index < 0) return;
+      let next;
+      switch (event.key) {
+        case 'ArrowLeft': next = (index - 1 + tabs.length) % tabs.length; break;
+        case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        case 'Home': next = 0; break;
+        case 'End': next = tabs.length - 1; break;
+        case 'Delete':
+          event.preventDefault();
+          this.closeReaderTab(event.target);
+          return;
+        default: return;
+      }
+      event.preventDefault();
+      tabs[next].click();
+    };
+    this.root.onkeydown = event => {
+      if (event.key !== 'Escape') return;
+      const closeChat = this.root.querySelector('.desk-chat[open] [data-close]');
+      if (closeChat) {
+        event.stopPropagation();
+        closeChat.click();
+      } else this.root.close();
     };
     this.readingLauncher ??= new ZhihuReadingLauncher({ notify: this.notify, onSave: article => {
       const text = article.blocks.map(block => block.text).filter(Boolean).join('\n\n');
-      const existing = this.knowledge.documents.find(doc => doc.kind === 'zhihu' && doc.sourceUrl === article.key);
-      const saved = existing ? this.knowledge.update(existing.id, { title: article.title || '知乎阅读', text }) : this.knowledge.addZhihuLink(article.title || '知乎阅读', article.key, text);
-      this.readingId = saved.id; this.zhihuQuery = ''; this.persistNotice(); this.renderZhihuContent();
+      if (!text.trim()) throw new Error('还没有读到可保存的正文，请在知乎打开完整内容后重试。');
+      const existing = this.knowledge.findZhihuSource(article.key);
+      const saved = existing ? this.knowledge.update(existing.id, { title: article.title || '知乎阅读', text, sourceExcerpt: false }) : this.knowledge.addZhihuLink(article.title || '知乎阅读', article.key, text);
+      this.selectReaderArticle(saved.id);
+      this.zhihuQuery = '';
+      this.root.querySelector('.library-search input').value = '';
+      this.persistNotice();
+      this.renderZhihuContent();
       this.notify('已保存到本地知识区');
     } });
-    this.root.querySelector('.zhihu-web-content').prepend(this.readingLauncher.root);
+    if (!this.readerDocument(this.readingId) || this.closedReaderTabs.has(this.readingId)) {
+      const entries = this.readerEntries({ recent: true });
+      const imported = entries.find(({ doc }) => doc.extensionImportToken || (doc.sourceUrl && Array.isArray(doc.images)));
+      this.readingId = (imported ?? entries[0])?.doc.id ?? null;
+      this.persistReaderTabs();
+    }
     this.renderZhihuContent();
     if (this.lastHits) this.showResults(this.lastHits);
   }
@@ -264,14 +625,18 @@ export class KnowledgePanel {
     if (this.mode !== 'zhihu') return;
     if (tab !== this.libraryTab && this.libraryTab === 'library') this.libraryScroll = window.scrollY;
     const reading = tab === 'library';
+    if (!reading) this.onCloseDeskChat?.();
     this.libraryTab = tab;
+    this.root.classList.add('writing-desk-theme');
     this.updateReuseRoute(tab === 'reuse');
-    this.root.querySelector('.library-search').hidden = !reading;
-    this.root.querySelector('.zhihu-web-content').hidden = !reading;
+    this.root.querySelector('.article-reader-layout').hidden = !reading;
+    const title = reading ? '写作台' : '看山分身';
+    this.root.setAttribute('aria-label', title);
+    this.root.querySelector('.article-reader-title').textContent = title;
+    this.root.querySelector('.writing-actions').hidden = !reading;
+    this.root.querySelector('[data-close]').setAttribute('aria-label', '关闭' + title);
     this.root.querySelector('.mini-me-page').hidden = reading;
-    this.root.querySelector('[data-library-settings]').hidden = !reading || Boolean(this.readingId);
-    this.root.querySelectorAll('[data-library-tab]').forEach(button =>
-      button.setAttribute('aria-pressed', String(button.dataset.libraryTab === tab)));
+    this.onLibraryTabChange?.(tab);
     this.miniMe.open(tab);
     window.scrollTo({ top: reading ? this.libraryScroll || 0 : 0, behavior: 'instant' });
   }
@@ -280,12 +645,12 @@ export class KnowledgePanel {
     else if (location.hash === knowledgeReuseRoute) history.replaceState(history.state, '', location.pathname + location.search);
   }
   openMiniMeSource(card) {
-    const doc = this.knowledge.documents.find(item => item.id === card.documentId);
+    const doc = this.readerDocument(card.documentId);
     if (!doc) { this.notify('原文已移除，仍可查看历史摘录'); return; }
     const tab = this.libraryTab;
     this.showLibraryTab('library');
-    if (this.readingId !== doc.id) {
-      this.readingId = doc.id;
+    if (this.readingId !== doc.id || this.readerImportActive) {
+      this.selectReaderArticle(doc.id);
       this.deferOriginalResume = true;
       this.renderZhihuContent();
     }
@@ -293,11 +658,112 @@ export class KnowledgePanel {
     const back = document.createElement('button');
     back.type = 'button';
     back.className = 'knowledge-secondary';
-    back.textContent = '返回知识复用';
+    back.textContent = '返回看山分身';
     back.onclick = () => { back.remove(); this.showLibraryTab(tab); };
     article.querySelector('.mini-source-return')?.remove();
     back.classList.add('mini-source-return');
     article.prepend(back);
+    this.scrollToReadingAnchor(doc, card);
+  }
+  openWorkflowDocument(id) {
+    if (!this.readerDocument(id)) { this.notify('未找到目标文档。'); return; }
+    this.showLibraryTab('library');
+    this.openReaderArticle(id);
+    this.renderPendingDelivery();
+  }
+  sendCurrentToAvatar(selected, avatarId, scope) {
+    const doc = this.blockDesk?.projected() ?? this.blockDocuments.project(selected);
+    let text = doc.text;
+    let quote = doc.text.slice(0, 240);
+    if (scope === 'selection') {
+      const picked = (this.blockDesk?.getSelectedText?.() || window.getSelection?.()?.toString() || '').trim();
+      if (!picked) { this.notify('请先在正文中选中一段文字，再发送到分身。'); return; }
+      text = picked;
+      quote = picked;
+    } else if (scope === 'highlights') {
+      const highlights = this.workflowDeskService.highlights(doc.id);
+      if (!highlights) { this.notify('当前文章还没有高亮或阅读批注。'); return; }
+      text = highlights;
+      quote = highlights.slice(0, 240);
+    }
+    this.miniMe.openAvatar(avatarId, {
+      id: `desk:${doc.id}:${scope}`,
+      documentId: doc.id,
+      title: doc.title,
+      sourceUrl: doc.sourceUrl,
+      kind: scope,
+      text,
+      quote,
+    });
+  }
+  renderPendingDelivery() {
+    const host = this.root?.querySelector('[data-desk-pending-delivery]');
+    if (!host) return;
+    const delivery = this.readingId ? this.workflowDeskService.getPending(this.readingId) : null;
+    if (!delivery) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    const isReading = !this.blockDesk || this.blockDesk.isReading();
+    const actionLabel = delivery.mode === 'insert' ? '确认插入当前位置' : '确认追加到正文';
+    host.hidden = false;
+    host.innerHTML = `<section class="desk-pending-delivery" aria-label="待确认的 AI 生成内容">
+      <strong>来自工作流的 AI 生成内容（${delivery.blocks.length} 个区块）</strong>
+      <p class="mini-provenance">${escapeText(formatProvenance(delivery.provenance))}</p>
+      <pre>${escapeText(delivery.markdown.slice(0, 1200))}${delivery.markdown.length > 1200 ? '…' : ''}</pre>
+      ${isReading ? '<p role="status">当前为阅读模式，禁止直接修改正文；请切换到编辑模式后再确认应用，或改存为 AI 批注。</p>' : ''}
+      <div class="desk-pending-actions">
+        ${isReading
+          ? '<button type="button" class="knowledge-primary" data-pending-switch-edit>切换到编辑模式</button>'
+          : `<button type="button" class="knowledge-primary" data-pending-apply>${actionLabel}</button>`}
+        <button type="button" class="knowledge-secondary" data-pending-annotate>改存为 AI 批注</button>
+        <button type="button" class="knowledge-secondary" data-pending-discard>放弃</button>
+      </div>
+    </section>`;
+    host.querySelector('[data-pending-switch-edit]')?.addEventListener('click', () => {
+      this.root.querySelector('[data-writing-mode="editing"]')?.click();
+    });
+    host.querySelector('[data-pending-apply]')?.addEventListener('click', () => {
+      try {
+        this.workflowDeskService.applyPending(this.readingId, this.blockDesk);
+        this.notify('已将 AI 生成内容应用到文档。');
+      } catch (error) {
+        this.notify(error.message || '应用失败。');
+      }
+    });
+    host.querySelector('[data-pending-annotate]')?.addEventListener('click', async () => {
+      try {
+        await this.workflowDeskService.deliver({
+          mode: 'annotation',
+          markdown: delivery.markdown,
+          documentId: delivery.documentId,
+          provenance: delivery.provenance,
+        });
+        this.workflowDeskService.discardPending(delivery.documentId);
+        this.notify('已保存为 AI 批注。');
+      } catch (error) {
+        this.notify(error.message || '保存批注失败。');
+      }
+    });
+    host.querySelector('[data-pending-discard]')?.addEventListener('click', () => {
+      this.workflowDeskService.discardPending(delivery.documentId);
+    });
+  }
+  scrollToReadingAnchor(doc, card) {
+    const article = this.root.querySelector('.zhihu-reader');
+    if (this.blockDesk && this.readingId === doc.id) {
+      const blocks = documentReadingBlocks(this.blockDesk.projected());
+      const target = blocks.find(block => block.id === card.blockId) ??
+        blocks.find(block => card.quote && block.text.includes(card.quote));
+      if (target) this.blockDesk.scrollToBlock(target.id);
+      else this.notify('原区块已移动或删除，可在阅读记录中查看保存的摘录。');
+      return;
+    }
+    if (article?.querySelector('.hackson-block-desk') && this.readingId === doc.id) {
+      this.pendingBlockJump = { doc, card };
+      return;
+    }
     const page = card.page ?? card.slide;
     if (page) {
       const input = article.querySelector('.pdf-reader-toolbar input');
@@ -325,53 +791,445 @@ export class KnowledgePanel {
     } else {
       const nodes = article.querySelectorAll('.zhihu-article-body > p');
       const blocks = documentReadingBlocks(doc);
-      const index = blocks.findIndex(block => block.offset === card.offset || block.text.includes(card.quote));
-      if (nodes[index]) nodes[index].scrollIntoView({ block: 'center' });
+      let index = blocks.findIndex(block => block.id === card.blockId);
+      if (index < 0) index = blocks.findIndex(block => block.offset === card.offset || block.text.includes(card.quote));
+      if (nodes[index]) {
+        const node = nodes[index];
+        node.scrollIntoView({ block: 'center' });
+        node.classList.add('reading-highlight-flash');
+        setTimeout(() => node.classList.remove('reading-highlight-flash'), 1600);
+      }
       else article.scrollIntoView({ block: 'start' });
     }
+  }
+  mountReadingPet() {
+    const bar = this.root.querySelector('.mini-reading-tools');
+    const avatar = bar.querySelector('.mini-reading-avatar');
+    const settings = bar.querySelector('[data-pet-settings]');
+    const panel = bar.querySelector('.mini-reading-target');
+    const size = panel.querySelector('[data-pet-size]');
+    const visible = panel.querySelector('[data-pet-visible]');
+    const key = 'hackson.reading-pet.preferences';
+    try {
+      const saved = JSON.parse(this.knowledge.storage?.getItem(key) || 'null');
+      if (['small', 'normal', 'large'].includes(saved?.size)) size.value = saved.size;
+      if (typeof saved?.visible === 'boolean') visible.checked = saved.visible;
+    } catch { /* Defaults remain usable without browser storage. */ }
+    const apply = () => {
+      bar.dataset.petSize = size.value;
+      avatar.hidden = !visible.checked;
+    };
+    const save = () => {
+      apply();
+      try { this.knowledge.storage?.setItem(key, JSON.stringify({ size: size.value, visible: visible.checked })); }
+      catch { /* Keep the current reading view usable. */ }
+    };
+    const toggle = open => {
+      panel.hidden = !open;
+      settings.setAttribute('aria-expanded', String(open));
+    };
+    settings.onclick = () => toggle(panel.hidden);
+    panel.querySelector('[data-pet-close-settings]').onclick = () => { toggle(false); settings.focus(); };
+    size.onchange = visible.onchange = save;
+    apply();
+    let model, cancelled = false;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      import('./ReadingPetModel.js').then(({ mountReadingPet }) => {
+        if (!cancelled) model = mountReadingPet(avatar.querySelector('canvas'), () => avatar.classList.add('has-model'));
+      }).catch(() => { /* The fallback icon remains actionable. */ });
+    });
+    observer.observe(avatar);
+    this.stopReadingPet = () => { cancelled = true; observer.disconnect(); model?.dispose(); };
+  }
+  bindReadingPet(doc, body, api) {
+    const bar = this.root.querySelector('.mini-reading-tools');
+    this.stopMiniMeSelection = bindMiniMeSelection(bar, body, doc,
+      (article, selection) => {
+        if (this.libraryTab === 'library') this.onDeskChat?.(article, selection);
+        else this.onAgentConversation?.(undefined, article, selection);
+      }, {
+        getDoc: api ? () => api.projected() : undefined,
+        openAssistant: api && !api.isReading() ? api.openAssistant : undefined,
+      });
+  }
+  selectReaderArticle(id) {
+    this.closedReaderTabs.delete(id);
+    this.readingId = id;
+    this.readerImportActive = false;
+    this.persistReaderTabs();
+  }
+  persistReaderTabs() {
+    saveWritingDesk(this.knowledge.storage, this.readingId, this.closedReaderTabs);
+  }
+  readerDocument(id) {
+    return this.writingDrafts.entries.get(id) ?? this.knowledge.documents.find(doc => doc.id === id);
+  }
+  readerDocuments() {
+    const documents = new Map(this.knowledge.documents.map(doc => [doc.id, doc]));
+    for (const [id, doc] of this.writingDrafts.entries) documents.set(id, doc);
+    return [...documents.values()];
+  }
+  saveWritingDraft(values, original, dialog) {
+    const { doc, persisted } = this.writingDrafts.save(values, original);
+    dialog?.close();
+    this.editor = null;
+    this.selectReaderArticle(doc.id);
+    this.deferOriginalResume = false;
+    this.renderZhihuContent();
+    this.focusReaderTab();
+    this.notify(persisted ? '草稿已保存到写作台。' : '浏览器无法保存，草稿暂留在本次会话。');
+  }
+  publishWritingDraft(draft) {
+    const existing = this.knowledge.documents.find(doc => doc.id === draft.id);
+    const category = this.knowledge.categories.includes(draft.category) ? draft.category : '待整理';
+    const tags = draft.tags.join(', ');
+    const saved = existing
+      ? this.knowledge.update(draft.id, { title: draft.title, text: existing.structuredBlocks ? undefined : draft.text, category, tags,
+        ...(draft.extensionImportToken && { images: draft.images, sourceExcerpt: false }) })
+      : this.knowledge.add(draft.title, draft.text, category, tags, { id: draft.id, source: draft });
+    if (!this.knowledge.persisted) return;
+    const cleared = this.writingDrafts.remove(draft.id);
+    this.openSavedOnWall(saved);
+    this.notify(cleared ? '已存入知识库。' : '已存入知识库，写作台草稿缓存暂时无法清除。');
+  }
+  removeWritingDraft(doc) {
+    this.stopReading();
+    if (!this.writingDrafts.remove(doc.id)) this.notify('浏览器无法同步移除草稿。');
+    if (this.knowledge.documents.some(item => item.id === doc.id)) return;
+    this.readingMemory?.remove(doc.id);
+    this.readingHighlights?.remove(doc.id);
+    if (doc.fileHash && !this.readerDocuments().some(item => item.fileHash === doc.fileHash)) {
+      removeOriginal(doc.fileHash).catch(() => this.notify('文档已移除，原件缓存未能清除。'));
+    }
+  }
+  readerEntries({ recent = false } = {}) {
+    const entries = libraryEntries(this.readerDocuments(), this.readingMemory, '')
+      .filter(({ doc }) => !this.closedReaderTabs.has(doc.id));
+    return recent ? entries : entries.sort((a, b) => b.doc.createdAt - a.doc.createdAt || a.doc.id.localeCompare(b.doc.id));
+  }
+  syncReaderTabPanels() {
+    const imports = this.root.querySelector('.library-imports');
+    imports.hidden = !this.readerImportActive;
+    if (this.readerImportActive) {
+      const wallSelect = imports.querySelector('[data-import-wall-select]');
+      if (wallSelect) {
+        const docs = this.knowledge.documents;
+        wallSelect.innerHTML = docs.length
+          ? docs.map(doc => `<option value="${escapeText(doc.id)}">${escapeText(doc.title)}（${escapeText(doc.category)}）</option>`).join('')
+          : '<option value="">书墙暂无资料</option>';
+      }
+    }
+    this.root.querySelector('[data-reader-split]').hidden = Boolean(this.readerImportActive);
+    this.root.querySelector('.knowledge-results').hidden = Boolean(this.readerImportActive);
+  }
+  focusReaderTab() {
+    const tab = this.root.querySelector('[data-library-list] [role=tab][tabindex="0"]')
+      ?? this.root.querySelector('[data-library-settings]');
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  openReaderImport() {
+    this.readerImportOpen = true;
+    this.readerImportActive = true;
+    this.syncReaderTabPanels();
+    this.renderLibraryList();
+    this.focusReaderTab();
+  }
+  openReaderArticle(id) {
+    const changed = this.readingId !== id;
+    this.selectReaderArticle(id);
+    if (changed) {
+      this.deferOriginalResume = false;
+      this.renderZhihuContent();
+    } else {
+      this.syncReaderTabPanels();
+      this.renderLibraryList();
+    }
+    this.focusReaderTab();
+  }
+  closeReaderTab(tab) {
+    if (tab.hasAttribute('data-reader-import')) {
+      this.readerImportOpen = false;
+      this.readerImportActive = false;
+        this.syncReaderTabPanels();
+      this.renderLibraryList();
+    } else {
+      const id = tab.dataset.read;
+      const openIds = this.readerEntries().map(({ doc }) => doc.id);
+      const index = openIds.indexOf(id);
+      this.closedReaderTabs.add(id);
+      if (this.readingId === id) {
+        this.readingId = openIds[index + 1] ?? openIds[index - 1] ?? null;
+        this.deferOriginalResume = false;
+        if (!this.readingId && this.readerImportOpen) this.readerImportActive = true;
+        this.renderZhihuContent();
+      } else this.renderLibraryList();
+      this.persistReaderTabs();
+    }
+    this.focusReaderTab();
+  }
+  renderLibraryList() {
+    const list = this.root.querySelector('[data-library-list]');
+    const query = (this.zhihuQuery || '').trim().toLowerCase();
+    const matches = query ? libraryEntries(this.readerDocuments(), this.readingMemory, query) : [];
+    const empty = this.root.querySelector('[data-library-empty]');
+    const results = this.root.querySelector('[data-reader-search-results]');
+    // Search can also reopen documents whose tabs were closed.
+    const entries = this.readerEntries();
+    results.replaceChildren(...matches.map(({ doc }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = doc.title;
+      button.onclick = () => this.openReaderArticle(doc.id);
+      return button;
+    }));
+    results.hidden = !matches.length;
+    empty.textContent = '没有匹配的资料。';
+    empty.hidden = !query || matches.length > 0;
+    const scrollLeft = list.scrollLeft;
+    list.innerHTML = libraryRows(entries, this.readingId, this.readerImportOpen, this.readerImportActive);
+    list.scrollLeft = scrollLeft;
+    const panel = this.root.querySelector('#article-reader-panel');
+    const active = list.querySelector('[data-read][aria-selected=true]');
+    if (active) panel.setAttribute('aria-labelledby', active.id);
+    else panel.removeAttribute('aria-labelledby');
+    list.querySelector('[data-reader-import]')?.addEventListener('click', () => this.openReaderImport());
+    list.querySelectorAll('[data-read]').forEach(button => button.onclick = () => this.openReaderArticle(button.dataset.read));
+    list.querySelectorAll('[data-close-reader-tab]').forEach(button => {
+      button.onclick = () => this.closeReaderTab(button.previousElementSibling);
+    });
   }
   renderZhihuContent() {
     this.stopReading();
     const target = this.root.querySelector('.zhihu-reading-content');
-    const selected = this.knowledge.documents.find(doc => doc.id === this.readingId);
-    this.root.querySelector('.library-imports').hidden = Boolean(selected);
-    this.root.querySelector('[data-library-settings]').hidden = Boolean(selected);
+    const selected = this.readerDocument(this.readingId);
+    const draft = this.writingDrafts.entries.has(this.readingId);
+    this.syncReaderTabPanels();
     if (selected) {
-      this.knowledge.touch(selected.id);
+      if (!draft) this.knowledge.touch(selected.id);
       const attribution = selected.author ? ' · ' + escapeText(selected.author) : '';
-      target.innerHTML = `<article class="zhihu-reader"><button class="zhihu-back">← 返回阅读角</button><h1>${escapeText(selected.title)}</h1><div class="zhihu-reader-meta">${escapeText(libraryDocumentType(selected))}${attribution} · ${selected.text.length} 字符</div><div class="zhihu-article-body">${selected.text ? escapeText(selected.text) : '<p>此资料仅保存了链接，可打开原文阅读。</p>'}</div><footer>${this.sourceLink(selected.sourceUrl)}<button data-remove="${escapeText(selected.id)}">移除资料</button></footer></article>`;
-      this.startReading(selected, target.querySelector('.zhihu-article-body'), this.root.querySelector('.zhihu-web-content'));
-      target.querySelector('.zhihu-back').onclick = () => { this.readingId = null; this.renderZhihuContent(); };
-    } else {
-      const query = (this.zhihuQuery || '').trim().toLowerCase();
-      const entries = libraryEntries(this.knowledge.documents, this.readingMemory, query);
-      const recent = query ? entries : entries.filter(entry => entry.lastReadAt);
-      const saved = query ? [] : entries.filter(entry => !entry.lastReadAt);
-      const rows = items => libraryRows(items, url => this.sourceLink(url));
-      target.innerHTML = `<section><h2 class="library-list-title">${query ? '搜索结果' : '最近阅读'}</h2><div class="library-recent-list">${rows(recent) || `<p class="library-list-empty">${query ? '没有找到匹配的资料。' : '打开一份资料开始阅读，最近阅读会出现在这里。'}</p>`}</div></section>${saved.length ? `<section><h2 class="library-list-title">已保存</h2><div class="library-recent-list">${rows(saved)}</div></section>` : ''}`;
-      target.querySelectorAll('[data-read]').forEach(button => button.onclick = () => {
-        this.stopReading();
-        this.root.querySelector('.zhihu-web-content').scrollTop = 0;
-        this.deferOriginalResume = false;
-        this.readingId = button.dataset.read; this.renderZhihuContent();
-        const doc = this.knowledge.documents.find(item => item.id === this.readingId);
-        if (doc) this.onReadingReopened?.(this.readingMemory?.unfinished(doc), target.querySelector('.zhihu-reader'));
+      const provenance = selected.workflowProvenance || this.blockDocuments.workingCopy(selected)?.original?.workflowProvenance;
+      const avatarOptions = this.miniMe.avatars().map(item =>
+        `<option value="${escapeText(item.id)}">${escapeText(item.name)}</option>`).join('');
+      target.innerHTML = `<article class="zhihu-reader">
+        <div class="article-document-bar">${this.sourceLink(selected.sourceUrl)}${selected.kind === 'zhihu' && (selected.sourceExcerpt || !selected.text) ? '<button type="button" data-reader-fulltext>获取正文</button>' : ''}${draft ? '<button type="button" class="knowledge-primary" data-reader-publish>存入知识库</button>' : ''}<div class="writing-mode-controls" role="group" aria-label="正文模式"><button type="button" data-writing-mode="reading" aria-pressed="true">阅读</button><button type="button" data-writing-mode="editing" aria-pressed="false">编辑</button></div>
+        <div class="desk-workflow-send" role="group" aria-label="发送到分身">
+          <select data-send-avatar aria-label="目标分身">${avatarOptions}</select>
+          <select data-send-scope aria-label="发送范围"><option value="full">整篇文章</option><option value="selection">选中段落</option><option value="highlights">阅读重点</option></select>
+          <button type="button" class="knowledge-secondary" data-send-to-avatar>发送到分身</button>
+        </div>
+        <button type="button" data-block-annotate hidden>高亮或批注</button>
+        <span class="hackson-bn-status" data-block-save role="status">正在加载正文…</span>
+        <button type="button" data-block-export>导出 Markdown</button><button type="button" data-block-backup>备份 JSON</button>
+        ${selected.fileHash ? '<button type="button" data-original-file>查看原件</button>' : ''}
+        <button type="button" data-reader-edit>资料信息</button><button type="button" data-reader-remove aria-expanded="false" aria-controls="reader-remove-confirm">移除</button></div><div class="reader-remove-confirm" id="reader-remove-confirm" hidden><p>${draft ? '确定移除写作台草稿？' : '确定移除这份资料？'}</p><button type="button" class="knowledge-danger" data-remove>确认移除</button><button type="button" class="knowledge-secondary" data-reader-cancel>取消</button></div>
+        <div class="article-document-content"><h1 tabindex="-1">${escapeText(selected.title)}</h1>
+        <div class="zhihu-reader-meta">${escapeText(libraryDocumentType(selected))}${attribution} · ${selected.text.length} 字符${draft ? ' · 写作台草稿' : ''}</div>
+        ${provenance ? `<p class="zhihu-reader-meta">${escapeText(formatProvenance(provenance))}</p>` : ''}
+        ${selected.sourceExcerpt ? '<p class="zhihu-reader-meta">知乎开放平台摘要 · 完整内容请打开原文</p>' : ''}
+        <div data-desk-pending-delivery hidden></div>
+        <div class="zhihu-article-body hackson-block-desk"><p>正在加载正文…</p></div>
+        <div data-reader-fulltext-tools hidden></div></div>
+      </article>`;
+      const body = target.querySelector('.zhihu-article-body');
+      const sendBtn = target.querySelector('[data-send-to-avatar]');
+      sendBtn.onmousedown = event => event.preventDefault();
+      sendBtn.onclick = () => this.sendCurrentToAvatar(
+        selected,
+        target.querySelector('[data-send-avatar]').value,
+        target.querySelector('[data-send-scope]').value,
+      );
+      this.bindReadingPet(selected, body);
+      this.mountBlockDesk(selected, body, target.querySelector('.article-document-bar'));
+      this.renderPendingDelivery();
+      const original = target.querySelector('[data-original-file]');
+      if (original) original.onclick = () => this.openOriginalFile(selected);
+      const fulltext = target.querySelector('[data-reader-fulltext]');
+      if (fulltext) fulltext.onclick = () => {
+        const tools = target.querySelector('[data-reader-fulltext-tools]');
+        tools.hidden = false;
+        tools.append(this.readingLauncher.root);
+        tools.scrollIntoView({ block: 'nearest' });
+        this.readingLauncher.open(selected.sourceUrl);
+      };
+      const publish = target.querySelector('[data-reader-publish]');
+      if (publish) publish.onclick = () => this.tryAction(() => {
+        if (this.blockDesk && !this.blockDesk.flush()) throw new Error('请先解决正文保存问题。');
+        this.publishWritingDraft(selected);
       });
+      target.querySelector('[data-reader-edit]').onclick = () => this.editLibraryArticle(selected, target);
+      const confirmation = target.querySelector('#reader-remove-confirm');
+      const remove = target.querySelector('[data-reader-remove]');
+      const cancel = target.querySelector('[data-reader-cancel]');
+      remove.onclick = () => {
+        confirmation.hidden = !confirmation.hidden;
+        remove.setAttribute('aria-expanded', String(!confirmation.hidden));
+        if (!confirmation.hidden) cancel.focus();
+      };
+      cancel.onclick = () => {
+        confirmation.hidden = true;
+        remove.setAttribute('aria-expanded', 'false');
+        remove.focus();
+      };
+      target.querySelector('[data-remove]').onclick = () => {
+        if (draft) this.removeWritingDraft(selected);
+        else this.removeDocument(selected.id);
+        if (!this.readerDocument(selected.id)) {
+          this.readingId = this.readerEntries({ recent: true })[0]?.doc.id ?? null;
+          this.persistReaderTabs();
+        }
+        this.renderZhihuContent();
+      };
+    } else {
+      target.innerHTML = `<section class="article-reader-empty">
+        ${icon('doc')}<h2>打开一篇文章</h2><p>从资料列表选择，或导入网页和本地文档。</p>
+        <button type="button" class="knowledge-primary" data-empty-import>导入资料</button>
+      </section>`;
+      this.bindReadingPet();
+      target.querySelector('[data-empty-import]').onclick = () => this.openReaderImport();
     }
-    target.querySelectorAll('[data-remove]').forEach(button => button.onclick = () => {
-      this.removeDocument(button.dataset.remove); this.readingId = null; this.renderZhihuContent();
+    this.renderLibraryList();
+  }
+  editLibraryArticle(doc, target) {
+    this.stopReading();
+    this.bindReadingPet();
+    const content = target.querySelector('.article-document-content');
+    content.innerHTML = `<form class="workspace-form article-editor">
+      <h2>编辑资料</h2>
+      <label>标题<input name="title" required maxlength="120" value="${escapeText(doc.title)}"></label>
+      <p role="status"></p>
+      <div class="article-editor-actions"><button type="submit" class="knowledge-primary">保存到写作台</button><button type="button" class="knowledge-secondary" data-reader-edit-cancel>取消</button></div>
+    </form>`;
+    const form = content.querySelector('form');
+    target.querySelector('.article-document-bar').hidden = true;
+    target.querySelector('#reader-remove-confirm').hidden = true;
+    form.elements.title.focus();
+    form.querySelector('[data-reader-edit-cancel]').onclick = () => this.renderZhihuContent();
+    form.onsubmit = event => {
+      event.preventDefault();
+      try {
+        this.saveWritingDraft(Object.fromEntries(new FormData(form)), doc);
+      } catch (error) { form.querySelector('[role=status]').textContent = localizedErrorMessage(error, '保存失败。'); }
+    };
+  }
+  mountBlockDesk(doc, body, bar) {
+    const control = new AbortController();
+    const notes = this.root.querySelector('[data-block-notes]');
+    this.stopBlockDesk = () => {
+      control.abort();
+      this.blockDesk?.dispose();
+      this.blockDesk = null;
+    };
+    import('./BlockWritingDesk.js').then(({ mountBlockWritingDesk }) => {
+      if (control.signal.aborted) return;
+      this.blockDesk = mountBlockWritingDesk(body, {
+        doc, documents: this.blockDocuments, readingMemory: this.readingMemory, bar, notes,
+        notify: this.notify, onReading: (api, initial, editing) => this.bindBlockReading(doc, body, api, initial, editing),
+      });
+      if (this.pendingBlockJump?.doc.id === doc.id) {
+        const { card } = this.pendingBlockJump;
+        this.pendingBlockJump = null;
+        this.scrollToReadingAnchor(doc, card);
+      }
+    }).catch(error => {
+      if (control.signal.aborted) return;
+      bar.querySelector('[data-block-save]').textContent = '编辑器加载失败，可继续阅读原文';
+      for (const button of bar.querySelectorAll('[data-writing-mode], [data-block-export], [data-block-backup]')) button.disabled = true;
+      this.startReading(doc, body, this.root.querySelector('.zhihu-web-content'));
+      this.notify(error.message || '正文编辑器加载失败。');
+    });
+  }
+  bindBlockReading(source, body, api, initial, editing) {
+    this.stopReadingBindings();
+    const doc = api.projected();
+    this.bindReadingPet(doc, body, api);
+    this.renderPendingDelivery();
+    if (!this.readingMemory) return;
+    this.stopMemoryMap = mountReadingMemoryMap(this.root.querySelector('[data-memory-map]'), {
+      doc, body, api, memory: this.readingMemory, highlights: this.readingHighlights,
+      notify: this.notify, onRecall: focus => this.onDeskChat?.(undefined, undefined, focus),
+    });
+    const paragraphs = documentReadingBlocks(doc).filter(block => api.elementFor(block.id));
+    const nodes = paragraphs.map(block => api.elementFor(block.id));
+    const container = this.root.querySelector('.zhihu-web-content');
+    this.stopReadingProgress = trackReading({
+      body, container, doc, paragraphs, nodes, store: this.readingMemory, showResume: false,
+      autoResume: initial && !this.pendingBlockJump,
+      isReading: api.isReading,
+      onStorageError: () => this.notify('浏览器存储不可用，续读位置仅保留在本次会话'),
+    });
+    const annotate = this.root.querySelector('[data-block-annotate]');
+    annotate.hidden = editing || !nodes.length;
+    if (!editing && nodes.length) {
+      this.stopArticleAnnotations = mountArticleAnnotations(body, source, paragraphs, nodes, this.readingMemory,
+        () => this.notify('存储不可用，批注仅保留在本次会话'), () => {
+          api.renderNotes();
+          this.stopMemoryMap?.refresh();
+        });
+      annotate.onmousedown = event => event.preventDefault();
+      annotate.onclick = event => {
+        if (!this.stopArticleAnnotations?.openSelection(event)) this.notify('请先在正文中选中文字。');
+      };
+    }
+  }
+  openOriginalFile(doc) {
+    const reader = doc.documentType === 'docx' ? mountWordReader : mountPdfReader;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'hackson-original-file hackson-block-assistant';
+    dialog.innerHTML = '<button class="knowledge-secondary" type="button">关闭原件</button><div></div>';
+    this.root.append(dialog);
+    const body = dialog.querySelector('div');
+    const dispose = reader({
+      doc: { ...doc, id: doc.id + ':original' }, body, store: this.readingMemory, autoResume: true,
+      onStorageError: () => this.notify('无法保存原件的阅读位置'),
+    });
+    dialog.querySelector('button').onclick = () => dialog.close();
+    dialog.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+    dialog.addEventListener('close', () => { dispose?.(); dialog.remove(); }, { once: true });
+    dialog.showModal();
+  }
+  mountWritingDeskBook(doc, body, container) {
+    const control = new AbortController();
+    let view;
+    this.stopBookReader = () => { control.abort(); view?.dispose(); };
+    import('./BlockNoteEditorView.js').then(({ createBlockEditor, mountBlockNoteView, parseSourceBlocks }) => {
+      if (control.signal.aborted) return;
+      const editor = createBlockEditor(this.blockDocuments.workingCopy(doc)?.blocks ?? parseSourceBlocks(doc));
+      const mount = document.createElement('div');
+      body.replaceChildren(mount);
+      body.classList.add('atlas-book-body');
+      view = mountBlockNoteView(mount, editor);
+      if (!this.readingMemory) return;
+      const projected = projectBlockDocument(doc, editor.document);
+      const available = new Map([...mount.querySelectorAll('[data-node-type="blockContainer"][data-id]')]
+        .map(node => [node.dataset.id, node]));
+      const paragraphs = documentReadingBlocks(projected).filter(block => available.has(block.id));
+      if (!paragraphs.length) return;
+      this.stopReadingProgress = trackReading({
+        body, container, doc: projected, paragraphs, nodes: paragraphs.map(block => available.get(block.id)),
+        store: this.readingMemory, onStorageError: () => this.notify('无法保存阅读位置'),
+      });
+    }).catch(() => {
+      if (control.signal.aborted) return;
+      view?.dispose();
+      view = null;
+      body.classList.remove('atlas-book-body');
+      this.startReading(doc, body, container);
+      this.notify('图文版加载失败，已显示文章文字。');
     });
   }
   startReading(doc, body, container) {
-    if (this.mode === 'zhihu' && doc.text) {
-      this.stopMiniMeSelection = bindMiniMeSelection(body, doc, (...args) => this.miniMe.selectContext(...args));
-    }
+    const inReader = this.mode === 'zhihu';
+    if (inReader) this.bindReadingPet(doc, body);
+    const resumeHost = null;
     const originalReader = doc.documentType === 'docx' ? mountWordReader
       : ['pdf', 'pptx'].includes(doc.documentType) ? mountPdfReader : null;
     if (originalReader && this.readingMemory) {
       this.stopReadingProgress = originalReader({
-        doc, body, store: this.readingMemory, autoResume: !this.deferOriginalResume,
-        onRecovery: this.onReadingRecovery, onStorageError: () => this.notify('无法保存阅读位置'),
+        doc, body, store: this.readingMemory, autoResume: !this.deferOriginalResume, resumeHost,
+        onStorageError: () => this.notify('无法保存阅读位置'),
       });
       this.deferOriginalResume = false;
       return;
@@ -380,16 +1238,29 @@ export class KnowledgePanel {
     const paragraphs = documentReadingBlocks(doc);
     if (!paragraphs.length) return;
     const nodes = renderDocumentReading(body, doc, paragraphs);
+    if (inReader && !doc.structuredBlocks) {
+      this.stopArticleAnnotations = mountArticleAnnotations(body, doc, paragraphs, nodes, this.readingMemory,
+        () => this.notify('存储不可用，批注仅保留在本次会话'));
+    }
     this.stopReadingProgress = trackReading({
-      body, container, doc, paragraphs, nodes, store: this.readingMemory,
-      onRecovery: this.onReadingRecovery,
+      body, container, doc, paragraphs, nodes, store: this.readingMemory, resumeHost, showResume: !inReader,
       onStorageError: () => this.notify('浏览器存储不可用，续读位置仅保留在本次会话'),
     });
   }
   stopReading() {
+    this.stopReadingBindings();
+    this.stopBookReader?.();
+    this.stopBookReader = null;
+    this.stopBlockDesk?.();
+    this.stopBlockDesk = null;
+  }
+  stopReadingBindings() {
+    this.stopMemoryMap?.();
+    this.stopMemoryMap = null;
+    this.stopArticleAnnotations?.();
+    this.stopArticleAnnotations = null;
     this.stopMiniMeSelection?.();
     this.stopMiniMeSelection = null;
-    if (this.stopReadingProgress) this.onReadingStopped?.();
     this.stopReadingProgress?.();
     this.stopReadingProgress = null;
   }
@@ -397,8 +1268,10 @@ export class KnowledgePanel {
     this.stopReading();
     const hash = this.knowledge.documents.find(doc => doc.id === id)?.fileHash;
     this.knowledge.remove(id);
+    if (this.writingDrafts.entries.has(id)) return;
     this.readingMemory?.remove(id);
-    if (hash && this.knowledge.persisted && !this.knowledge.documents.some(doc => doc.fileHash === hash)) {
+    this.readingHighlights?.remove(id);
+    if (hash && this.knowledge.persisted && !this.readerDocuments().some(doc => doc.fileHash === hash)) {
       removeOriginal(hash).catch(() => this.notify('文档已移除，原件缓存未能清除。'));
     }
   }
@@ -411,9 +1284,10 @@ export class KnowledgePanel {
   }
   showResults(hits) {
     this.lastHits = hits;
+    if (this.mode !== 'zhihu' && this.view === 'graph') return;
     const results = this.root.querySelector('.knowledge-results');
     if (!results) return;
-    results.innerHTML = '<h3>最近检索来源</h3>' + hits.map((h, i) => `<article><strong>[${i + 1}] ${escapeText(h.title)} · 第 ${h.offset + 1} 字起</strong><p>${escapeText(h.excerpt)}</p>${this.sourceLink(h.sourceUrl)}</article>`).join('');
+    results.innerHTML = `<h3>最近检索来源</h3>` + hits.map((h, i) => `<article><strong>[${i + 1}] ${escapeText(h.title)} · 第 ${h.offset + 1} 个字符起</strong><p>${escapeText(h.excerpt)}</p>${this.sourceLink(h.sourceUrl)}</article>`).join('');
   }
-  dispose() { this.readingLauncher?.dispose(); this.fieldMotion?.dispose(); clearInterval(this.timer); this.close(); this.root.remove(); }
+  dispose() { this.readingLauncher?.dispose(); this.close(); this.root.remove(); }
 }

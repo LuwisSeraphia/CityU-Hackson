@@ -72,7 +72,9 @@ test('coastal decoration is instanced, buffers are finite, wave animation reuses
       assert.ok(o.geometry.attributes.position.array.every(Number.isFinite), o.name);
     }
   });
-  assert.equal(instances, 9); // Four coastal batches plus five capped book batches.
+  assert.equal(instances, 10); // Five coastal batches plus five capped book batches.
+  assert.equal(office.decorations.getObjectByName('Sandy dunes').count, 4);
+  assert.equal(office.decorations.children.filter(part => part.name === 'Coastal cottage').length, 3);
   const waterGeometry = office.ocean.children[0].geometry;
   office.walkController.enabled = false;
   office.update(1); const time = office.ocean.time.value;

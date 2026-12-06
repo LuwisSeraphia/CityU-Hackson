@@ -29,6 +29,10 @@ class LocalDemoProvider:
         await asyncio.sleep(0.8)
         user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         prefix = "【本地联调模式 · 非云端 AI 回答】\n\n"
+        graph = next((m["content"].removeprefix("本轮星球连线数据\n") for m in messages[:-1]
+                      if m["role"] == "user" and m["content"].startswith("本轮星球连线数据\n")), "")
+        if graph:
+            prefix += graph + "\n\n"
         if messages[-1]["role"] == "tool":
             items = json.loads(messages[-1]["content"]).get("items", [])
             text = "\n\n".join(
@@ -45,6 +49,10 @@ class LocalDemoProvider:
                 ),
             }
         system = messages[0]["content"]
+        if "\n本轮阅读原文：" in system:
+            reading = json.loads(system.split("\n本轮阅读原文：", 1)[1].split("\n", 1)[0])
+            excerpt = "\n\n".join(f"《{item['title']}》{item['content'][:480]} [{item['id']}]" for item in reading)
+            return {"role": "assistant", "content": prefix + "本轮附带的原文节选：\n" + excerpt}
         try:
             files = json.loads(system.split("\n会话文件：", 1)[1].split("\n", 1)[0])
         except (ValueError, IndexError):
@@ -64,6 +72,8 @@ class LocalDemoProvider:
                     }
                 ],
             }
+        if graph:
+            return {"role": "assistant", "content": prefix.rstrip()}
         if any(word in user for word in ("流程", "步骤", "规划", "复盘")):
             template = "流程规划模板（固定规则）：\n1. 明确目标、截止时间和需要交付的结果。\n2. 拆分准备、执行、复核三个阶段，为每个阶段指定负责人。\n3. 检查结果、记录问题，并确认下一步行动。"
         elif any(word in user for word in ("归档", "文件", "目录")):
@@ -90,7 +100,7 @@ class LocalDemoProvider:
         raise AppError("DEMO_FEATURE_UNAVAILABLE", "本地联调模式不生成向量。", 503)
 
 
-def create_local_demo(database_path, token):
+def create_local_demo(database_path, token, *, model=False):
     if not token:
         raise RuntimeError(
             "Local demo requires a backend API token; use scripts/dev_local.py --demo"
@@ -99,7 +109,7 @@ def create_local_demo(database_path, token):
     path.parent.mkdir(parents=True, exist_ok=True)
     settings = Settings(
         _env_file=None,
-        runtime_mode="local_demo",
+        runtime_mode="cloud" if model else "local_demo",
         api_token=token,
         worker_enabled=False,
         storage_dir=str(path.parent / "files"),
@@ -107,9 +117,10 @@ def create_local_demo(database_path, token):
     return create_app(
         settings,
         database=Database("sqlite:///" + str(path), testing=True),
-        provider=LocalDemoProvider(),
+        provider=None if model else LocalDemoProvider(),
     )
 
 
 def app_factory():
-    return create_local_demo(os.environ["LOCAL_DEMO_DB"], os.environ.get("API_TOKEN", ""))
+    return create_local_demo(os.environ["LOCAL_DEMO_DB"], os.environ.get("API_TOKEN", ""),
+                             model=os.environ.get("LOCAL_CHAT_MODEL_ENABLED") == "1")

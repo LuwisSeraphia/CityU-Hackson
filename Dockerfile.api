@@ -1,0 +1,44 @@
+FROM python:3.12-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+ARG INSTALL_LIBREOFFICE=false
+
+# Install Node.js 22 (required for Playwriter & Playwright MCP bridge) + Chromium runtime deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl gnupg libatomic1 \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && if [ "$INSTALL_LIBREOFFICE" = "true" ]; then \
+         apt-get install -y --no-install-recommends libreoffice-impress libreoffice-core fonts-noto-cjk; \
+       fi \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install Python dependencies and Playwright Chromium headless shell
+COPY apps/api/requirements.txt ./apps/api/requirements.txt
+RUN pip install --no-cache-dir -r apps/api/requirements.txt
+
+RUN python -m playwright install --with-deps chromium --only-shell \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Node runtime deps needed by playwriter_article.mjs (playwright-core) & desktop_browser.py (@playwright/mcp)
+RUN npm init -y >/dev/null 2>&1 \
+    && npm install --omit=dev --no-audit --no-fund @playwright/mcp@0.0.86 \
+    && npm cache clean --force
+
+# Copy backend source and world command catalog
+COPY apps/api/app ./apps/api/app
+COPY packages/tree-js/src/commands/catalog.json ./packages/tree-js/src/commands/catalog.json
+
+RUN mkdir -p /app/apps/api/.data
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD curl -sf http://127.0.0.1:8000/api/v1/health/live || exit 1
+
+CMD ["uvicorn", "app.main:app", "--app-dir", "apps/api", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

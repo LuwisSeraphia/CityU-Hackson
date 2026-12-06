@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -26,6 +27,8 @@ def main():
         action="store_true",
         help="Use apps/api/.env, PostgreSQL and the configured model",
     )
+    mode.add_argument("--local-model", action="store_true", help="Use the chat model with the local SQLite library")
+    parser.add_argument("--env-file", type=Path, default=ROOT / "apps/api/.env")
     parser.add_argument("--port", type=int, default=5173)
     parser.add_argument("--api-port", type=int, default=8000)
     parser.add_argument(
@@ -48,19 +51,40 @@ def main():
     except ImportError:
         parser.error("请先安装 apps/api/requirements.lock 中的 Python 依赖。")
     env = dict(os.environ)
-    if args.demo:
+    if args.demo or args.local_model:
         data = (args.data_dir or ROOT / "apps/api/.data/local-demo").resolve()
         data.mkdir(parents=True, exist_ok=True)
-        token_path = data / "api-token"
-        if not token_path.exists():
-            with token_path.open("x") as file:
-                file.write(secrets.token_hex(32))
-            token_path.chmod(0o600)
-        env["API_TOKEN"] = token_path.read_text().strip()
+        demo_env = data / ".env"
+        legacy_token = data / "api-token"
+        if not demo_env.exists():
+            token = (
+                legacy_token.read_text(encoding="utf-8").strip()
+                if legacy_token.is_file()
+                else secrets.token_hex(32)
+            )
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", token):
+                parser.error("旧联调令牌格式不符，未迁移。")
+            with demo_env.open("x", encoding="utf-8") as file:
+                file.write(f"API_TOKEN={token}\n")
+            demo_env.chmod(0o600)
+        token = dotenv_values(demo_env).get("API_TOKEN")
+        if not token:
+            parser.error("本地联调的 .env 缺少 API_TOKEN。")
+        if legacy_token.is_file() and legacy_token.read_text(encoding="utf-8").strip() == token:
+            legacy_token.unlink()
+        env["API_TOKEN"] = token
         env["LOCAL_DEMO_DB"] = str(data / "chat.sqlite")
+        env["LOCAL_CHAT_MODEL_ENABLED"] = "1" if args.local_model else "0"
+        if args.local_model:
+            values = {**dotenv_values(args.env_file), **os.environ}
+            for name in ("DASHSCOPE_API_KEY", "QWEN_BASE_URL", "CHAT_MODEL"):
+                if values.get(name):
+                    env[name] = values[name]
+            if not env.get("DASHSCOPE_API_KEY"):
+                parser.error("Missing DASHSCOPE_API_KEY")
         app = "app.local_demo:app_factory"
     else:
-        values = {**dotenv_values(ROOT / "apps/api/.env"), **os.environ}
+        values = {**dotenv_values(args.env_file), **os.environ}
         if not all(
             values.get(k) for k in ("API_TOKEN", "DATABASE_URL", "DASHSCOPE_API_KEY")
         ):
@@ -91,7 +115,7 @@ def main():
         str(args.api_port),
         "--no-access-log",
     ]
-    if args.demo:
+    if args.demo or args.local_model:
         api_cmd.append("--factory")
     children = []
     try:

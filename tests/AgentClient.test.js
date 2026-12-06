@@ -24,6 +24,23 @@ test('client preserves backend errors and never sends a token from the browser',
   assert.equal(JSON.parse(request.options.body).text, 'hello');
 });
 
+test('a rejected focused message identifies a legacy backend without dropping the article', async () => {
+  const calls = [];
+  let current = false;
+  const client = new AgentClient(async url => {
+    calls.push(url);
+    if (url.endsWith('/health/ready')) return Response.json(current ? { ...health, supports_reading_focus: true } : health);
+    return Response.json({ error: { code: 'INVALID_REQUEST', message: '请求格式不正确' } }, { status: 422 });
+  });
+  await assert.rejects(client.start({ reading_focus: {} }), { code: 'READING_FOCUS_UNSUPPORTED' });
+  assert.deepEqual(calls, ['/api/v1/agent/runs', '/api/v1/health/ready']);
+  current = true;
+  await assert.rejects(client.start({ reading_focus: {} }), { code: 'INVALID_REQUEST' });
+  calls.length = 0;
+  await assert.rejects(client.start({ text: '' }), { code: 'INVALID_REQUEST' });
+  assert.deepEqual(calls, ['/api/v1/agent/runs']);
+});
+
 function fixture() {
   const conversations = new ConversationStore(memory());
   const first = conversations.create('browser');

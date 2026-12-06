@@ -3,8 +3,6 @@ screenshoots/
 dist/
 .DS_Store
 *.log
-.env
-.env.*
 .aws/
 .codex/
 .agents/
@@ -33,6 +31,10 @@ github-ready/
 *.sqlite*
 /令牌.md
 !.env.example
+!.env.docker.example
 screenshoots/
 
 /public/reading-extension.zip
+
+# Legacy local credential files left by older checkouts.
+api-token

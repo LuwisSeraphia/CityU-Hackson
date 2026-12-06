@@ -1,10 +1,12 @@
 import { icon } from './icons.js';
 
+export const brandContent = '<span class="zhihu-mark" aria-hidden="true">知乎</span><span class="brand-name">知识星球</span>';
+
 const STORAGE_KEY = 'hackson.sidebar.collapsed';
 const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
 
 /** One navigation state across office, chat, and knowledge views. */
-export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
+export function mountSidebarLayout(container) {
   const cleanup = new AbortController(), { signal } = cleanup;
   const phone = matchMedia('(max-width:767px)'), compact = matchMedia('(max-width:1023px)');
   let saved = null;
@@ -16,12 +18,12 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
   const toggle = container.querySelector('[data-sidebar-toggle]');
   const header = document.createElement('header');
   header.className = 'mobile-app-header';
-  header.innerHTML = `<button class="mobile-menu-toggle" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button><a href="#office" class="mobile-brand" aria-label="返回办公室"><span>知</span>知识星球</a><span class="mobile-page-title">办公室</span>`;
+  header.innerHTML = `<button class="mobile-menu-toggle" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false">${icon('menu')}</button><a href="#office" class="mobile-brand" aria-label="知乎知识星球，返回办公室">${brandContent}</a><span class="mobile-page-title">办公室</span>`;
   document.body.prepend(header);
   const mobileToggle = header.querySelector('button');
   const backdrop = document.createElement('button');
   backdrop.className = 'sidebar-backdrop'; backdrop.hidden = true; backdrop.tabIndex = -1;
-  backdrop.setAttribute('aria-label', '关闭导航菜单'); document.body.append(backdrop);
+  backdrop.setAttribute('aria-label', '关闭导航菜单'); container.parentElement.append(backdrop);
 
   function restoreInert() {
     for (const [element, previous] of inertBefore) element.inert = previous;
@@ -39,7 +41,7 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
       container.setAttribute('role', 'dialog'); container.setAttribute('aria-modal', 'true'); container.setAttribute('aria-label', '导航菜单');
       const siblings = [...document.querySelector('.app-shell').children, header];
       for (const element of siblings) {
-        if (element === container || inertBefore.has(element)) continue;
+        if (element === container || element === backdrop || inertBefore.has(element)) continue;
         inertBefore.set(element, element.inert); element.inert = true;
       }
     } else {
@@ -57,7 +59,7 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
   function closeMobile(restoreFocus = false) {
     if (!mobileOpen) return;
     cancelAnimationFrame(focusFrame);
-    mobileOpen = false; onCloseTools(); sync();
+    mobileOpen = false; sync();
     if (restoreFocus) mobileToggle.focus();
   }
 
@@ -73,7 +75,6 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
   }
 
   toggle.addEventListener('click', () => {
-    onCloseTools();
     if (phone.matches) { closeMobile(true); return; }
     collapsed = !collapsed;
     try { localStorage.setItem(STORAGE_KEY, String(collapsed)); } catch { /* Optional preference. */ }
@@ -102,7 +103,7 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
       // A subsequent explicit toggle becomes a persistent preference.
       try { const stored = localStorage.getItem(STORAGE_KEY); collapsed = stored === null ? compact.matches : stored === 'true'; } catch { collapsed = compact.matches; }
     }
-    onCloseTools(); sync();
+    sync();
   }
   phone.addEventListener('change', onBreakpoint, { signal }); compact.addEventListener('change', onBreakpoint, { signal });
   function syncViewport() {
@@ -115,11 +116,6 @@ export function mountSidebarLayout(container, { onCloseTools, searchInput }) {
   return {
     closeMobile,
     setTitle: title => { header.querySelector('.mobile-page-title').textContent = title; },
-    focusSearch: () => {
-      if (phone.matches) openMobile();
-      else if (collapsed) { collapsed = false; sync(); }
-      searchInput.focus();
-    },
     dispose: () => {
       cleanup.abort(); cancelAnimationFrame(focusFrame); restoreInert(); container.inert = false;
       document.body.classList.remove('sidebar-collapsed', 'sidebar-drawer-open');

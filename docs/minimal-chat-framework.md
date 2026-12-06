@@ -15,7 +15,7 @@ python scripts/dev_local.py --demo
 python scripts/dev_local.py --demo --port 5175 --api-port 8001
 ```
 
-一个终端启动两个服务，Ctrl+C 同时停止。会话和附件保存在 `apps/api/.data/local-demo/`，重启后仍保留。该目录及生成的本地令牌被 Git 忽略。脚本不覆盖正式 `.env`。首次安装依赖可执行 `npm ci` 和 `python -m pip install -r apps/api/requirements.lock`。
+一个终端启动两个服务，Ctrl+C 同时停止。会话和附件保存在 `apps/api/.data/local-demo/`，重启后仍保留。联调令牌保存在该目录下的 `.env` 中，目录和凭据均被 Git 忽略。脚本不覆盖正式 `.env`。首次安装依赖可执行 `npm ci` 和 `python -m pip install -r apps/api/requirements.lock`。
 
 **本地联调模式不是云端 AI。** 它通过真实 HTTP、认证、数据库、Agent 运行和文件检索验证链路，使用明确标注的确定性回答，不调用模型，不生成向量，也不做模型语义审校。
 

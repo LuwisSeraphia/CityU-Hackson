@@ -3,9 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#f7faff" />
+    <meta name="theme-color" content="#101e32" />
     <meta name="description" content="知乎知识星球：Three.js 交互式 Agent 办公室。" />
     <title>知乎 · 知识星球办公室</title>
+    <script>
+      if (typeof crypto !== 'undefined' && typeof crypto.randomUUID !== 'function') {
+        crypto.randomUUID = () => {
+          const b = new Uint8Array(16);
+          crypto.getRandomValues(b);
+          b[6] = (b[6] & 0x0f) | 0x40;
+          b[8] = (b[8] & 0x3f) | 0x80;
+          const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+          return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+        };
+      }
+    </script>
   </head>
   <body>
     <div class="app-shell">
@@ -20,16 +32,6 @@
           <section id="agent-panel" class="agent-panel" aria-label="Agent 对话与状态" hidden></section>
           <div class="stage-help"><span class="mouse-icon">⌖</span> 点击伙伴，开始交代任务 <span class="help-separator">·</span><span class="stage-desktop-help">左键旋转 · 右键平移 · 滚轮缩放</span><span class="stage-touch-help">单指旋转 · 双指缩放和平移</span></div>
         </section>
-        <footer class="workspace-footer">
-          <div class="scene-controls">
-            <button id="toggle-animation" aria-pressed="false">Ⅱ <span>暂停动画</span></button>
-            <span class="control-divider"></span>
-            <label>动画速度 <select id="animation-speed" aria-label="动画速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-            <label><input id="idle-walk" type="checkbox" checked>自由走动</label>
-            <button id="reset-camera" title="重置视角与动画设置" aria-label="重置视角与动画设置">↺</button>
-          </div>
-          <span class="footer-caption">知乎 · 知识星球</span>
-        </footer>
       </main>
       <aside id="status-panel" class="status-panel" aria-label="演示状态统计"></aside>
     </div>

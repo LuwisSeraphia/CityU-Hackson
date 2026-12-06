@@ -73,7 +73,9 @@ test('stacked bodies contact; local map changes rebuild colliders and preserve u
 });
 test('office-to-library surface path actually arrives and wall collision prevents penetration',async()=>{
   const world=await WorldManager.create();try{
-    const {applyPreset}=await import('../examples/planet-engine-demo/presets.js');await applyPreset(world,'office');const actor=world.state.entities.find(e=>e.character),library=world.state.entities.find(e=>e.assetId==='library');
+    await command(world, 'place_building', { assetId: 'office', surface: { latitude: 45, longitude: 35 } });
+    const { data: library } = await command(world, 'place_building', { assetId: 'library', surface: { latitude: 37, longitude: 69 } });
+    const { data: actor } = await command(world, 'spawn_character', { surface: { latitude: 45, longitude: 49 } });
     assert.equal((await command(world,'move_character',{entityId:actor.id,targetEntityId:library.id,speed:4})).data.status,'moving');
     for(let i=0;i<1200;i++)world.update(1/60);assert.equal(world.entities.get(actor.id).character.navigationStatus,'arrived');
     await command(world,'reset_world');const c=(await command(world,'spawn_character',{surface:{latitude:0,longitude:0}})).data;

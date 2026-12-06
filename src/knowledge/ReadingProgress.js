@@ -1,25 +1,25 @@
+import { blockTextNodes, rangeInText } from './ReadingTextRanges.js';
 import { fingerprint, restoreAnchor } from './readingAnchors.js';
 import { showReadingContext } from './ReadingContextCard.js';
 import { buildReconnectionExcerpt } from './ReadingReconnection.js';
 
 // Bound the AI excerpt to lines fully above the saved viewport.
 function readPrefixLength(paragraph, top) {
-  const node = paragraph.firstChild;
-  if (node?.nodeType !== Node.TEXT_NODE || paragraph.getBoundingClientRect().top >= top) return 0;
-  const range = document.createRange();
+  const nodes = blockTextNodes(paragraph);
+  if (!nodes.length || paragraph.getBoundingClientRect().top >= top) return 0;
+  const text = nodes.map(node => node.data).join('');
   let start = 0;
-  let end = node.length;
+  let end = text.length;
   while (start < end) {
     const mid = Math.ceil((start + end) / 2);
-    range.setStart(node, mid - 1);
-    range.setEnd(node, mid);
+    const range = rangeInText(nodes, mid - 1, mid);
     if (range.getBoundingClientRect().bottom <= top) start = mid;
     else end = mid - 1;
   }
-  return /[\uD800-\uDBFF]/.test(node.data.charAt(start - 1)) ? start - 1 : start;
+  return /[\uD800-\uDBFF]/.test(text.charAt(start - 1)) ? start - 1 : start;
 }
 
-export function trackReading({ body, container, doc, paragraphs, nodes, store, onStorageError, onRecovery }) {
+export function trackReading({ body, container, doc, paragraphs, nodes, store, onStorageError, resumeHost, autoResume = false, showResume = true, isReading = () => true }) {
   const version = fingerprint(doc.text);
   const checkpoint = store.get(doc.id);
   const resume = restoreAnchor(paragraphs, checkpoint, version, doc.text.length);
@@ -37,22 +37,26 @@ export function trackReading({ body, container, doc, paragraphs, nodes, store, o
   const readingOffset = () => viewportTop() - body.getBoundingClientRect().top;
 
   showReadingContext({
-    body, checkpoint, resume, doc, store, signal,
+    body, checkpoint, resume: showResume ? resume : null, doc, store, signal, resumeHost,
     excerpt: buildReconnectionExcerpt(doc.text, checkpoint, version),
-    onRecovery: onRecovery && (trigger => onRecovery({ doc, checkpoint, anchor: resume, paragraphs, trigger })),
-    onResume: () => {
-      const target = nodes[resume.index];
-      const rect = target.getBoundingClientRect();
-      (scrollContainer() ?? window).scrollBy({
-        top: rect.top - viewportTop() + rect.height * resume.fraction,
-        behavior: 'instant',
-      });
-    },
+    onResume: resumePosition,
   });
+
+  function resumePosition() {
+    if (!resume || signal.aborted) return;
+    const target = nodes[resume.index];
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    (scrollContainer() ?? window).scrollBy({
+      top: rect.top - viewportTop() + rect.height * resume.fraction,
+      behavior: 'instant',
+    });
+  }
+  if (autoResume && resume) requestAnimationFrame(resumePosition);
 
   function flush() {
     clearTimeout(timer);
-    if (!pending) return;
+    if (!pending || !nodes.length || !isReading()) return;
     pending = false;
     const top = viewportTop();
     const bounds = body.getBoundingClientRect();
@@ -89,6 +93,7 @@ export function trackReading({ body, container, doc, paragraphs, nodes, store, o
 
   let previousOffset = readingOffset();
   window.addEventListener('scroll', event => {
+    if (!nodes.length || !isReading()) return;
     if (event.target !== document && event.target !== window && event.target !== container &&
         !(event.target instanceof Element && event.target.contains(body))) return;
     const offset = readingOffset();

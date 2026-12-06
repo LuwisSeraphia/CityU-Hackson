@@ -1,0 +1,178 @@
+:root {
+  --night-sky:
+    radial-gradient(ellipse at 50% 94%, #3b6c7270, transparent 61%),
+    linear-gradient(180deg, #101e32, #183445 56%, #214e57);
+  --night-stars:
+    radial-gradient(circle at 13% 18%, #f6dbac90 0 .8px, transparent 1.5px) 0 0 / 527px 397px,
+    radial-gradient(circle at 44% 68%, #bbd8e071 0 .7px, transparent 1.4px) 0 0 / 389px 313px,
+    radial-gradient(circle at 72% 33%, #f6dbac72 0 1px, transparent 1.8px) 0 0 / 613px 461px,
+    radial-gradient(circle at 91% 82%, #dbe9ee74 0 .6px, transparent 1.4px) 0 0 / 337px 277px,
+    radial-gradient(circle at 38% 47%, #f6dbac79 0 .8px, transparent 1.6px) 0 0 / 453px 351px;
+  --night-panel:#122532ed;
+  --night-raised:#1e3946;
+  --night-rail:#29414f;
+  --night-sidebar:linear-gradient(180deg,#1c3042,#294854 58%,#395b64);
+  --night-rail-line:#9fbfc65c;
+  --night-input:#10212d;
+  color-scheme:dark;
+}
+
+body {
+  background:var(--night-stars),var(--night-sky);
+  background-attachment:fixed;
+  min-height:100dvh;
+}
+
+.sidebar {
+  background:var(--night-sidebar);
+  border-color:var(--night-rail-line);
+  box-shadow:0 8px 28px #0003;
+}
+.sidebar .nav-link, .sidebar footer button { color:var(--ink); }
+.sidebar :is(.nav-caption,.sidebar-toggle) { color:var(--muted); }
+.sidebar .nav-link.active { color:var(--accent-warm); }
+.sidebar .nav-link:not(.active):hover, .sidebar-header .brand:hover, .mobile-brand:hover {
+  background:var(--accent-soft);
+}
+.mobile-app-header { background:var(--night-rail); border-color:var(--night-rail-line); }
+.sidebar-backdrop:not([hidden]) { background:#07142191; }
+
+.knowledge-page.zhihu-web-window, .conversation-mode .chat-drawer { background:transparent; color:var(--ink); }
+
+.knowledge-primary, .workspace-primary, .chat-drawer form button, .agent-chat-form button, .build-submit {
+  color:var(--night-input);
+}
+:where(input,textarea)::placeholder { color:var(--muted); opacity:.86; }
+::selection { color:var(--ink); background:#4e6c80; }
+
+/* Reading and writing surfaces keep the backdrop outside the text area. */
+.knowledge-page .library-header,
+.knowledge-page .library-imports :is(.library-import-card,.library-web-form,.library-document-preview),
+.article-reader-layout .zhihu-reader, .article-reader-empty, .reading-context,
+.workspace-dialog, .knowledge-detail, .knowledge-secondary {
+  background:var(--surface);
+  border-color:var(--line);
+}
+.workspace-dialog, .knowledge-detail, .workspace-dialog.zhihu-web-window { color:var(--ink); }
+.workspace-dialog.zhihu-web-window { background:var(--surface); border-color:var(--line); }
+.article-index, .article-document-bar { background:var(--night-raised); }
+.zhihu-web-window .zhihu-article-body p { color:var(--ink); }
+.article-reading-sidebar :is(.reading-resume-panel,.reading-highlights), .chat-history {
+  background:var(--night-rail);
+  border-color:var(--night-rail-line);
+}
+.reading-resume-panel .reading-excerpt { border-inline-start-color:var(--accent-line); }
+.zhihu-reader-meta, .reading-excerpt, .zhihu-reader footer button,
+.library-import-card p, .library-file-drop small { color:var(--muted); }
+.zhihu-reader footer { border-color:var(--line); }
+.knowledge-page .workspace-form :is(input,textarea,select),
+.workspace-dialog .workspace-form :is(input,textarea,select),
+.reading-note textarea, .pdf-reader-toolbar input {
+  background:var(--night-input);
+  border-color:var(--line);
+  color:var(--ink);
+}
+.library-file-drop, .pdf-reader-shell, .word-reader-viewport {
+  background:var(--night-input);
+}
+.pdf-reader-shell, .word-reader-viewport, .pdf-reader-toolbar button { border-color:var(--line); }
+.pdf-reader-toolbar { background:var(--night-raised); }
+:is(.word-reader-viewport,.pdf-reader-viewport,.atlas-text-leaf,.atlas-paper-form) { color-scheme:light; }
+
+/* One set of console colors applies to history, source cards and the composer. */
+.chat-drawer, .chat-drawer form, .chat-source, .chat-bubble,
+.backend-connection button, .chat-run-actions button, .chat-citation, .chat-bubble [data-retry] {
+  background:var(--surface);
+  border-color:var(--line);
+}
+.chat-drawer, .chat-drawer :is(textarea,select) { color:var(--ink); }
+.chat-drawer-tools select { background:var(--night-input); }
+.chat-drawer-tools :is(select,button) { border-color:var(--line); }
+.conversation-mode .chat-drawer header button, .chat-drawer header small, .chat-welcome p,
+.chat-drawer-note, .chat-drawer form small, .chat-bubble small, .history-conversation,
+.backend-connection, .knowledge-send-note { color:var(--muted); }
+.history-conversation.active { background:var(--night-raised); color:var(--ink); }
+.chat-backend-error { background:#372830; color:#ffc8bc; border-color:#865451; }
+.chat-warning { color:var(--accent-warm)!important; }
+
+/* Subdued grid marks and brighter connections distinguish the editable whiteboard. */
+.mini-workflow-canvas { background:var(--night-stars),linear-gradient(145deg,#112231,#193542); }
+.mini-board-plane { background-image:radial-gradient(#a6c8cb38 1px, transparent 1px); }
+.mini-board-wires { stroke:#b9a779; }
+.mini-board-node[data-selected=true] { border-color:var(--accent-warm); box-shadow:0 0 0 2px var(--accent-warm-soft); }
+.mini-board-ports [data-linked=true] i, .mini-board-ports [aria-pressed=true] i { background:var(--accent-warm); }
+
+/* Night surrounds the island, with focused controls over the scene. */
+.office-stage, .office-stage .scene-container, .office-stage.is-illustrated .scene-container { background:transparent; }
+.office-stage .stage-topline > span, .office-stage .stage-help { color:var(--muted); }
+.office-stage :is(.stage-help,.stage-touch-help) { text-shadow:0 1px 4px #08141e; }
+.office-stage .stage-topline i { background:var(--accent-warm); }
+.office-stage :is(.world-label,.library-label), .office-stage.is-illustrated .world-label {
+  background:var(--night-panel);
+  border:1px solid var(--line);
+  box-shadow:0 4px 12px #07142155;
+}
+.office-stage :is(.world-label,.library-label):is(:hover,:focus-visible,.selected),
+.office-stage.is-illustrated .world-label:is(:hover,:focus-visible,.selected) {
+  background:var(--night-raised); border-color:var(--accent-warm-line);
+}
+.office-stage :is(.world-label,.library-label) .label-name,
+.office-stage.is-illustrated .world-label .label-name { color:var(--ink); }
+.office-stage .world-label .label-state,
+.office-stage.is-illustrated .world-label .label-state { color:var(--muted); }
+.office-stage .library-label .label-name { color:var(--accent-warm); }
+
+body .status-panel { background:var(--night-rail); border-color:var(--night-rail-line); }
+.overview-toggle, .agent-panel,
+.agent-chat-form, .agent-chat-history, .scene-loading {
+  background:var(--night-panel);
+  border-color:var(--line);
+  color:var(--ink);
+}
+.stats-grid { background:var(--night-raised); }
+.stats-grid > div { border-color:var(--line); }
+.status-panel :is(.demo-badge,.token-grid span,.token-grid small,.section-heading h3,.section-heading > span,
+  .section-heading select,.stats-grid span,.team-agent small,.team-agent .team-agent-state),
+.agent-chat-history p, .agent-chat-form textarea { color:var(--muted); }
+.agent-actions button:first-child { background:var(--night-raised); color:var(--ink); border-color:var(--line); }
+.agent-actions button:first-child:hover { background:var(--accent-soft)!important; }
+
+/* The book wall uses the shared sky while illuminated wood keeps its shape. */
+body .knowledge-page.knowledge-atlas[data-atlas-mode="library"] {
+  --atlas-text:var(--ink);
+  --atlas-muted:var(--muted);
+  --atlas-gold:var(--accent-warm);
+  --atlas-line:var(--accent-warm-line);
+  --atlas-glass:var(--night-panel);
+  background:transparent;
+  color-scheme:dark;
+}
+.knowledge-atlas[data-atlas-mode="library"]::after { content:none; }
+.knowledge-atlas[data-atlas-mode="library"] .atlas-library { scrollbar-color:var(--accent-warm-line) transparent; }
+.knowledge-atlas[data-atlas-mode="library"] .atlas-shelves {
+  background:linear-gradient(110deg,#4d3927,#302a24 60%,#453426);
+  border-color:#9d7b51;
+  box-shadow:inset 0 0 18px #d1a36928,0 18px 48px #09152275;
+}
+.knowledge-atlas[data-atlas-mode="library"] .atlas-shelf h3 {
+  background:#493929; color:#f4e3c6; border-color:#a28256;
+}
+
+
+.zhihu-reading-launcher { background:linear-gradient(135deg,var(--night-raised),var(--surface)); }
+.zhihu-reading-launcher :is(p,[data-setup]) { color:var(--muted); }
+.zhihu-reading-launcher :is([data-setup],[data-result]) { border-color:var(--line); }
+
+.knowledge-wall-dock { background:var(--night-panel); border-color:var(--line); }
+.wall-dock-heading strong, .wall-zone-buttons button { color:var(--ink); }
+.wall-dock-heading, .wall-dock-heading [data-wall-toggle], .wall-zone-buttons span,
+.status-panel .team-status { color:var(--muted); }
+.wall-zone-buttons button { background:var(--surface); border-color:var(--line); border-top-color:var(--zone-color); }
+.wall-zone-buttons button:is(:hover,:focus-visible,[aria-pressed="true"]) {
+  background:color-mix(in srgb,var(--zone-color) 16%,var(--surface));
+}
+.status-panel .team-agent.selected { background:var(--accent-soft); }
+.reading-url-label, .knowledge-page .classification-status { color:var(--muted); }
+.reading-url-label input { background:var(--night-input); border-color:var(--line); color:var(--ink); }
+.knowledge-page:not(.knowledge-atlas) .classification-actions button { background:var(--accent-soft); color:var(--accent); }
+.knowledge-atlas .category-empty { border-color:#bc9d645e; }

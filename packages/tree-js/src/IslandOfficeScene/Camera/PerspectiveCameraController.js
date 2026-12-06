@@ -2,11 +2,12 @@ import * as THREE from 'three';
 
 /** Compact diorama camera. OrbitControls owns input; this class owns framing. */
 export class PerspectiveCameraController {
-  constructor() {
-    this.camera = new THREE.PerspectiveCamera(40, 1, .1, 180);
+  constructor({ planet = false, curvedHorizon = false } = {}) {
+    this.shallowOrbit = planet || curvedHorizon;
+    this.camera = new THREE.PerspectiveCamera(40, 1, .1, this.shallowOrbit ? 220 : 180);
     this.target = new THREE.Vector3(0, .6, .7);
-    this.homeDirection = new THREE.Vector3(12, 19, 29).normalize();
-    this.baseDistance = 36;
+    this.homeDirection = new THREE.Vector3(12, planet ? 11 : curvedHorizon ? 15 : 19, 29).normalize();
+    this.baseDistance = planet ? 32 : 44;
     this.camera.position.copy(this.target).addScaledVector(this.homeDirection, this.baseDistance);
     this.camera.lookAt(this.target);
   }
@@ -23,9 +24,9 @@ export class PerspectiveCameraController {
     controls.enableDamping = true;
     controls.dampingFactor = .075;
     controls.minDistance = 15;
-    controls.maxDistance = 49;
+    controls.maxDistance = Math.max(49, this.baseDistance + 14);
     controls.minPolarAngle = Math.PI / 5.8;
-    controls.maxPolarAngle = Math.PI / 2.75;
+    controls.maxPolarAngle = Math.PI / (this.shallowOrbit ? 2.12 : 2.75);
     controls.minAzimuthAngle = -.65;
     controls.maxAzimuthAngle = 1.3;
     controls.screenSpacePanning = false;

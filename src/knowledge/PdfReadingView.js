@@ -15,7 +15,7 @@ export function pdfReadingPage(doc, checkpoint, blocks = documentReadingBlocks(d
   return page ? { page, ratio: 0, approximate: true } : null;
 }
 
-export function mountPdfReader({ doc, body, store, autoResume, onRecovery, onStorageError }) {
+export function mountPdfReader({ doc, body, store, autoResume, onStorageError, resumeHost }) {
   body.replaceChildren();
   const control = new AbortController();
   const { signal } = control;
@@ -51,18 +51,13 @@ export function mountPdfReader({ doc, body, store, autoResume, onRecovery, onSto
   const viewport = body.querySelector('.pdf-reader-viewport');
   const field = body.querySelector('input[type=number]');
   const indexForPage = page => blocks.findIndex(block => (block.page ?? block.slide) === page);
-  const savedIndex = resume ? indexForPage(resume.page) : -1;
   showReadingContext({
-    body, checkpoint, resume, doc, store, signal, compact: true,
+    body, checkpoint, resume, doc, store, signal, resumeHost, compact: true,
     excerpt: checkpoint?.excerpt,
     onResume: () => {
       shouldResume = true;
       goTo?.(resume.page, resume.ratio);
     },
-    onRecovery: savedIndex < 0 || !onRecovery ? null : trigger => onRecovery({
-      doc, checkpoint, paragraphs: blocks, trigger,
-      anchor: { index: savedIndex, fraction: 0, approximate: resume.approximate },
-    }),
   });
 
   async function open(file) {

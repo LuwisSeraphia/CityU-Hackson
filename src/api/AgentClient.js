@@ -27,8 +27,8 @@ export async function readRunStream(body, onStatus) {
 }
 export class AgentClient {
   constructor(fetcher = globalThis.fetch.bind(globalThis), base = '/api/v1') { this.fetcher = fetcher; this.base = base; }
-  async request(path, { signal, raw = false, ...options } = {}) {
-    const combined = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(raw ? 250000 : 15000)]);
+  async request(path, { signal, raw = false, timeoutMs, ...options } = {}) {
+    const combined = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(timeoutMs ?? (raw ? 250000 : 15000))]);
     let response;
     try {
       response = await this.fetcher(this.base + path, { ...options, signal: combined, credentials: 'same-origin', headers: { ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
@@ -47,7 +47,19 @@ export class AgentClient {
   workspace() { return this.request('/workspace'); }
   conversation(id) { return this.request('/conversations/' + encodeURIComponent(id)); }
   create(id) { return this.request('/conversations', { method: 'POST', body: JSON.stringify({ request_id: id }) }); }
-  start(body) { return this.request('/agent/runs', { method: 'POST', body: JSON.stringify(body) }); }
+  async start(body) {
+    try {
+      return await this.request('/agent/runs', { method: 'POST', body: JSON.stringify(body) });
+    } catch (error) {
+      if (body.reading_focus && error.status === 422 && error.code === 'INVALID_REQUEST') {
+        const health = await this.health().catch(() => null);
+        if (health && !health.supports_reading_focus) {
+          throw new ApiError('READING_FOCUS_UNSUPPORTED', '当前阅读服务未确认支持附带原文。请更新并重启后端，再发送这条消息。', 422);
+        }
+      }
+      throw error;
+    }
+  }
   cancel(id) { return this.request(`/agent/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }); }
   async watch(id, onStatus, signal) {
     const response = await this.request(`/agent/runs/${encodeURIComponent(id)}/events`, { raw: true, signal });
