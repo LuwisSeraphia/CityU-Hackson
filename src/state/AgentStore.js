@@ -3,9 +3,9 @@ export const STATE_LABELS = Object.freeze({
   idle: '空闲待命', thinking: '正在思考', working: '专注工作', completed: '任务完成',
 });
 const DEFINITIONS = [
-  { id: 'browser', name: 'Browser Agent', role: '浏览与信息检索', color: '#15b9c4', taskDescription: '检索网页，整理参考资料与摘要', position: [-1.85, 0, -2.35] },
-  { id: 'computer', name: 'Computer Agent', role: '桌面操作与执行', color: '#77aa56', taskDescription: '整理工作流程，执行桌面操作', position: [1.85, 0, -0.75] },
-  { id: 'file', name: 'File Agent', role: '文件整理与归档', color: '#9565d6', taskDescription: '分类项目文档，建立清晰的文件目录', position: [-0.85, 0, 2.25] },
+  { id: 'browser', name: '看山一号', role: '浏览与信息检索', color: '#15b9c4', taskDescription: '检索网页，整理参考资料与摘要', position: [-1.85, 0, -2.35] },
+  { id: 'computer', name: '看山二号', role: '桌面操作与执行', color: '#77aa56', taskDescription: '整理工作流程，执行桌面操作', position: [1.85, 0, -0.75] },
+  { id: 'file', name: '看山三号', role: '文件整理与归档', color: '#9565d6', taskDescription: '分类项目文档，建立清晰的文件目录', position: [-0.85, 0, 2.25] },
 ];
 
 export class AgentStore {

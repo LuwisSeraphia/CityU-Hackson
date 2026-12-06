@@ -1,3 +1,5 @@
+import { recallMemoryPassages } from '../src/knowledge/ReadingMemoryContext.js';
+import { prepareReadingFocus } from '../src/knowledge/ReadingFocus.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ReadingMemoryStore } from '../src/knowledge/ReadingMemoryStore.js';
@@ -13,6 +15,17 @@ const checkpoint = {
   version: fingerprint(text), offset: text.indexOf('第二段'), quote: '第二段\n单换行',
   fraction: 0.4, progress: 0.5,
 };
+
+test('web article blocks preserve offsets and restore earlier reading location', () => {
+  const doc = { text: '  同一段 😀\r\n关键词\n\n 同一段 😀  ' };
+  const blocks = documentReadingBlocks(doc);
+  assert.deepEqual(blocks.map(block => block.text), ['同一段 😀', '关键词', '同一段 😀']);
+  assert.deepEqual(blocks.map(block => doc.text.slice(block.offset, block.offset + block.text.length)), blocks.map(block => block.text));
+  assert.equal(new Set(blocks.map(block => block.id)).size, 3);
+  assert.equal(documentReadingBlocks({ text: '新开头\n' + doc.text })[2].id, blocks[1].id);
+  const old = { version: fingerprint(doc.text), offset: doc.text.indexOf('关键词'), fraction: .2 };
+  assert.equal(restoreAnchor(blocks, old, old.version, doc.text.length).index, 1);
+});
 
 test('original page adapters restore visual PDF and slide checkpoints and migrate older anchors', () => {
   const doc = { fileHash: 'original', text: 'Page one\n\nPage two', structuredBlocks: [
@@ -139,6 +152,26 @@ test('falls back to memory when writes fail and tolerates damaged storage', () =
   assert.equal(store.get('one'), null);
 });
 
+test('inline annotations persist independently per article and are removed with it', () => {
+  const records = new Map();
+  const storage = {
+    getItem: key => records.get(key),
+    setItem: (key, value) => records.set(key, value),
+    removeItem: key => records.delete(key),
+  };
+  const store = new ReadingMemoryStore(storage);
+  const annotation = { id: 'a', note: 'Comment', parts: [
+    { blockId: 'paragraph-1', start: 1, end: 4, quote: 'one' },
+    { blockId: 'paragraph-2', start: 0, end: 3, quote: 'two' },
+  ] };
+  assert.equal(store.saveAnnotations('article-one', [annotation]), true);
+  const reopened = new ReadingMemoryStore(storage);
+  assert.deepEqual(reopened.getAnnotations('article-one'), [annotation]);
+  assert.deepEqual(reopened.getAnnotations('article-two'), []);
+  assert.equal(reopened.remove('article-one'), true);
+  assert.deepEqual(store.getAnnotations('article-one'), []);
+});
+
 test('notes survive reopening and stay independent from checkpoint writes', () => {
   const data = new Map();
   const storage = {
@@ -210,4 +243,61 @@ test('reopening checks the selected document, including slides with only a visua
   assert.equal(store.unfinished(presentation).checkpoint.slideNumber, 2);
   store.saveCheckpoint(article.id, { ...saved, finished: true });
   assert.equal(store.unfinished(article), null);
+});
+
+test('选句按版本定位，重复句在新版中必须重新选择', async () => {
+  const doc = { id: 'a', title: '同名', text: '开头。\n\n重复。重复。\n\n未读结局。' };
+  const scope = { origin: 'browser', document_id: 'a', version: 'old', quote: '重复', intent: 'explain' };
+  const knowledge = { documents: [doc] };
+  await assert.rejects(prepareReadingFocus(scope, '解释', knowledge), e => e.choices.length === 2);
+  const offset = doc.text.lastIndexOf(scope.quote);
+  const exact = await prepareReadingFocus({ ...scope, version: fingerprint(doc.text), offset }, '解释', knowledge);
+  const selected = exact.passages[0];
+  assert.equal(selected.offset + selected.quote_offset, offset);
+  assert.ok(!selected.text.includes('未读结局'));
+  const resume = await prepareReadingFocus({ ...scope, version: exact.version, offset, intent: 'resume',
+    checkpoint: { version: exact.version, offset, readEnd: offset } }, '继续', knowledge);
+  assert.equal(resume.passages[0].text, doc.text.slice(0, offset));
+});
+
+test('改问全文时使用结构分析，保留末节及原文位置', async t => {
+  const blocks = ['甲'.repeat(2200), '乙'.repeat(2200), '丙'.repeat(2200)];
+  const doc = { id: 'long', title: '长篇', text: blocks.join('\n\n') };
+  const version = fingerprint(doc.text);
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/knowledge/article-structure');
+    assert.deepEqual(JSON.parse(options.body).paragraphs, blocks);
+    return { ok: true, json: async () => ({ documentId: doc.id, version, sections: blocks.map((_, i) =>
+      ({ start: i, end: i, title: '第' + (i + 1) + '节', summary: '章节概括' })) }) };
+  });
+  const focus = await prepareReadingFocus({ origin: 'browser', document_id: doc.id, version,
+    intent: 'explain', quote: '甲' }, '请总结全文', { documents: [doc] });
+  assert.equal(focus.intent, 'overview');
+  assert.equal(focus.passages.length, 3);
+  assert.equal(focus.passages[2].offset, doc.text.indexOf('丙'));
+  assert.equal(focus.passages[2].summary, '章节概括');
+});
+
+test('reading-map recall prioritizes bookmarks and ignores deleted or later blocks', () => {
+  const blocks = documentReadingBlocks({
+    structuredBlocks: Array.from({ length: 9 }, (_, index) => ({ id: String(index), type: 'paragraph', text: '段落 ' + index })),
+  });
+  const state = { seen: ['2', '3', '4', '5', '8'], bookmarks: [{ id: '0' }, { id: '7' }, { id: 'deleted' }] };
+  const notes = [{ note: '自定义阅读批注', parts: [{ blockId: '1' }] }];
+  const passages = recallMemoryPassages(blocks, '6', state, notes, [{ blockId: '3', title: '已有阅读重点' }]);
+  assert.deepEqual(passages.map(item => item.text), ['段落 0', '段落 1', '段落 3', '段落 5', '段落 6']);
+  assert.equal(passages[1].summary, '自定义阅读批注');
+  assert.throws(() => recallMemoryPassages(blocks, 'deleted', state), /已删除/);
+});
+
+test('reading-map bookmarks survive closing and are scoped to their document', () => {
+  const data = new Map();
+  const storage = { setItem: (key, value) => data.set(key, value), getItem: key => data.get(key), removeItem: key => data.delete(key) };
+  const map = { seen: ['block-a', 'block-b'], bookmarks: [{ id: 'block-a', quote: '第一段' }] };
+  assert.equal(new ReadingMemoryStore(storage).saveMap('article-a', map), true);
+  const reopened = new ReadingMemoryStore(storage);
+  assert.deepEqual(reopened.getMap('article-a'), map);
+  assert.deepEqual(reopened.getMap('article-b'), { seen: [], bookmarks: [] });
+  reopened.remove('article-a');
+  assert.deepEqual(reopened.getMap('article-a'), { seen: [], bookmarks: [] });
 });

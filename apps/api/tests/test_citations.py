@@ -15,3 +15,10 @@ def test_profile_ids_retain_readable_citation_target():
     for key in ("p", "profile:p:1"):
         assert evidence[key]["citation_id"] == "m"
     assert "m" not in evidence  # Evidence IDs are not automatically treated as supplied text.
+
+
+def test_only_confirmed_empty_queries_are_removed():
+    note = '[search_memory: "阅读" → 无结果]'
+    assert normalize_citations(note, {}, {"阅读"}) == ""
+    assert normalize_citations(note, {}, {"其他"}) == note
+    assert normalize_citations("[memory:unverified]", {}, {"阅读"}) == "[memory:unverified]"

@@ -1,6 +1,8 @@
 import { defineConfig, loadEnv } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
+import { localZhihuApi } from './scripts/localZhihuApi.mjs';
+import { localNewsApi } from './scripts/localNewsApi.mjs';
 
 function pdfAssets() {
   const root = new URL('./node_modules/pdfjs-dist/', import.meta.url);
@@ -30,8 +32,18 @@ export default defineConfig(({ mode }) => {
   const backend = loadEnv(mode, fileURLToPath(new URL('./apps/api/', import.meta.url)), '');
   return {
     base: './',
-    plugins: [pdfAssets()],
-    optimizeDeps: { include: ['pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs', 'docx-preview'] },
+    plugins: [
+      pdfAssets(),
+      localNewsApi(),
+      localZhihuApi((process.env.ZHIHU_ACCESS_SECRET || backend.ZHIHU_ACCESS_SECRET || '').trim()),
+    ],
+    optimizeDeps: {
+      entries: ['index.html'],
+      include: [
+        'pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs', 'docx-preview',
+        'react', 'react-dom', 'react-dom/client', '@blocknote/core', '@blocknote/core/locales', '@blocknote/mantine',
+      ],
+    },
     server: {
       host: '127.0.0.1', port: 5173,
       proxy: {

@@ -1,189 +1,319 @@
+import { AgentClient } from '../api/AgentClient.js';
 import { escapeText as e } from '../ui/WorkspacePanel.js';
-import { cardRelations, cardTypes } from './MiniMeCards.js';
-import { MiniMeReuseView } from './MiniMeReuseView.js';
+import { MiniMeAvatarStore, WorkflowRunStore } from './MiniMeAvatarStore.js';
+import { cardRelations } from './MiniMeCards.js';
+import { normalizeEdge } from './MiniMeWorkflowEngine.js';
+import { moduleOf, TOOLS } from './MiniMeWorkflowNodes.js';
+import { MiniMeWorkflowBoard } from './MiniMeWorkflowBoard.js';
+import { documentReadingBlocks } from './readingAnchors.js';
 
-const dragType = 'application/x-mini-me-card';
-const badge = card => card.demo ? '<span class="mini-demo">模拟卡片</span>' : '';
-const actions = (name, id, label) =>
-  `<button type="button" class="knowledge-secondary" data-mini-action="${name}" data-card="${e(id)}">${label}</button>`;
+const agentWorkflows = { browser: 'reuse', computer: 'alchemy', file: 'custom' };
+const miniMeAvatar = '<svg viewBox="0 0 100 144" aria-hidden="true"><circle cx="50" cy="46" r="44" fill="#d1e1f2" stroke="#729bd0" stroke-width="2"/><rect x="14" y="86" width="72" height="55" rx="23" fill="#93b6d9"/><g fill="#34495c"><circle cx="33" cy="44" r="5"/><circle cx="67" cy="44" r="5"/></g><path d="M37 65q13 12 26 0" fill="none" stroke="#34495c" stroke-width="3" stroke-linecap="round"/></svg>';
 
-function evidence(card) {
-  return `<div class="mini-evidence"><strong>${e(card.source)}</strong> · ${e(card.location)} ${badge(card)}
-    <blockquote>${e(card.quote)}</blockquote></div>`;
+function downloadJSON(name, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export class MiniMeView {
-  constructor({ cards, onTab, onSource, notify }) {
-    Object.assign(this, { cards, onTab, notify, demo: true, selected: [], filter: '', query: '' });
-    this.reuseView = new MiniMeReuseView({ cards, onTab, onSource, notify });
+  constructor({ agents, cards, knowledge, deskService, onTab, onSource, onOpenDoc, onConversation, onSendToChat, notify }) {
+    this.agents = agents;
+    this.cards = cards;
+    this.knowledge = knowledge;
+    this.onTab = onTab;
+    this.onConversation = onConversation;
+    this.onSendToChat = onSendToChat;
+    this.notify = notify;
+    this.task = 'reuse';
+    this.settingsOpen = false;
+    this.avatarNotice = '';
+    this.avatarStore = new MiniMeAvatarStore(knowledge?.storage);
+    this.runStore = new WorkflowRunStore(knowledge?.storage);
+    const api = new AgentClient(undefined, '/api/knowledge');
+
+    this.services = {
+      llm: (payload, signal) => api.request('/workflow/llm', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+        signal,
+        timeoutMs: 90000,
+      }),
+      models: () => api.request('/workflow/models', { timeoutMs: 10000 }),
+      importWeb: (url, signal) => api.request('/import-web-preview', {
+        method: 'POST',
+        body: JSON.stringify({ url }),
+        signal,
+        timeoutMs: 35000,
+      }),
+      library: {
+        list: () => (this.knowledge?.documents ?? []).map(doc => ({ id: doc.id, title: doc.title })),
+        get: id => {
+          const doc = this.knowledge?.documents?.find(item => item.id === id);
+          return doc ? (this.knowledge.blockDocuments?.project(doc) ?? doc) : null;
+        },
+      },
+      desk: deskService ?? {
+        currentId: () => null,
+        list: () => [],
+        get: () => null,
+        highlights: () => '',
+        deliver: async () => { throw new Error('写作台服务尚未就绪。'); },
+      },
+      cards: {
+        list: demo => this.cards.list(demo),
+        forAvatar: (avatar, demo) => this.cards.forAvatar(avatar, demo),
+        locateParagraphs: (docId, kw, limit) => this.cards.locateParagraphs(docId, kw, limit),
+        saveCard: payload => this.cards.saveCard(payload),
+      },
+      sharedChat: text => {
+        const avatar = this.avatarStore.get(this.task);
+        this.onSendToChat?.(avatar?.agentId || 'browser', text);
+      },
+    };
+
+    this.board = new MiniMeWorkflowBoard({
+      avatarStore: this.avatarStore,
+      runStore: this.runStore,
+      cards,
+      services: this.services,
+      onSource,
+      onOpenDoc,
+    });
+  }
+
+  avatars() {
+    return this.avatarStore.list();
   }
 
   mount(root) {
     this.root = root;
     root.onclick = event => {
-      const target = event.target.closest('[data-mini-action]');
-      if (target) this.act(target.dataset.miniAction, target.dataset.card);
-    };
-    root.ondragstart = event => {
-      const id = event.target.closest('[data-drag-card]')?.dataset.dragCard;
-      if (!id) return;
-      event.dataTransfer.setData(dragType, id);
-      event.dataTransfer.effectAllowed = 'copyMove';
-    };
-    root.ondragover = event => {
-      const drop = event.target.closest('[data-mini-slot]');
-      if (!drop || !event.dataTransfer.types.includes(dragType)) return;
-      event.preventDefault();
-      drop.classList.add('is-target');
-    };
-    root.ondragleave = event => {
-      const drop = event.target.closest('[data-mini-slot]');
-      if (drop && !drop.contains(event.relatedTarget)) drop.classList.remove('is-target');
-    };
-    root.ondrop = event => {
-      const drop = event.target.closest('[data-mini-slot]');
-      if (!drop) return;
-      event.preventDefault();
-      drop.classList.remove('is-target');
-      const card = this.find(event.dataTransfer.getData(dragType));
-      if (card) this.place(card.id, Number(drop.dataset.miniSlot));
-    };
-    root.onchange = event => {
-      if (event.target.matches('[data-card-filter]')) {
-        this.filter = event.target.value;
-        this.render();
+      if (event.target.closest('[data-mini-chat]')) {
+        const avatar = this.avatarStore.get(this.task);
+        this.onConversation?.(avatar?.agentId ?? Object.keys(agentWorkflows).find(id => agentWorkflows[id] === this.task));
+        return;
+      }
+      const tab = event.target.closest('[data-agent-workflow]');
+      if (tab) {
+        this.settingsOpen = false;
+        this.avatarNotice = '';
+        this.onTab(tab.dataset.agentWorkflow);
+        root.querySelector('[aria-pressed="true"][data-agent-workflow]')?.focus({ preventScroll: true });
+        return;
+      }
+      const actionBtn = event.target.closest('[data-avatar-action]');
+      if (actionBtn) {
+        this.handleAvatarAction(actionBtn.dataset.avatarAction);
       }
     };
     root.onsubmit = event => {
-      if (!event.target.matches('[data-card-search]')) return;
+      const form = event.target.closest('[data-avatar-settings-form]');
+      if (!form) return;
       event.preventDefault();
-      this.query = new FormData(event.target).get('query').trim().toLowerCase();
-      this.render();
+      this.saveAvatarSettings(form);
     };
   }
 
-  selectContext(doc, quote, block, trigger) {
-    const mark = this.cards.mark(doc, quote, block);
-    if (this.demo) {
-      this.selected = [];
-      this.reaction = null;
-      this.replaceSlot = null;
+  handleAvatarAction(action) {
+    this.avatarNotice = '';
+    const current = this.avatarStore.get(this.task);
+    try {
+      if (action === 'toggle-settings') {
+        this.settingsOpen = !this.settingsOpen;
+        this.open(this.task);
+      } else if (action === 'new') {
+        const created = this.avatarStore.create({ name: `自定义分身 ${this.avatarStore.list().length - 2}` });
+        this.settingsOpen = true;
+        this.avatarNotice = `已新建分身「${created.name}」。`;
+        this.onTab(created.id);
+      } else if (action === 'duplicate' && current) {
+        const copy = this.avatarStore.duplicate(current.id);
+        this.avatarNotice = `已复制为「${copy.name}」。`;
+        this.onTab(copy.id);
+      } else if (action === 'reset' && current?.preset) {
+        this.avatarStore.resetPreset(current.id);
+        this.avatarNotice = `已重置预设分身「${current.name}」。`;
+        this.open(this.task);
+      } else if (action === 'delete' && current && !current.preset) {
+        this.avatarStore.remove(current.id);
+        this.settingsOpen = false;
+        this.avatarNotice = `已删除分身「${current.name}」。`;
+        this.onTab('reuse');
+      } else if (action === 'export' && current) {
+        const json = this.avatarStore.exportJSON(current.id);
+        const filename = `${current.name.replace(/[<>:"/\\|?*]/g, '-')}-template.json`;
+        downloadJSON(filename, json);
+        this.avatarNotice = `已导出模板 ${filename}。`;
+        this.open(this.task);
+      } else if (action === 'import') {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.onchange = async () => {
+          const file = input.files?.[0];
+          if (!file) return;
+          try {
+            if (file.size > 500_000) throw new Error('模板文件不能超过 500 KB。');
+            const imported = this.avatarStore.importJSON(await file.text());
+            this.settingsOpen = false;
+            this.avatarNotice = `已安全导入分身模板「${imported.name}」。`;
+            this.onTab(imported.id);
+          } catch (error) {
+            this.avatarNotice = error.message || '导入模板失败。';
+            this.notify?.(this.avatarNotice);
+            this.open(this.task);
+          }
+        };
+        input.click();
+      }
+    } catch (error) {
+      this.avatarNotice = error.message || '操作失败。';
+      this.open(this.task);
     }
-    this.demo = false;
-    this.reuseView.selectContext(doc, mark, trigger);
-    this.onTab('reuse');
   }
 
-  open(tab) {
-    this.tab = tab;
-    if (this.root && tab !== 'library') this.render();
+  saveAvatarSettings(form) {
+    const data = new FormData(form);
+    const tools = data.getAll('tools').map(String);
+    const categories = String(data.get('categories') ?? '').split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    try {
+      this.avatarStore.update(this.task, {
+        name: String(data.get('name') ?? '').trim(),
+        role: String(data.get('role') ?? '').trim(),
+        description: String(data.get('description') ?? '').trim(),
+        systemPrompt: String(data.get('systemPrompt') ?? ''),
+        defaultModel: String(data.get('defaultModel') ?? 'qwen-plus'),
+        tools,
+        knowledge: {
+          scope: data.get('knowledgeScope') === 'categories' ? 'categories' : 'all',
+          categories,
+          includeDemo: Boolean(data.get('includeDemo')),
+        },
+      });
+      this.avatarNotice = '分身模板配置已保存。';
+      this.settingsOpen = false;
+      this.open(this.task);
+    } catch (error) {
+      this.avatarNotice = error.message || '保存分身配置失败。';
+      this.open(this.task);
+    }
   }
 
-  find(id) { return this.cards.list(this.demo).find(card => card.id === id); }
-
-  place(id, slot = this.selected.length) {
-    if (slot >= 6 && !this.selected.includes(id)) {
-      this.notify('前端预览最多支持 6 张卡片');
-      return;
-    }
-    const previous = this.selected.indexOf(id);
-    if (previous === slot) return;
-    if (previous >= 0) {
-      this.selected.splice(previous, 1);
-      this.selected.splice(slot, 0, id);
-    } else if (slot < this.selected.length) this.selected[slot] = id;
-    else this.selected.push(id);
-    this.reaction = null;
-    this.activeEdge = 0;
-    this.render();
+  openAgent(agentId, doc, selection) {
+    const task = agentWorkflows[agentId] ?? agentId;
+    if (!this.avatarStore.get(task)) return;
+    const context = doc && selection
+      ? { ...this.cards.mark(doc, selection.quote, selection.block), kind: 'selection', text: selection.quote }
+      : doc
+        ? { id: 'doc:' + doc.id, documentId: doc.id, title: doc.title, sourceUrl: doc.sourceUrl, kind: 'full', text: doc.text, quote: doc.text.slice(0, 200) }
+        : null;
+    this.board.setContext(task, context);
+    this.onTab(task);
   }
 
-  act(action, id) {
-    const card = this.find(id);
-    if (action === 'back') { this.onTab('library'); return; }
-    if (action === 'add' && card) {
-      const slot = this.replaceSlot ?? this.selected.length;
-      this.replaceSlot = null;
-      this.place(id, slot);
-      return;
-    }
-    if (action === 'replace') this.replaceSlot = Number(id);
-    if (action === 'mode') {
-      this.demo = !this.demo;
-      this.selected = []; this.reaction = null; this.replaceSlot = null;
-      this.query = ''; this.filter = '';
-    }
-    if (action === 'remove') {
-      this.selected = this.selected.filter(selected => selected !== id);
-      this.reaction = null;
-    }
-    if (action === 'clear') { this.selected = []; this.reaction = null; }
-    if (action === 'sample') { this.selected = this.cards.list(true).slice(0, 2).map(item => item.id); this.reaction = null; }
-    if (action === 'explore') {
-      const selected = this.selected.map(key => this.find(key)).filter(Boolean);
-      if (selected.length < 2) return;
-      this.reaction = cardRelations(selected);
-      this.activeEdge = 0;
-    }
-    if (action === 'edge') this.activeEdge = Number(id);
-    this.render();
+  openAvatar(avatarId, payload) {
+    const avatar = this.avatarStore.get(avatarId);
+    if (!avatar) return;
+    this.board.setContext(avatar.id, payload);
+    this.onTab(avatar.id);
   }
 
-  render() {
-    if (this.tab === 'reuse') {
-      this.root.innerHTML = '<div data-mini-reuse></div>';
-      this.reuseView.mount(this.root.firstElementChild);
-      return;
-    }
-    this.root.innerHTML = `<div class="mini-top"><button type="button" class="mini-back" data-mini-action="back">← 返回阅读角 / 当前阅读</button>
-      <div class="mini-mode"><span class="mini-mode-label">${this.demo ? '模拟数据' : '本地资料'}</span>
-      <button type="button" class="knowledge-secondary" data-mini-action="mode">${this.demo ? '查看我的资料' : '体验模拟数据'}</button></div></div>
-      ${this.alchemy()}`;
+  readingRelations(agentId, doc, blockId) {
+    const task = agentWorkflows[agentId];
+    if (!task) return '';
+    const blocks = documentReadingBlocks(doc);
+    const position = blocks.findIndex(block => block.id === blockId);
+    if (position < 0) return '';
+    const priorIds = new Set(blocks.slice(0, position + 1).map(block => block.id));
+    const graph = this.avatarStore.get(task)?.workflow;
+    if (!graph) return '';
+    const linkedSources = new Set(graph.edges.map(edge => edge.from));
+    const configured = graph.nodes.filter(node => node.type === 'cards' && linkedSources.has(node.id) && node.config?.ids?.length);
+    if (!configured.length) return '';
+    const available = this.cards.list().filter(card => card.documentId !== doc.id || priorIds.has(card.blockId));
+    const priorCardIds = new Set(available.filter(card => card.documentId === doc.id).map(card => card.id));
+    const related = configured.filter(node => Array.isArray(node.config.ids) && node.config.ids.some(id => priorCardIds.has(id)));
+    if (!related.length) return '';
+    const cardIds = new Set(related.flatMap(node => node.config.ids));
+    const cards = available.filter(card => cardIds.has(card.id));
+    const anchored = cards.filter(card => card.documentId === doc.id);
+    const names = new Map(graph.nodes.map(node => [node.id, node.title || moduleOf(node.type)?.label || node.type]));
+    const links = graph.edges
+      .map(raw => normalizeEdge(graph, raw))
+      .filter(edge => edge && related.some(node => node.id === edge.from))
+      .map(edge => names.get(edge.from) + ' → ' + names.get(edge.to) + '（' + edge.toPort + '）');
+    const others = cards.filter(card => card.documentId !== doc.id);
+    const relations = cardRelations([...anchored, ...others].slice(0, 12))
+      .filter(relation => relation.a.documentId === doc.id || relation.b.documentId === doc.id).slice(0, 3);
+    return ['分身白板连线：' + [...new Set(links)].slice(0, 5).join('、'),
+      ...anchored.slice(0, 3).map(card => '本文相连摘录：' + card.quote.slice(0, 140)),
+      ...relations.map(({ a, b, label, reason }) => '《' + a.title + '》与《' + b.title + '》 · ' + label + '：' + reason.slice(0, 220)),
+    ].join('\n');
   }
 
-  alchemy() {
-    const all = this.cards.list(this.demo);
-    const available = all.filter(card => (!this.filter || card.type === this.filter) &&
-      [card.title, card.domain, card.quote].some(value => String(value ?? '').toLowerCase().includes(this.query)));
-    const selected = this.selected.map(id => this.find(id)).filter(Boolean);
-    const slots = Array.from({ length: Math.min(6, Math.max(2, selected.length + 1)) }, (_, index) => selected[index]);
-    return `<div class="mini-alchemy-grid"><section class="mini-surface mini-stack"><div class="mini-section-head"><h3>共享知识卡库</h3><span>${all.length} 张</span></div>
-      <form data-card-search class="mini-search"><input type="search" name="query" value="${e(this.query)}" aria-label="搜索知识卡" placeholder="搜索知识卡"><button type="submit">搜索</button></form>
-      <label class="mini-filter">类型 <select data-card-filter><option value="">全部</option>${Object.entries(cardTypes).map(([key, label]) => `<option value="${key}" ${key === this.filter ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-      ${available.length ? available.map(card => `<article class="mini-library-card" data-card-type="${card.type}" draggable="true" data-drag-card="${e(card.id)}">
-        <div class="mini-section-head"><span>${cardTypes[card.type]}</span>${badge(card)}</div><h4>${e(card.title)}</h4>
-        <p>${e(card.domain || '未分类')}</p><details><summary>查看原文</summary>${evidence(card)}</details>
-        ${actions('add', card.id, this.selected.includes(card.id) ? '移动到末尾' : this.replaceSlot == null ? '加入组合' : '放入所选卡槽')}
-      </article>`).join('') : '<p class="mini-empty">暂无符合条件的卡片。</p>'}</section>
-      <div class="mini-stack"><section class="mini-surface"><div class="mini-section-head"><h3>组合工作台</h3><span>${selected.length} 张已选</span></div>
-        <p>将卡片拖入卡槽，或点击「加入组合」。至少选两张即可探索。</p>
-        <div class="mini-slots">${slots.map((card, index) => `<div class="mini-slot ${this.replaceSlot === index ? 'is-target' : ''}" data-mini-slot="${index}">
-          ${card ? `<article draggable="true" data-drag-card="${e(card.id)}"><div class="mini-section-head"><span>${cardTypes[card.type]}</span>${badge(card)}</div><strong>${e(card.title)}</strong><div class="mini-actions">${actions('replace', index, '替换')}${actions('remove', card.id, '移除')}</div></article>`
-    : `<button type="button" data-mini-action="replace" data-card="${index}">＋ 选择卡片</button>`}</div>`).join('')}</div>
-        <div class="mini-actions"><button type="button" class="knowledge-primary" data-mini-action="explore" ${selected.length < 2 ? 'disabled' : ''}>探索知识反应</button>
-          ${this.demo && !selected.length ? '<button type="button" class="knowledge-secondary" data-mini-action="sample">试用两张示例卡</button>' : ''}
-          ${selected.length ? '<button type="button" class="knowledge-secondary" data-mini-action="clear">清空</button>' : ''}</div></section>
-        ${this.reaction ? this.graph(selected) : ''}</div></div>`;
+  settingsMarkup(avatar) {
+    if (!this.settingsOpen || !avatar) return '';
+    const models = [...new Set([avatar.defaultModel, ...(this.board.availableModels ?? [])].filter(Boolean))];
+    return `<form class="mini-avatar-settings" data-avatar-settings-form>
+      <div class="mini-avatar-settings-grid">
+        <label>分身名称<input name="name" required maxlength="60" value="${e(avatar.name)}"></label>
+        <label>角色定位<input name="role" maxlength="60" value="${e(avatar.role || '')}"></label>
+        <label>默认模型<select name="defaultModel">${models.map(model =>
+          `<option value="${e(model)}" ${model === avatar.defaultModel ? 'selected' : ''}>${e(model)}</option>`).join('')}</select></label>
+        <label>知识库范围<select name="knowledgeScope">
+          <option value="all" ${avatar.knowledge?.scope !== 'categories' ? 'selected' : ''}>全部知识库</option>
+          <option value="categories" ${avatar.knowledge?.scope === 'categories' ? 'selected' : ''}>按分类限定</option>
+        </select></label>
+      </div>
+      <label>简介<input name="description" maxlength="300" value="${e(avatar.description || '')}"></label>
+      <label>System Prompt<textarea name="systemPrompt" rows="3" maxlength="4000">${e(avatar.systemPrompt || '')}</textarea></label>
+      <div class="mini-avatar-settings-grid">
+        <label>限定分类（逗号分隔）<input name="categories" value="${e((avatar.knowledge?.categories ?? []).join(', '))}"></label>
+        <label class="mini-board-check"><input type="checkbox" name="includeDemo" ${avatar.knowledge?.includeDemo ? 'checked' : ''}>包含示例知识卡</label>
+      </div>
+      <fieldset class="mini-avatar-tools"><legend>工具权限</legend>
+        ${Object.entries(TOOLS).map(([key, label]) =>
+          `<label class="mini-board-check"><input type="checkbox" name="tools" value="${e(key)}" ${avatar.tools?.includes(key) ? 'checked' : ''}>${e(label)}</label>`).join('')}
+      </fieldset>
+      <div class="mini-avatar-settings-actions">
+        <button type="submit" class="knowledge-primary">保存分身配置</button>
+        ${avatar.preset ? '<button type="button" class="knowledge-secondary" data-avatar-action="reset">恢复默认预设</button>'
+          : '<button type="button" class="knowledge-danger" data-avatar-action="delete">删除此分身</button>'}
+        <button type="button" class="knowledge-secondary" data-avatar-action="toggle-settings">收起</button>
+      </div>
+    </form>`;
   }
 
-  graph(cards) {
-    const edges = this.reaction;
-    const positions = cards.map((_, index) => {
-      const angle = Math.PI * 2 * index / cards.length - (cards.length === 2 ? 0 : Math.PI / 2);
-      return [50 + Math.cos(angle) * 32, 50 + Math.sin(angle) * 31];
-    });
-    const selected = edges[this.activeEdge];
-    const lines = edges.map((edge, index) => {
-      const a = positions[cards.findIndex(card => card.id === edge.a.id)];
-      const b = positions[cards.findIndex(card => card.id === edge.b.id)];
-      return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" data-mini-action="edge" data-card="${index}" class="${index === this.activeEdge ? 'is-active' : ''}"/>`;
-    }).join('');
-    return `<section class="mini-surface mini-graph-panel"><div class="mini-section-head"><h3>知识关系图</h3><span>${this.demo ? '模拟分析' : '本地词语对照'}</span></div>
-      ${edges.length ? `<div class="mini-graph"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
-        ${cards.map((card, index) => `<div class="mini-graph-node" style="--x:${positions[index][0]}%;--y:${positions[index][1]}%"><strong>${e(card.title)}</strong></div>`).join('')}
-      </div><div class="mini-edge-list" aria-label="关系列表">
-        ${edges.map((edge, index) => `<button type="button" data-mini-action="edge" data-card="${index}" aria-pressed="${index === this.activeEdge}">${e(edge.a.title)} · ${e(edge.label)} · ${e(edge.b.title)}</button>`).join('')}</div>
-      ${selected ? `<div class="mini-edge-detail"><h4>${e(selected.label)}</h4><p>${e(selected.reason)}</p>
-        ${evidence(selected.a)}${evidence(selected.b)}</div>` : ''}` : '<p class="mini-empty">这组卡片暂未发现有足够原文依据的关系。</p>'}</section>`;
+  open(task) {
+    if (!this.root || task === 'library') return;
+    const avatar = this.avatarStore.get(task);
+    this.task = avatar?.id ?? 'reuse';
+    this.root.innerHTML = `<header class="mini-workflow-toolbar">
+      <div class="mini-workflow-identity">
+        <span aria-hidden="true">${miniMeAvatar}</span>
+        <div>
+          <h2>分身白板 · ${e(avatar.name)}</h2>
+          <p class="mini-workflow-role">${e(avatar.role || '')}${avatar.description ? ` · ${e(avatar.description)}` : ''}</p>
+        </div>
+        <button type="button" class="knowledge-secondary" data-mini-chat>打开共享对话</button>
+      </div>
+      <div class="mini-workflow-tasks" role="group" aria-label="分身工作流">${this.avatarStore.list().map(item =>
+        `<button type="button" data-agent-workflow="${e(item.id)}" aria-pressed="${this.task === item.id}">${e(item.name)}</button>`).join('')}</div>
+      <div class="mini-avatar-actions" role="group" aria-label="分身模板管理">
+        <button type="button" class="knowledge-secondary" data-avatar-action="toggle-settings" aria-expanded="${this.settingsOpen}">分身设置</button>
+        <button type="button" class="knowledge-secondary" data-avatar-action="new">新建</button>
+        <button type="button" class="knowledge-secondary" data-avatar-action="duplicate">复制</button>
+        <button type="button" class="knowledge-secondary" data-avatar-action="export">导出 JSON</button>
+        <button type="button" class="knowledge-secondary" data-avatar-action="import">导入 JSON</button>
+      </div>
+    </header>
+    ${this.avatarNotice ? `<p class="mini-avatar-notice" role="status">${e(this.avatarNotice)}</p>` : ''}
+    ${this.settingsMarkup(avatar)}
+    <div data-workflow-host></div>`;
+    this.board.mount(this.root.querySelector('[data-workflow-host]'), this.task);
   }
 }

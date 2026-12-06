@@ -10,7 +10,6 @@
     "test": "node tests/AgentStore.test.js && node tests/World.test.js && node tests/ConversationStore.test.js && node tests/Knowledge.test.js && node --test tests/AgentClient.test.js tests/ReadingMemory.test.js && npm run test --workspace @cityu/tree-js && npm run test:agent-chat",
     "check": "node scripts/check.mjs",
     "dev:tree": "npm run dev --workspace @cityu/tree-js",
-    "dev:planet": "npm run dev:planet --workspace @cityu/tree-js",
     "dev:agent-chat": "npm run dev --workspace @cityu/agent-chat",
     "build:packages": "npm run build --workspaces",
     "test:agent-chat": "npm run test --workspace @cityu/agent-chat",
@@ -18,10 +17,16 @@
     "prebuild": "npm run build --workspace @cityu/reading-extension"
   },
   "dependencies": {
-    "three": "^0.180.0",
+    "@blocknote/core": "0.57.0",
+    "@blocknote/mantine": "0.57.0",
+    "@blocknote/react": "0.57.0",
     "@cityu/tree-js": "file:packages/tree-js",
+    "@playwright/mcp": "0.0.86",
     "docx-preview": "^0.4.1",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "vite": "^6.1.0"

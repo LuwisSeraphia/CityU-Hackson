@@ -177,28 +177,25 @@ test('link-only bookmarks are not indexed and non-Zhihu URLs are rejected', () =
   }
 });
 
-test('legacy notes gain metadata without losing text and categories survive reload', () => {
+test('legacy custom categories move to inbox without losing article data', () => {
   const storage = memory();
-  storage.setItem('office-knowledge-v1', JSON.stringify([{ id: 'old', title: '旧资料', text: '不能丢失的正文' }]));
+  storage.setItem('office-knowledge-categories-v1', JSON.stringify(['文章翻译', '生活常识', '待整理']));
+  storage.setItem('office-knowledge-v1', JSON.stringify([{
+    id: 'old', title: '旧资料', text: '不能丢失的正文', category: '文章翻译', tags: ['香港', '阅读'],
+  }]));
   const store = new KnowledgeStore(storage);
+  assert.deepEqual(store.categories, ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理']);
   assert.equal(store.documents[0].category, '待整理');
-  assert.deepEqual(store.documents[0].tags, []);
-  store.addCategory('旅行见闻');
-  store.update('old', { category: '旅行见闻', tags: '香港，阅读' });
+  assert.equal(store.add('未知分区', '正文', '新分区').category, '待整理');
+  assert.equal(store.update('old', { category: '生活常识' }).category, '生活常识');
   const restored = new KnowledgeStore(storage);
   assert.equal(restored.documents[0].text, '不能丢失的正文');
-  assert.equal(restored.documents[0].category, '旅行见闻');
   assert.deepEqual(restored.documents[0].tags, ['香港', '阅读']);
-  restored.renameCategory('旅行见闻', '城市观察');
-  assert.equal(restored.documents[0].category, '城市观察');
-  assert.throws(() => restored.renameCategory('城市观察', '自然知识'));
-  restored.removeCategory('城市观察');
-  assert.equal(restored.documents[0].category, '待整理');
-  assert.equal(restored.documents[0].text, '不能丢失的正文');
-  assert.throws(() => restored.removeCategory('待整理'));
+  assert.equal(restored.documents[0].category, '生活常识');
+  assert.equal(restored.categories.length, 5);
 });
 
-test('recently read notes rise in inspiration without changing creation dates', () => {
+test('recently read notes rise in recency order without changing creation dates', () => {
   const store = new KnowledgeStore(memory());
   const first = store.add('第一本', '资料一');
   const second = store.add('第二本', '资料二');
@@ -228,29 +225,44 @@ test('classification suggestions and edits validate content and keep failures at
   assert.equal(bookmark.sourceUrl, 'https://www.zhihu.com/question/1');
 });
 
-test('free bubble field has varied sizes and independent positions inside narrow and wide bounds', async () => {
-  const { createBubbleLayout, advanceBubbles } = await import('../src/knowledge/InspirationField.js');
-  let seed = 29;
-  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (const [width, height] of [[275, 990], [1050, 650]]) {
-    const bubbles = createBubbleLayout(width, height, 10, random);
-    assert.ok(new Set(bubbles.map(b => Math.round(b.radius))).size > 4);
-    assert.ok(new Set(bubbles.map(b => Math.round(b.y))).size > 6);
-    const original = bubbles.map(b => ({ x: b.x, y: b.y }));
-    for (let frame = 0; frame < 1800; frame++) advanceBubbles(bubbles, width, height, 1 / 60, frame / 60, 0);
-    assert.deepEqual({ x: bubbles[0].x, y: bubbles[0].y }, original[0]);
-    assert.ok(bubbles.slice(1).every((b, i) => Math.hypot(b.x - original[i + 1].x, b.y - original[i + 1].y) > 1));
-    for (const b of bubbles) {
-      assert.ok(b.x >= b.radius && b.x <= width - b.radius);
-      assert.ok(b.y >= b.radius && b.y <= height - b.radius);
-    }
-  }
+test('graph projects category memberships and normalized shared tags across pages', async () => {
+  const { graphRequest, localKnowledgeGraph } = await import('../src/knowledge/knowledgeGraphData.js');
+  const documents = [
+    { id: 'one', title: '植物观察', category: '自然知识', tags: ['ＡI', '示例', 'ai'], text: '私有正文' },
+    { id: 'two', title: '技术观察', category: '技术与创造', tags: ['ai', '示例'] },
+  ];
+  const visible = graphRequest(documents.slice(0, 1), documents);
+  assert.deepEqual(visible.shared_tags, ['ai']);
+  assert.ok(!Object.hasOwn(visible.documents[0], 'text'));
+  const partial = localKnowledgeGraph(visible);
+  assert.deepEqual(partial.edges.map(edge => edge.to), ['document:one', 'document:one']);
+  const graph = localKnowledgeGraph(graphRequest(documents, documents));
+  assert.deepEqual(graph.nodes.filter(node => node.type === 'tag').map(node => node.id), ['tag:ai']);
+  assert.equal(graph.edges.filter(edge => edge.type === 'tag').length, 2);
 });
 
-test('starter bubbles seed an empty library once, preserve real notes and stay removed after deletion', () => {
+test('graph camera keeps zoom, rotation and translation within the atlas bounds', async () => {
+  const { KnowledgeGraphView } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const graph = Object.assign(Object.create(KnowledgeGraphView.prototype), {
+    viewport: { clientWidth: 720, clientHeight: 640 },
+    overviewWidth: 650,
+    overviewHeight: 410,
+    points: new Map([['west', { x: -190, y: 12, z: 0 }], ['east', { x: 180, y: -12, z: 0 }]]),
+  });
+  const camera = { x: 100000, y: -100000, scale: 100, yaw: 6, pitch: -5, depth: 1 };
+  const clamped = graph.limitCamera(camera);
+  assert.equal(clamped.scale, graph.zoomRange().max);
+  assert.equal(clamped.yaw, 1);
+  assert.equal(clamped.pitch, -0.72);
+  assert.ok(clamped.x >= 0 && clamped.x < 648);
+  assert.ok(clamped.y <= 0 && clamped.y > -531);
+  assert.equal(graph.limitCamera({ ...camera, scale: 0 }).scale, graph.zoomRange().min);
+});
+
+test('starter notes seed an empty library once, preserve real notes and stay removed after deletion', () => {
   const storage = memory();
   const store = new KnowledgeStore(storage);
-  assert.equal(store.addExamples({ automatic: true }), 8);
+  assert.equal(store.addExamples({ automatic: true }), 21);
   assert.equal(new Set(store.documents.map(d => d.category)).size, 5);
   assert.ok(store.documents.every(d => d.isExample && d.text && d.tags.includes('示例')));
   const first = store.documents[0];
@@ -260,7 +272,7 @@ test('starter bubbles seed an empty library once, preserve real notes and stay r
   assert.equal(restored.documents[0].title, '我修改过的示例');
   for (const d of [...restored.documents]) restored.remove(d.id);
   assert.equal(new KnowledgeStore(storage).addExamples({ automatic: true }), 0);
-  assert.equal(restored.addExamples(), 8);
+  assert.equal(restored.addExamples(), 21);
   assert.equal(restored.addExamples(), 0);
   const userStore = new KnowledgeStore(memory());
   userStore.add('自己的资料', '自己的正文');
@@ -269,7 +281,26 @@ test('starter bubbles seed an empty library once, preserve real notes and stay r
 });
 
 
-test('spatial category subscriptions track adds, edits, imports, renames and removals without inventing records', () => {
+test('expanded examples supplement an intact starter library once and respect removals', async () => {
+  const { STARTER_KNOWLEDGE } = await import('../src/knowledge/exampleKnowledge.js');
+  const storage = memory();
+  storage.setItem('office-knowledge-examples-v1', 'loaded');
+  const saved = STARTER_KNOWLEDGE.map(doc => ({ ...doc, isExample: true }));
+  saved[0].title = '我编辑过的标题';
+  storage.setItem('office-knowledge-v1', JSON.stringify(saved));
+  const store = new KnowledgeStore(storage);
+  assert.equal(store.addExamples({ automatic: true }), 13);
+  assert.equal(store.documents[0].title, '我编辑过的标题');
+  store.remove(store.documents.at(-1).id);
+  assert.equal(new KnowledgeStore(storage).addExamples({ automatic: true }), 0);
+
+  const curated = memory();
+  curated.setItem('office-knowledge-examples-v1', 'loaded');
+  curated.setItem('office-knowledge-v1', JSON.stringify(saved.slice(1)));
+  assert.equal(new KnowledgeStore(curated).addExamples({ automatic: true }), 0);
+});
+
+test('spatial category subscriptions track adds, edits, imports and removals without inventing records', () => {
   const storage = memory(), store = new KnowledgeStore(storage); let latest, events = 0;
   const stop = store.subscribe(stats => { latest = stats; events++; });
   const count = name => latest.find(category => category.name === name)?.count;
@@ -279,8 +310,7 @@ test('spatial category subscriptions track adds, edits, imports, renames and rem
   store.update(doc.id, { category: '人文知识' });
   assert.equal(count('自然知识'), 0); assert.equal(count('人文知识'), 1);
   store.addZhihuLink('阅读书签', 'https://www.zhihu.com/question/1'); assert.equal(count('待整理'), 1);
-  store.renameCategory('人文知识', '阅读笔记'); assert.equal(count('阅读笔记'), 1); assert.equal(count('人文知识'), undefined);
-  store.removeCategory('阅读笔记'); assert.equal(count('待整理'), 2);
+  store.update(doc.id, { category: '非预设' }); assert.equal(count('待整理'), 2);
   store.remove(doc.id); assert.equal(count('待整理'), 1);
   assert.equal(latest.reduce((sum, c) => sum + c.count, 0), store.documents.length);
   assert.deepEqual(new KnowledgeStore(storage).getCategoryStats(), latest);
@@ -294,9 +324,125 @@ test('wall subscriptions stay current when persistence fails, and both page mode
   store.add('桌面整理', '生活知识', '生活常识');
   assert.equal(store.persisted, false); assert.equal(latest.find(c => c.name === '自然知识').count, 1);
   const { KnowledgePanel } = await import('../src/knowledge/KnowledgePanel.js');
-  for (const view of ['inspiration', 'library']) {
-    const context = { knowledge: store, category: '自然知识', query: '', view };
+  for (const view of ['graph', 'library']) {
+    const context = { knowledge: store, shelfFilters: { category: '自然知识', query: '' }, view,
+      readerDocuments: () => store.documents };
     assert.deepEqual(KnowledgePanel.prototype.filtered.call(context).map(d => d.title), ['叶片观察']);
-    context.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);
+    context.shelfFilters.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);
   }
+});
+
+test('volume layout keeps knowledge points distinct, uses depth and preserves positions on insertion', async () => {
+  const { layoutKnowledgeNodes } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const nodes = [{ type: 'category', id: 'category:books' }];
+  const documents = new Map();
+  for (let i = 0; i < 24; i++) {
+    documents.set(i, { createdAt: i + 1 });
+    nodes.push({ type: 'document', id: 'document:' + i, documentId: i, category: 'books' });
+  }
+  const first = layoutKnowledgeNodes(nodes.slice(0, -1), documents);
+  const full = layoutKnowledgeNodes(nodes.reverse(), documents);
+  for (const [id, point] of first) assert.deepEqual(full.get(id), point);
+  const points = [...full.values()];
+  for (const axis of ['x', 'y', 'z']) {
+    assert.ok(Math.min(...points.map(p => p[axis])) < -160);
+    assert.ok(Math.max(...points.map(p => p[axis])) > 160);
+  }
+  for (const [i, a] of points.entries()) for (const b of points.slice(i + 1)) {
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 50);
+  }
+});
+
+test('orbit inertia continues after release, decays to rest and respects reduced motion', async () => {
+  const { KnowledgeGraphView } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const graph = Object.assign(Object.create(KnowledgeGraphView.prototype), {
+    reducedMotion: { matches: false }, points: new Map(), camera: { yaw: 0, pitch: 0 },
+    limitCamera: c => c, paint() {},
+  });
+  const previous = globalThis.requestAnimationFrame;
+  let frame;
+  globalThis.requestAnimationFrame = fn => { frame = fn; };
+  try {
+    graph.coast(0.001, -0.0005);
+    let now = performance.now(), delta = Infinity;
+    for (let i = 0; i < 100 && frame; i++) {
+      const tick = frame, before = graph.camera.yaw;
+      frame = null;
+      tick(now += 16);
+      const step = graph.camera.yaw - before;
+      assert.ok(step > 0 && step < delta);
+      delta = step;
+    }
+    assert.ok(graph.camera.yaw > 0.15 && graph.camera.pitch < 0);
+    assert.equal(frame, null);
+    graph.reducedMotion.matches = true;
+    graph.coast(0.001, 0);
+    assert.equal(frame, null);
+  } finally {
+    if (previous) globalThis.requestAnimationFrame = previous;
+    else delete globalThis.requestAnimationFrame;
+  }
+});
+
+test('graph links can override automatic edges, survive reloads and remove links for deleted documents', async () => {
+  const { editedGraphEdges } = await import('../src/knowledge/knowledgeGraphData.js');
+  const storage = memory();
+  const store = new KnowledgeStore(storage);
+  const a = store.add('A', 'alpha', '技术与创造'), b = store.add('B', 'beta');
+  const id = 'document:' + a.id, peer = 'document:' + b.id, group = 'category:技术与创造';
+  store.setGraphRelation(id, group, false);
+  store.setGraphRelation(peer, id, true);
+  const reload = new KnowledgeStore(storage);
+  const nodes = [id, peer, group].map(id => ({ id }));
+  const base = [{ from: group, to: id, type: 'category' }];
+  let edges = editedGraphEdges(nodes, base, reload.graphOverrides);
+  assert.equal(edges.length, 1);
+  assert.deepEqual([edges[0].from, edges[0].to].sort(), [id, peer].sort());
+  reload.setGraphRelation(id, group, true);
+  reload.setGraphRelation(id, peer, false);
+  edges = editedGraphEdges(nodes, base, reload.graphOverrides);
+  assert.deepEqual(edges, base);
+  reload.remove(a.id);
+  assert.equal(reload.graphOverrides.size, 0);
+});
+
+test('dome projects the viewing direction to center, culls the back and rotates through a full turn', async () => {
+  const { KnowledgeGraphView } = await import('../src/knowledge/KnowledgeGraphView.js');
+  const graph = Object.assign(Object.create(KnowledgeGraphView.prototype), {
+    dome: true, viewport: { clientWidth: 800, clientHeight: 600 },
+    camera: { yaw: 0, pitch: 0, scale: 1, depth: 1 },
+  });
+  assert.equal(graph.project({ x: 0, y: 0, z: -100 }).behind, true);
+  const p = { x: 0, y: 0, z: 100 };
+  assert.equal(graph.project(p).x, 0);
+  assert.equal(graph.project(p).behind, false);
+  const rotated = graph.limitCamera({ ...graph.camera, yaw: 2 * Math.PI, x: 50, y: -30 });
+  assert.equal(rotated.x, 0);
+  assert.ok(Math.abs(graph.project(p, rotated).x) < .0001);
+});
+
+test('reading associations use saved undirected edges, resolve short mentions and reflect removals', () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, val) => data.set(key, val) };
+  const store = new KnowledgeStore(storage);
+  const article = store.add('博士生读博士失败的根本原因有哪些？', '原文', '人文知识');
+  const book = store.add('追手记', '原文', '技术与创造');
+  const a = 'document:' + article.id, b = 'document:' + book.id;
+  store.setGraphRelation(b, a, true);
+  store.setGraphRelation(b, 'category:生活常识', true);
+  let answer = new KnowledgeStore(storage).graphContext('之前说的博士生失败');
+  assert.match(answer, /归在「人文知识」/);
+  assert.match(answer, /连过这些节点：《追手记》/);
+  assert.match(answer, /顺着《追手记》，还能找到分区「生活常识」/);
+  store.setGraphRelation(a, 'category:生活常识', true);
+  store.setGraphRelation(b, a, false);
+  answer = store.graphContext('博士生失败');
+  assert.match(answer, /连过这些节点：分区「生活常识」/);
+  assert.doesNotMatch(answer.split('顺着')[0], /追手记/);
+  assert.match(store.graphContext('人文知识分区有哪些文章'), /收录 1 份资料：《博士生/);
+  assert.match(store.graphContext('知识书墙有哪些分区'), /人文知识（1份）/);
+  assert.equal(store.readingMatch('追手记').document_id, book.id);
+  store.remove(book.id);
+  assert.doesNotMatch(store.graphContext('博士生失败'), /追手记/);
+  assert.equal(store.graphContext('今天下雨吗'), '');
 });

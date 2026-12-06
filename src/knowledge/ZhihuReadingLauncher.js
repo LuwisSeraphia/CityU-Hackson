@@ -11,8 +11,8 @@ export class ZhihuReadingLauncher {
       <label class="reading-url-label">知乎链接（可选）<input type="url" data-reading-url placeholder="https://www.zhihu.com/question/…/answer/…" aria-label="要打开的知乎链接"></label>
       <div class="reading-launcher-actions"><button type="button" data-open class="knowledge-primary">打开知乎并连接 ↗</button><button type="button" data-read class="knowledge-secondary" disabled>读取连接的文章</button></div>
       <p class="reading-launcher-status" data-status role="status">首次使用需安装一次扩展；之后从这里操作，无需点击扩展图标。</p>
-      <details data-setup><summary>首次安装／更新扩展</summary><ol><li><a href="./reading-extension.zip" download="hackson-reading-extension.zip">下载阅读扩展安装包</a>并解压。</li><li>在 Chrome 打开 <code>chrome://extensions</code>，开启开发者模式，选择“加载已解压的扩展程序”，选中解压后的文件夹。</li><li>更新已有扩展时点击其“重新加载”，然后刷新本页。旧版 0.1 扩展需移除后加载新版，才能连接侧边栏。</li></ol><button type="button" data-copy>复制扩展管理地址</button><button type="button" data-check>重新检测连接</button><p>Chrome 首次加载与知乎登录需由你完成。专栏 zhuanlan.zhihu.com 暂不支持。</p></details>
-      <div data-result hidden><div class="reading-result-summary"></div><details><summary>查看读取的段落</summary><ol data-paragraphs></ol></details><button type="button" data-save class="knowledge-primary">保存到本地知识区</button></div>`;
+      <details data-setup><summary>首次安装／更新扩展</summary><ol><li><a href="./reading-extension.zip" download="hackson-reading-extension.zip">下载阅读扩展安装包</a>并解压。</li><li>在 Chrome 打开 <code>chrome://extensions</code>，开启开发者模式，选择“加载已解压的扩展程序”，选中解压后的文件夹。</li><li>更新已有扩展时点击其“重新加载”，然后刷新本页。旧版 0.1 扩展需移除后加载新版，才能连接侧边栏。</li></ol><button type="button" data-copy>复制扩展管理地址</button><button type="button" data-check>重新检测连接</button><p>首次需安装扩展并在知乎正常登录。阅读器支持独立回答和专栏文章。</p></details>
+      <div data-result hidden><div class="reading-result-summary"></div><details><summary>查看读取的段落</summary><ol data-paragraphs></ol></details><button type="button" data-save class="knowledge-primary">保存正文到阅读器</button></div>`;
     this.status = this.root.querySelector('[data-status]');
     this.openButton = this.root.querySelector('[data-open]'); this.readButton = this.root.querySelector('[data-read]');
     this.root.querySelector('[data-check]').onclick = () => this.check();
@@ -43,13 +43,18 @@ export class ZhihuReadingLauncher {
       this.root.querySelector('[data-setup]').open = true; this.status.textContent = error.message;
     }
   }
-  async open() {
-    const url = this.root.querySelector('[data-reading-url]').value.trim() || 'https://www.zhihu.com/';
-    if (!isAllowedPage(url)) { this.status.textContent = '请填写 https://www.zhihu.com 的网页链接；其他网站和专栏暂不支持。'; return; }
+  async open(sourceUrl) {
+    if (this.busy) return;
+    const field = this.root.querySelector('[data-reading-url]');
+    if (sourceUrl) field.value = sourceUrl;
+    const url = field.value.trim() || 'https://www.zhihu.com/';
+    if (!isAllowedPage(url)) { this.status.textContent = '请填写知乎独立回答、问题或专栏文章链接。'; return; }
     this.setBusy(true);
+    this.snapshot = null;
+    this.root.querySelector('[data-result]').hidden = true;
     try {
-      await this.client.open(url); this.snapshot = null; this.root.querySelector('[data-result]').hidden = true;
-      this.status.textContent = '知乎已在连接的标签页打开。请正常登录、选择独立回答；回到这里后会自动读取，也可手动点击读取。';
+      await this.client.open(url);
+      this.status.textContent = '知乎已在连接的标签页打开。请正常登录、打开独立回答或专栏文章；返回阅读器后会自动读取，也可手动点击读取。';
       this.root.querySelector('[data-connection]').textContent = '知乎标签页已连接';
     } catch (error) { this.status.textContent = error.message; this.root.querySelector('[data-setup]').open = true; }
     finally { this.setBusy(false); }

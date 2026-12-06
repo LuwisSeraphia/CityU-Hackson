@@ -1,4 +1,4 @@
-import { build } from 'vite';
+import { build, normalizePath } from 'vite';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -12,7 +12,7 @@ const plugin = {
   enforce: 'pre',
   resolveId(source) { if (source.endsWith('/api/AgentClient.js')) return staticAdapter; },
   transform(source, id) {
-    if (!id.startsWith(path.join(root, 'src/'))) return;
+    if (!id.startsWith(normalizePath(path.join(root, 'src')) + '/')) return;
     if (id.endsWith('/ConversationStore.js')) source = source.replace('office-conversations-v1', 'office-pages-conversations-v1');
     if (id.endsWith('/KnowledgePanel.js')) {
       const start = source.indexOf('          const response = await fetch(');
@@ -23,7 +23,7 @@ const plugin = {
     }
     // Reading APIs require a server; the standalone export must remain offline.
     const needsReadingApi = /fetch\('\/api\/knowledge\//.test(source);
-    source = source.replace(/fetch\('\/api\/knowledge\/[^']+'/g, 'staticReadingUnavailable(null');
+    source = source.replace(/fetch\('\/api\/knowledge\/[^']*'/g, 'staticReadingUnavailable(null');
     if (needsReadingApi) source = `async function staticReadingUnavailable() {
       return new Response(JSON.stringify({ error: { code: 'STATIC_FEATURE_UNAVAILABLE', message: '静态导出不支持此功能，请启动本地完整应用后使用。' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
     }\n` + source;

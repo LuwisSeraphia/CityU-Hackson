@@ -104,12 +104,19 @@ class FileService:
                 session.add(Chunk(owner=owner, file_id=row.id, locator=locator, content=content))
             return {"id": row.id, "name": name, "status": "READY"}
 
-    def list(self, owner, conversation_id):
+    def list(self, owner, conversation_id, *, hide_wall_snapshots=False):
         with self.db.session() as session:
             owned(session, Conversation, conversation_id, owner)
+            files = session.query(File).filter_by(owner=owner, conversation_id=conversation_id)
+            if hide_wall_snapshots:
+                snapshot_chunk = session.query(Chunk.id).filter(
+                    Chunk.file_id == File.id, Chunk.owner == owner,
+                    Chunk.content.startswith("# 用户从本地知识墙选择的资料节选"),
+                ).exists()
+                files = files.filter(~((File.name == "knowledge-context.md") & snapshot_chunk))
             return [
                 {"id": r.id, "name": r.name, "status": r.status}
-                for r in session.query(File).filter_by(owner=owner, conversation_id=conversation_id)
+                for r in files
             ]
 
     def search(self, owner, conversation_id, query, file_id=None):

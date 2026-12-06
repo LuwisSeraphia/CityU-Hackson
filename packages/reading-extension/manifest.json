@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Hackson · 知乎阅读 DOM 诊断",
-  "description": "知乎本地 DOM 诊断与 Hackson 侧边栏连接；正文仅在明确读取时传回本地页面。",
-  "version": "0.2.0",
+  "name": "Hackson · 网页阅读助手",
+  "description": "将选中的网页正文和配图导入本地 Hackson 写作台。",
+  "version": "0.6.1",
   "minimum_chrome_version": "110",
   "background": {
     "service_worker": "background.js",
@@ -11,18 +11,20 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.zhihu.com/*"
+        "https://www.zhihu.com/*",
+        "https://zhuanlan.zhihu.com/p/*"
       ],
       "js": [
         "content.js"
       ],
+      "css": ["picker.css"],
       "run_at": "document_idle",
       "world": "ISOLATED",
       "all_frames": false
     }
   ],
   "action": {
-    "default_title": "检查知乎文章 DOM",
+    "default_title": "读取当前网页",
     "default_popup": "popup.html"
   },
   "content_security_policy": {
@@ -36,6 +38,8 @@
     ]
   },
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ]
 }

@@ -3,6 +3,10 @@ body { width:360px; max-height:560px; overflow:auto; margin:0; padding:20px; box
 h1 { font-size:19px; margin:8px 0; } header small { letter-spacing:1.5px; color:#58877c; font-size:10px; }
 p { font-size:12px; line-height:1.7; } header p { color:#778884; }
 button { background:#197a68; color:white; padding:10px 16px; border:0; border-radius:9px; cursor:pointer; width:100%; }
+.pick-actions { display:flex; gap:8px; margin:8px 0; }
+#images label { display:inline-flex; align-items:center; gap:4px; margin:4px; }
+#images img { width:52px; height:36px; object-fit:cover; }
+#selection { white-space:pre-wrap; overflow-wrap:anywhere; }
 button:disabled { opacity:.6; } #status { padding:10px; border:1px solid #dce8e4; border-radius:9px; overflow-wrap:anywhere; }
 dl { display:grid; grid-template-columns:80px 1fr; gap:9px; font-size:12px; } dt { color:#7c8986; } dd { margin:0; overflow-wrap:anywhere; }
 summary { cursor:pointer; font-size:12px; padding:10px 0; } ol { padding-left:18px; } li small { font-size:9px; color:#678e84; } li p { white-space:pre-wrap; }
