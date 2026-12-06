@@ -61,6 +61,35 @@ export function registerSidebarBridge(chromeAPI, { now = Date.now, randomToken =
         if (result.article && !isAllowedPage(result.article.key)) throw new Error('文章来源不在允许范围内。');
         return { ok: true, result };
       }
+      if (message?.type === 'HACKSON_READING_CAPTURE') {
+        const session = (await chromeAPI.storage.session.get(storageKey))[storageKey]?.[key];
+        if (session && session.expires >= now()) {
+          try {
+            const probe = await chromeAPI.tabs.sendMessage(session.tabId, { type: 'GET_WRITING_CLIP' }, { frameId: 0 });
+            if (probe?.article) {
+              const fullText = (probe.article.blocks || []).map(block => block.text).filter(Boolean).join('\n\n');
+              const text = probe.picked?.text || probe.selectedText || fullText;
+              if (text && webPageKey(probe.article.key)) {
+                return {
+                  ok: true,
+                  clip: {
+                    key: probe.article.key,
+                    title: probe.article.title,
+                    author: probe.article.author || '',
+                    text,
+                    images: (probe.article.images || []).filter(image => /^https:\/\//i.test(image.url)),
+                  },
+                };
+              }
+            }
+          } catch { /* Fall back to latest popup clip. */ }
+        }
+        const latest = (await chromeAPI.storage.session.get('hacksonLatestClip')).hacksonLatestClip;
+        if (latest && latest.expires >= now() && latest.clip?.text && webPageKey(latest.clip.key)) {
+          return { ok: true, clip: latest.clip };
+        }
+        throw new Error('已检测到 Hackson 阅读扩展！请先切到要导入的文章标签页，点浏览器右上角的「Hackson · 网页阅读助手」图标读取正文，再回来点「导入 Chrome 文章」（或直接在扩展里点「导入写作台」）。');
+      }
       throw new Error('不支持的阅读操作。');
     };
     run().then(respond, error => respond({ ok: false, error: error.message }));

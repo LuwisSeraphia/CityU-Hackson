@@ -97,6 +97,13 @@ async function inspect() {
         key: result.article.key, title: result.article.title, author: result.article.author,
         text: result.picked?.text ?? (result.selectedText || ''), images: result.article.images.filter(image => /^https:\/\//i.test(image.url)),
       };
+      const fullText = result.article.blocks.map(block => block.text).filter(Boolean).join('\n\n');
+      chrome.storage.session.set({
+        hacksonLatestClip: {
+          expires: Date.now() + 10 * 60_000,
+          clip: { ...clip, text: clip.text || fullText },
+        },
+      }).catch(() => {});
       selection.hidden = !clip.text;
       selection.textContent = clip.text.length > 300 ? clip.text.slice(0, 300) + '…' : clip.text;
       images.hidden = !clip.images.length;

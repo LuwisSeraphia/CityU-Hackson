@@ -34,7 +34,8 @@
   "externally_connectable": {
     "matches": [
       "http://127.0.0.1/*",
-      "http://localhost/*"
+      "http://localhost/*",
+      "http://47.107.84.57:8080/*"
     ]
   },
   "permissions": [

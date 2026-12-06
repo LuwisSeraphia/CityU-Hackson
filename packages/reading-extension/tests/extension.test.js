@@ -13,7 +13,7 @@ test('packaged MV3 extension stays within the requested site and has no broad/da
   assert.equal(manifest.content_scripts[0].run_at, 'document_idle');
   assert.deepEqual(manifest.permissions, ['storage', 'activeTab', 'scripting']);
   assert.ok(!manifest.host_permissions?.length && !manifest.optional_host_permissions?.length);
-  assert.deepEqual(manifest.externally_connectable.matches, ['http://127.0.0.1/*', 'http://localhost/*']);
+  assert.deepEqual(manifest.externally_connectable.matches, ['http://127.0.0.1/*', 'http://localhost/*', 'http://47.107.84.57:8080/*']);
   assert.ok(!manifest.externally_connectable.ids && !manifest.web_accessible_resources);
   assert.equal(manifest.background.type, 'module');
   for (const name of ['content.js', 'background.js', 'popup.js']) {

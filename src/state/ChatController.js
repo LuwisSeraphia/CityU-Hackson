@@ -1,4 +1,5 @@
 import { AgentClient, ApiError } from '../api/AgentClient.js';
+import { ReadingExtensionClient } from '../knowledge/ReadingExtensionClient.js';
 export class ChatController {
   constructor(conversations, { client = new AgentClient(), onChange = () => {}, onTask = () => {} } = {}) {
     Object.assign(this, { conversations, client, onChange, onTask, health: null, error: '', busy: false, loading: false, stage: '', runSession: null, disposed: false });
@@ -31,6 +32,23 @@ export class ChatController {
     this.error = '';
     this.emit();
     try {
+      const extension = new ReadingExtensionClient();
+      let extensionInstalled = false;
+      try {
+        await extension.ping();
+        extensionInstalled = true;
+      } catch { /* Extension not installed or not in Chrome. */ }
+
+      if (extensionInstalled) {
+        return await extension.capture(expand);
+      }
+
+      const isLocal = typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      if (!isLocal) {
+        const downloadUrl = typeof location !== 'undefined' ? `${location.origin}/reading-extension.zip` : '/reading-extension.zip';
+        throw new Error(`未检测到「Hackson · 网页阅读助手」Chrome 扩展。请先下载 ${downloadUrl}，解压后在 chrome://extensions 开启开发者模式加载，安装后刷新本页即可一键导入当前 Chrome 文章。`);
+      }
+
       const api = new AgentClient(this.client.fetcher, '/api/knowledge');
       return await api.request('/import-current-chrome', {
         method: 'POST', body: JSON.stringify({ expand }), timeoutMs: 115000,

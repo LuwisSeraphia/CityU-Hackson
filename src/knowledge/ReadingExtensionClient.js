@@ -22,4 +22,7 @@ export class ReadingExtensionClient {
     if (!this.token) throw new Error('请先点击“打开知乎并连接”，在连接的标签页选择文章。');
     return (await this.request({ type: 'HACKSON_READING_READ', token: this.token })).result;
   }
+  async capture(expand = false) {
+    return (await this.request({ type: 'HACKSON_READING_CAPTURE', expand })).clip;
+  }
 }
