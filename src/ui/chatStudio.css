@@ -134,3 +134,24 @@ body.conversation-mode .chat-drawer .studio-header button {
 .focus-attachment p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 8px; }
 .chat-source mark { background: #fff0b8; color: #302a16; }
 @media (pointer: coarse) { .chat-drawer .focus-attachment button { min-height: 44px; } }
+
+.chrome-ext-guide {
+  display: grid; gap: 8px; margin: 0 0 10px; padding: 12px 14px;
+  border: 1px solid rgba(120, 178, 226, 0.35); border-radius: 12px;
+  background: rgba(18, 42, 66, 0.72); color: #dcebf8; font-size: 13px; line-height: 1.55;
+}
+.chrome-ext-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chrome-ext-head strong { font-size: 13px; color: #9ce0c8; }
+.chrome-ext-head button { padding: 2px 7px; border-radius: 6px; color: #a7c0d8; font-size: 16px; }
+.chrome-ext-guide p { margin: 0; color: #bfd4e8; }
+.chrome-ext-steps { margin: 0; padding-left: 18px; color: #bfd4e8; display: grid; gap: 3px; }
+.chrome-ext-steps code { padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); font-size: 12px; }
+.chrome-ext-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.chrome-ext-primary {
+  display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px;
+  background: #2f7ec4; color: #fff; font-size: 12px; font-weight: 600; text-decoration: none;
+}
+.chrome-ext-link {
+  display: inline-flex; align-items: center; padding: 6px 11px; border-radius: 8px;
+  border: 1px solid rgba(156, 200, 238, 0.35); color: #cde2f5; font-size: 12px; text-decoration: none;
+}

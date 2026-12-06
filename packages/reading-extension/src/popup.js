@@ -1,5 +1,5 @@
 import { webPageKey } from './dom/identity.js';
-import { APP_ORIGINS, WRITING_APP_KEY, WRITING_IMPORT_KEY, WRITING_IMPORT_PARAM } from './bridge-config.js';
+import { APP_ORIGINS, DEFAULT_APP_ORIGIN, WRITING_APP_KEY, WRITING_IMPORT_KEY, WRITING_IMPORT_PARAM } from './bridge-config.js';
 
 const importButton = document.querySelector('#import');
 const selection = document.querySelector('#selection');
@@ -38,7 +38,7 @@ importButton.onclick = async () => {
     const selectedImages = Array.from(images.querySelectorAll(':checked'), input => clip.images[Number(input.value)]);
     const token = crypto.randomUUID();
     const saved = (await chrome.storage.session.get(WRITING_APP_KEY))[WRITING_APP_KEY];
-    const origin = APP_ORIGINS.includes(saved) ? saved : APP_ORIGINS[0];
+    const origin = APP_ORIGINS.includes(saved) ? saved : DEFAULT_APP_ORIGIN;
     const tab = await chrome.tabs.create({ active: false });
     const importKey = WRITING_IMPORT_KEY + ':' + token;
     const oldImports = await chrome.storage.session.get(null);
@@ -98,12 +98,15 @@ async function inspect() {
         text: result.picked?.text ?? (result.selectedText || ''), images: result.article.images.filter(image => /^https:\/\//i.test(image.url)),
       };
       const fullText = result.article.blocks.map(block => block.text).filter(Boolean).join('\n\n');
-      chrome.storage.session.set({
-        hacksonLatestClip: {
-          expires: Date.now() + 10 * 60_000,
-          clip: { ...clip, text: clip.text || fullText },
-        },
-      }).catch(() => {});
+      const clipOrigin = (() => { try { return new URL(result.article.key).origin; } catch { return ''; } })();
+      if (!APP_ORIGINS.includes(clipOrigin)) {
+        chrome.storage.session.set({
+          hacksonLatestClip: {
+            expires: Date.now() + 10 * 60_000,
+            clip: { ...clip, text: clip.text || fullText },
+          },
+        }).catch(() => {});
+      }
       selection.hidden = !clip.text;
       selection.textContent = clip.text.length > 300 ? clip.text.slice(0, 300) + '…' : clip.text;
       images.hidden = !clip.images.length;

@@ -3,6 +3,7 @@ import './chatStudio.css';
 import { icon } from './icons.js';
 import { escapeText } from './WorkspacePanel.js';
 import { ConversationStore } from '../state/ConversationStore.js';
+import { ReadingExtensionClient } from '../knowledge/ReadingExtensionClient.js';
 import { ChatController } from '../state/ChatController.js';
 import { browserImportCommand } from '../state/browserImportCommand.js';
 
@@ -30,6 +31,7 @@ export class ChatDrawer {
       <aside class="chat-source" hidden aria-label="引用来源"></aside>
       <div class="chat-run-state" role="status"></div>
       <div class="chat-backend-error" role="alert" hidden></div>
+      <aside class="chrome-ext-guide" data-chrome-ext-guide hidden aria-label="Chrome 扩展导入引导"></aside>
       <button class="studio-resume" data-resume hidden>恢复回答连接</button>
       <div class="studio-compose">
         <form>
@@ -188,7 +190,7 @@ export class ChatDrawer {
     };
     select.onchange = () => { if (this.conversations.active) { this.conversations.active.agentId = select.value; this.conversations.save(); } };
     input.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } };
-    this.root.querySelector('[data-import-chrome]').onclick = () => this.importCurrentChrome(false, this.conversations.active);
+    this.root.querySelector('[data-import-chrome]').onclick = () => this.openChromeImportGuide(this.conversations.active);
     form.querySelector('[data-open-imported]').onclick = () => {
       const focus = this.conversations.active?.readingFocus;
       if (focus?.browserImport) this.openImportedDraft?.(focus.document_id);
@@ -215,6 +217,41 @@ export class ChatDrawer {
     };
     this.unsubscribe = this.conversations.subscribe(() => this.render());
     this.controller.connect();
+  }
+  async openChromeImportGuide(session) {
+    const guide = this.root.querySelector('[data-chrome-ext-guide]');
+    if (!guide) return this.importCurrentChrome(false, session);
+    guide.hidden = false;
+    guide.innerHTML = '<p>正在检测 Chrome 阅读扩展…</p>';
+    const ext = new ReadingExtensionClient();
+    let ping = null;
+    try { ping = await ext.ping(); } catch { /* Not installed. */ }
+    const downloadUrl = '/reading-extension.zip';
+    if (ping?.ok) {
+      guide.innerHTML = `<div class="chrome-ext-head"><strong>● 插件导入 · 已检测到「Hackson · 网页阅读助手」${ping.version ? ` v${escapeText(ping.version)}` : ''}</strong><button type="button" data-ext-close aria-label="关闭提示">×</button></div>
+        <p>使用步骤：先切到要读取的文章标签页，点浏览器右上角「Hackson」扩展图标读取正文；然后点下方按钮一键拉取到当前对话（或在扩展弹窗里直接点「导入写作台」）。</p>
+        <div class="chrome-ext-actions">
+          <button type="button" class="chrome-ext-primary" data-ext-pull>立即拉取已读取文章</button>
+          <a class="chrome-ext-link" href="${downloadUrl}" download="reading-extension.zip">下载 / 更新扩展 (.zip)</a>
+        </div>`;
+      guide.querySelector('[data-ext-pull]').onclick = async () => {
+        await this.importCurrentChrome(false, session || this.conversations.active);
+        if (!this.controller.error) guide.hidden = true;
+      };
+    } else {
+      guide.innerHTML = `<div class="chrome-ext-head"><strong>插件导入 · 未检测到「Hackson · 网页阅读助手」Chrome 扩展</strong><button type="button" data-ext-close aria-label="关闭提示">×</button></div>
+        <ol class="chrome-ext-steps">
+          <li>点击下方按钮下载 <code>reading-extension.zip</code> 并解压到本地文件夹；</li>
+          <li>在 Chrome 地址栏打开 <code>chrome://extensions</code>，开启右上角「开发者模式」；</li>
+          <li>点击「加载已解压的扩展程序」选择解压后的目录，安装完成后点「重新检测」。</li>
+        </ol>
+        <div class="chrome-ext-actions">
+          <a class="chrome-ext-primary" href="${downloadUrl}" download="reading-extension.zip">下载 Chrome 扩展 (.zip)</a>
+          <button type="button" class="chrome-ext-link" data-ext-recheck>重新检测</button>
+        </div>`;
+      guide.querySelector('[data-ext-recheck]').onclick = () => this.openChromeImportGuide(session);
+    }
+    guide.querySelector('[data-ext-close]').onclick = () => { guide.hidden = true; };
   }
   async importCurrentChrome(expand, session, submitted) {
     if (!session || !this.saveBrowserDraft) return;
