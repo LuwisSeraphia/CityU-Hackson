@@ -113,7 +113,9 @@ try {
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/');
-  await page.locator('.bn-suggestion-menu').getByText('表格', { exact: true }).click();
+  await page.keyboard.insertText('表格');
+  await page.locator('.bn-suggestion-menu').getByText('表格', { exact: true }).waitFor();
+  await page.keyboard.press('Enter');
   await editable.locator('table').waitFor();
 
   const upload = page.waitForEvent('filechooser');

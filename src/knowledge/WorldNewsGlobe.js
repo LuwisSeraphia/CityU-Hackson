@@ -1,4 +1,4 @@
-import coastline from './assets/world-coastlines.json';
+import coastline from './assets/world-coastlines.json' with { type: 'json' };
 import { worldNewsRegions } from './worldNewsRegions.js';
 
 const radians = Math.PI / 180;

@@ -1026,7 +1026,7 @@ export class KnowledgePanel {
         ${selected.fileHash ? '<button type="button" data-original-file>查看原件</button>' : ''}
         <button type="button" data-reader-edit>资料信息</button><button type="button" data-reader-remove aria-expanded="false" aria-controls="reader-remove-confirm">移除</button></div><div class="reader-remove-confirm" id="reader-remove-confirm" hidden><p>${draft ? '确定移除写作台草稿？' : '确定移除这份资料？'}</p><button type="button" class="knowledge-danger" data-remove>确认移除</button><button type="button" class="knowledge-secondary" data-reader-cancel>取消</button></div>
         <div class="article-document-content"><h1 tabindex="-1">${escapeText(selected.title)}</h1>
-        <div class="zhihu-reader-meta">${escapeText(libraryDocumentType(selected))}${attribution} · ${selected.text.length} 字符${draft ? ' · 写作台草稿' : ''}</div>
+        <div class="zhihu-reader-meta">${escapeText(libraryDocumentType(selected))}${attribution} · <span data-desk-count>${selected.text.length}</span> 字符${draft ? ' · 写作台草稿' : ''}</div>
         ${provenance ? `<p class="zhihu-reader-meta">${escapeText(formatProvenance(provenance))}</p>` : ''}
         ${selected.sourceExcerpt ? '<p class="zhihu-reader-meta">知乎开放平台摘要 · 完整内容请打开原文</p>' : ''}
         <div data-desk-pending-delivery hidden></div>
@@ -1122,12 +1122,16 @@ export class KnowledgePanel {
       this.blockDesk?.dispose();
       this.blockDesk = null;
     };
+    const controls = bar.querySelectorAll('[data-writing-mode], [data-block-export], [data-block-backup]');
+    for (const button of controls) button.disabled = true;
     import('./BlockWritingDesk.js').then(({ mountBlockWritingDesk }) => {
       if (control.signal.aborted) return;
       this.blockDesk = mountBlockWritingDesk(body, {
         doc, documents: this.blockDocuments, readingMemory: this.readingMemory, bar, notes,
+        count: this.root.querySelector('[data-desk-count]'),
         notify: this.notify, onReading: (api, initial, editing) => this.bindBlockReading(doc, body, api, initial, editing),
       });
+      for (const button of controls) button.disabled = false;
       if (this.pendingBlockJump?.doc.id === doc.id) {
         const { card } = this.pendingBlockJump;
         this.pendingBlockJump = null;
@@ -1136,7 +1140,6 @@ export class KnowledgePanel {
     }).catch(error => {
       if (control.signal.aborted) return;
       bar.querySelector('[data-block-save]').textContent = '编辑器加载失败，可继续阅读原文';
-      for (const button of bar.querySelectorAll('[data-writing-mode], [data-block-export], [data-block-backup]')) button.disabled = true;
       this.startReading(doc, body, this.root.querySelector('.zhihu-web-content'));
       this.notify(error.message || '正文编辑器加载失败。');
     });
@@ -1144,6 +1147,8 @@ export class KnowledgePanel {
   bindBlockReading(source, body, api, initial, editing) {
     this.stopReadingBindings();
     const doc = api.projected();
+    const count = this.root.querySelector('[data-desk-count]');
+    if (count) count.textContent = doc.text.length;
     this.bindReadingPet(doc, body, api);
     this.renderPendingDelivery();
     if (!this.readingMemory) return;

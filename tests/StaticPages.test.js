@@ -40,10 +40,12 @@ test('both exported HTML pages contain valid embedded scripts and no backend req
   for (const filename of ['index.html', 'preview.html']) {
     const html = await readFile(new URL('../github-pages/' + filename, import.meta.url), 'utf8');
     assert.doesNotMatch(html, /<script[^>]+src=/);
-    assert.doesNotMatch(html, /\/api\/(?:v1|knowledge)/);
+    assert.doesNotMatch(html, /\/api\/(?:v1|knowledge|zhihu|news)/);
     assert.match(html, /<style>/);
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-    assert.equal(scripts.length, 1);
-    new Script(scripts[0][1], { filename });
+    // The app includes a randomUUID compatibility shim before its bundle.
+    assert.equal(scripts.length, filename === 'index.html' ? 2 : 1);
+    if (filename === 'index.html') assert.match(scripts[0][1], /crypto.randomUUID/);
+    for (const [, source] of scripts) new Script(source, { filename });
   }
 });

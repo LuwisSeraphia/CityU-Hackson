@@ -2,6 +2,9 @@
 export class ApiError extends Error {}
 const KEY = 'office-pages-api-v1';
 export class AgentClient {
+  async request() {
+    throw new ApiError('静态版无法调用在线服务，请启动本地完整应用。');
+  }
   constructor(storage = globalThis.localStorage) {
     this.storage = storage;
     try { this.data = JSON.parse(storage?.getItem(KEY) || 'null'); } catch {}

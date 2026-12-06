@@ -56,6 +56,7 @@ export function mountBlockWritingDesk(host, options) {
     clearTimeout(timer);
     if (!state.dirty) return true;
     if (documents.save(doc.id, state)) {
+      if (options.count) options.count.textContent = api.projected().text.length;
       showStatus('已保存');
       return true;
     }

@@ -22,6 +22,12 @@ const plugin = {
       source = source.replaceAll('✦ AI 识别分区', '✦ 静态分类演示').replace('AI 会将标题和前 6000 字正文发送给已配置的模型，并可建议新分区。保存前可调整。', '静态版在浏览器中按关键词分类，不调用 AI。保存前可调整。');
     }
     // Reading APIs require a server; the standalone export must remain offline.
+    source = source.replace(/new AgentClient\([^,]+, '\/api\/knowledge'\)/g, 'new AgentClient()');
+    if (id.endsWith('/WorldNewsView.js') || id.endsWith('/ZhihuPlanetView.js')) {
+      source = source.replace(/const url = query \? '\/api\/zhihu\/search\?'.*;/, '')
+        .replace(/await fetch\((?:url|'\/api\/news\/world'), \{ signal: [^}]+\}\)/,
+          "await Promise.reject(new Error('静态版无法加载在线内容，请启动本地完整应用。'))");
+    }
     const needsReadingApi = /fetch\('\/api\/knowledge\//.test(source);
     source = source.replace(/fetch\('\/api\/knowledge\/[^']*'/g, 'staticReadingUnavailable(null');
     if (needsReadingApi) source = `async function staticReadingUnavailable() {

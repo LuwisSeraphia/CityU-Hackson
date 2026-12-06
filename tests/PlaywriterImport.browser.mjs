@@ -37,10 +37,22 @@ try {
     if (path.endsWith('/workspace')) return route.fulfill({ json: { conversations: [] } });
     return route.fallback();
   });
-  await page.route('**/api/knowledge/import-current-chrome', route => {
-    assert.deepEqual(route.request().postDataJSON(), { expand: false });
+  await page.exposeFunction('captureFixture', expand => {
+    assert.equal(expand, false);
     imports++;
-    return route.fulfill({ json: clip });
+    return clip;
+  });
+  await page.addInitScript(() => {
+    window.chrome ??= {};
+    window.chrome.runtime = {
+      async sendMessage(id, message, reply) {
+        if (message.type === 'HACKSON_READING_PING') return reply({ ok: true });
+        if (message.type === 'HACKSON_READING_CAPTURE') {
+          return reply({ ok: true, clip: await window.captureFixture(message.expand) });
+        }
+        reply({ ok: false });
+      },
+    };
   });
   const app = process.env.HACKSON_TEST_URL || 'http://127.0.0.1:5173/';
   await page.addInitScript(() => {
@@ -66,6 +78,7 @@ try {
   await page.goto(app);
   const chat = page.getByRole('dialog', { name: '对话内容' });
   const openAttachment = async () => {
+    await chat.getByRole('button', { name: '立即拉取已读取文章' }).click();
     const attachment = chat.getByRole('button', { name: /顺序测试文章.*已导入原文/ });
     await attachment.waitFor();
     assert.equal(await page.locator('[data-nav=chat]').getAttribute('aria-current'), 'page');
@@ -120,8 +133,8 @@ try {
   await importsPanel.getByRole('heading', { name: '浏览器导入' }).waitFor();
   await importsPanel.getByRole('heading', { name: '知识星球' }).waitFor();
   assert.equal(await importsPanel.locator('input').count(), 0);
-  assert.equal(await importsPanel.locator('.library-import-card').count(), 2);
-  await importsPanel.getByRole('button', { name: '从 Chrome 导入聊天' }).click();
+  assert.equal(await importsPanel.locator('.library-import-card').count(), 4);
+  await importsPanel.getByRole('button', { name: '从 Chrome 导入' }).click();
   await openAttachment();
   await expectOrder();
   assert.equal(imports, 2);
