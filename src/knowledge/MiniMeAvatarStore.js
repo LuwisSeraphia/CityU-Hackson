@@ -122,6 +122,162 @@ export function presetAvatars() {
   ];
 }
 
+export function creatorInspirationRecipes() {
+  return [
+    {
+      id: 'dual-clash',
+      badge: '双网页 / 双文章',
+      name: '双源对撞 · 观点交锋',
+      role: '双文对比与选题挖掘',
+      description: '把两篇不同立场的网页或文章连在一起并行拆解，找出共识、分歧与 3 个差异化知乎选题。',
+      systemPrompt: '你是资深知乎选题策划，擅长把两篇不同来源的资料放在一起对照，挖掘反常识分歧与高讨论度切入点。',
+      defaultModel: 'qwen-plus',
+      tools: [...ALL_TOOLS],
+      knowledge: { scope: 'all', categories: [], includeDemo: false },
+      workflow: {
+        nodes: [
+          makeNode('web-a', 'webArticle', 28, 70, { url: '' }, '网页/文章 A'),
+          makeNode('web-b', 'webArticle', 28, 250, { url: '' }, '网页/文章 B'),
+          makeNode('struct-a', 'structure', 248, 70, { temperature: 0.2 }, '拆解结构 A'),
+          makeNode('struct-b', 'structure', 248, 250, { temperature: 0.2 }, '拆解结构 B'),
+          makeNode('merge-ab', 'merge', 470, 160, { headings: true }, '合并双源分析'),
+          makeNode('clash-prompt', 'prompt', 692, 160, {
+            systemPrompt: '只依据输入的两篇资料分析，禁止编造原文没有的论据。',
+            userPrompt: '以下是两篇独立文章的结构拆解，请输出一份《双源观点对撞报告》：\n1. 两者的核心共识\n2. 最尖锐的 3 个观点分歧\n3. 面向知乎创作者的 3 个爆款切入角度与建议标题\n\n双源资料：\n{{input.previousOutput}}',
+            variables: 'previousOutput',
+            outputFormat: 'markdown',
+            temperature: 0.5,
+          }, '观点碰撞 & 选题灵感'),
+          makeNode('clash-desk', 'toDesk', 914, 76, { mode: 'create', title: '' }, '导入写作台'),
+          makeNode('clash-card', 'saveCard', 914, 186, { title: '', tags: '选题灵感,观点对撞' }, '沉淀素材卡'),
+          makeNode('clash-out', 'output', 914, 296, {}, '展示结果'),
+        ],
+        edges: [
+          makeEdge('web-a', 'article', 'struct-a', 'article'),
+          makeEdge('web-b', 'article', 'struct-b', 'article'),
+          makeEdge('struct-a', 'structure', 'merge-ab', 'items'),
+          makeEdge('struct-b', 'structure', 'merge-ab', 'items'),
+          makeEdge('merge-ab', 'merged', 'clash-prompt', 'previousOutput'),
+          makeEdge('clash-prompt', 'result', 'clash-desk', 'content'),
+          makeEdge('clash-prompt', 'result', 'clash-card', 'content'),
+          makeEdge('clash-prompt', 'result', 'clash-out', 'result'),
+        ],
+      },
+    },
+    {
+      id: 'style-clone',
+      badge: '风格 Prompt 提取',
+      name: '文风提取 · 风格复刻',
+      role: '写作风格拆解与迁移',
+      description: '从一篇爆款参考文章中提取可复用的「写作风格 Prompt」，再套用到你的新选题上生成同款文风初稿。',
+      systemPrompt: '你是写作风格分析专家，擅长把优秀创作者的叙事节奏、开头钩子、句式特征抽象成可复用的风格指南，并精准迁移到新主题。',
+      defaultModel: 'qwen-plus',
+      tools: [...ALL_TOOLS],
+      knowledge: { scope: 'all', categories: [], includeDemo: false },
+      workflow: {
+        nodes: [
+          makeNode('ref-article', 'deskDocument', 28, 86, { scope: 'full' }, '参考范文（写作台）'),
+          makeNode('new-topic', 'question', 28, 250, { text: '' }, '我的新选题 / 提纲'),
+          makeNode('extract-style', 'prompt', 260, 86, {
+            systemPrompt: '只分析写作技法与风格，不复述原文具体事实。输出清晰可直接当作 System Prompt 使用的风格说明书。',
+            userPrompt: '请拆解以下参考范文的写作风格，输出一份《可复用风格 Prompt 指南》，包含：\n1. 开头钩子套路\n2. 段落节奏与句式长短特征\n3. 论证与举例方式\n4. 语气与高频表达特征\n5. 写作禁忌\n\n参考范文：\n{{input.article}}',
+            variables: 'article',
+            outputFormat: 'markdown',
+            temperature: 0.3,
+          }, '提取写作风格 Prompt'),
+          makeNode('rewrite-style', 'prompt', 512, 166, {
+            systemPrompt: '严格遵循上游提供的《风格 Prompt 指南》进行创作，保持自然流畅的中文表达。',
+            userPrompt: '请严格按照以下风格指南，围绕我的新选题撰写一篇完整的 Markdown 文章：\n\n风格指南：\n{{input.styleGuide}}\n\n我的新选题：\n{{input.topic}}',
+            variables: 'styleGuide,topic',
+            outputFormat: 'markdown',
+            temperature: 0.75,
+          }, '按风格指南生成新稿'),
+          makeNode('style-desk', 'toDesk', 758, 96, { mode: 'create', title: '' }, '导入写作台'),
+          makeNode('style-out', 'output', 758, 236, {}, '展示结果'),
+        ],
+        edges: [
+          makeEdge('ref-article', 'article', 'extract-style', 'article'),
+          makeEdge('extract-style', 'result', 'rewrite-style', 'styleGuide'),
+          makeEdge('new-topic', 'question', 'rewrite-style', 'topic'),
+          makeEdge('rewrite-style', 'result', 'style-desk', 'content'),
+          makeEdge('rewrite-style', 'result', 'style-out', 'result'),
+        ],
+      },
+    },
+    {
+      id: 'multi-remix',
+      badge: '三源素材拼装',
+      name: '三源拼装 · 深度回答工坊',
+      role: '多素材融合写作',
+      description: '把「知乎提问 + 写作台文章素材 + 历史知识卡」三路融合，先出大纲再写成有理有据的知乎深度回答。',
+      systemPrompt: '你是知乎高赞专栏作者，擅长把多方资料和个人长期积累的素材卡融合成逻辑严密、有案例支撑的长文回答。',
+      defaultModel: 'qwen-plus',
+      tools: [...ALL_TOOLS],
+      knowledge: { scope: 'all', categories: [], includeDemo: true },
+      workflow: {
+        nodes: [
+          makeNode('zhihu-q', 'question', 28, 56, { text: '' }, '知乎提问 / 选题'),
+          makeNode('desk-mat', 'deskDocument', 28, 190, { scope: 'full' }, '核心参考文章'),
+          makeNode('match-old', 'retrieve', 248, 300, { limit: 6 }, '匹配历史素材卡'),
+          makeNode('merge-mat', 'merge', 468, 210, { headings: true }, '融合多源素材'),
+          makeNode('remix-outline', 'outline', 468, 56, { depth: '2', temperature: 0.4 }, '生成回答大纲'),
+          makeNode('remix-write', 'write', 694, 130, { style: 'essay', length: 1200, temperature: 0.7 }, '撰写深度回答'),
+          makeNode('remix-desk', 'toDesk', 916, 76, { mode: 'create', title: '' }, '导入写作台'),
+          makeNode('remix-out', 'output', 916, 210, {}, '展示结果'),
+        ],
+        edges: [
+          makeEdge('zhihu-q', 'question', 'remix-outline', 'topic'),
+          makeEdge('zhihu-q', 'question', 'match-old', 'query'),
+          makeEdge('zhihu-q', 'question', 'remix-write', 'topic'),
+          makeEdge('desk-mat', 'article', 'merge-mat', 'items'),
+          makeEdge('match-old', 'matches', 'merge-mat', 'items'),
+          makeEdge('merge-mat', 'merged', 'remix-write', 'material'),
+          makeEdge('remix-outline', 'outline', 'remix-write', 'outline'),
+          makeEdge('remix-write', 'article', 'remix-desk', 'content'),
+          makeEdge('remix-write', 'article', 'remix-out', 'result'),
+        ],
+      },
+    },
+    {
+      id: 'cross-domain',
+      badge: '热点 × 旧素材',
+      name: '热点借势 · 跨领域迁移',
+      role: '跨学科灵感碰撞',
+      description: '输入一篇最新热点网页，自动抽取关键词并召回你知识库里的跨领域旧素材，碰撞出反常识洞察。',
+      systemPrompt: '你擅长跨学科类比思维，把系统思维、认知科学、历史或城市设计等旧知识迁移到当下热点事件中，提出独特观点。',
+      defaultModel: 'qwen-plus',
+      tools: [...ALL_TOOLS],
+      knowledge: { scope: 'all', categories: [], includeDemo: true },
+      workflow: {
+        nodes: [
+          makeNode('hot-web', 'webArticle', 28, 150, { url: '' }, '热点网页文章'),
+          makeNode('hot-kw', 'keywords', 240, 230, { method: 'local', count: 8 }, '提取热点关键词'),
+          makeNode('cross-ret', 'retrieve', 452, 230, { limit: 6 }, '召回跨领域素材'),
+          makeNode('cross-idea', 'prompt', 676, 150, {
+            systemPrompt: '结合新热点与历史素材卡的底层机制做跨领域类比，不生搬硬套，每条灵感给出可落地的写作切入点。',
+            userPrompt: '最新热点文章：\n{{input.article}}\n\n召回的历史跨领域素材卡：\n{{input.knowledge}}\n\n请产出 3 条跨领域迁移灵感（包含：底层共通机制、反常识观点、适合知乎的开头钩子）。',
+            variables: 'article,knowledge',
+            outputFormat: 'markdown',
+            temperature: 0.65,
+          }, '跨领域灵感碰撞'),
+          makeNode('cross-card', 'saveCard', 900, 70, { title: '', tags: '跨领域灵感,热点借势' }, '沉淀灵感卡'),
+          makeNode('cross-chat', 'toChat', 900, 170, { prefix: '【跨领域热点灵感】' }, '发到共享对话'),
+          makeNode('cross-out', 'output', 900, 270, {}, '展示结果'),
+        ],
+        edges: [
+          makeEdge('hot-web', 'article', 'hot-kw', 'source'),
+          makeEdge('hot-kw', 'keywords', 'cross-ret', 'query'),
+          makeEdge('hot-web', 'article', 'cross-idea', 'article'),
+          makeEdge('cross-ret', 'matches', 'cross-idea', 'knowledge'),
+          makeEdge('cross-idea', 'result', 'cross-card', 'content'),
+          makeEdge('cross-idea', 'result', 'cross-chat', 'content'),
+          makeEdge('cross-idea', 'result', 'cross-out', 'result'),
+        ],
+      },
+    },
+  ];
+}
+
 export function defaultPromptTemplates() {
   return [
     {
@@ -132,6 +288,42 @@ export function defaultPromptTemplates() {
       variables: 'article',
       outputFormat: 'markdown',
       temperature: 0.3,
+    },
+    {
+      id: 'extract-style-prompt',
+      name: '提取文章写作风格 Prompt',
+      systemPrompt: '只拆解写作技法、叙事节奏、开头钩子与句式特征，输出可直接复用的风格指南 Prompt。',
+      userPrompt: '请分析以下范文的写作风格，输出一份《可复用风格 Prompt 指南》（含开头钩子、段落节奏、论证方式、语气与禁忌）：\n\n{{input.article}}',
+      variables: 'article',
+      outputFormat: 'markdown',
+      temperature: 0.3,
+    },
+    {
+      id: 'rewrite-by-style',
+      name: '按风格指南重写新主题',
+      systemPrompt: '严格遵循给定的风格指南创作，保持自然流畅的中文表达。',
+      userPrompt: '风格指南：\n{{input.styleGuide}}\n\n新主题：\n{{input.topic}}\n\n请按该风格写一篇完整 Markdown 文章。',
+      variables: 'styleGuide,topic',
+      outputFormat: 'markdown',
+      temperature: 0.75,
+    },
+    {
+      id: 'dual-clash-prompt',
+      name: '双文章观点碰撞与选题挖掘',
+      systemPrompt: '擅长对比两份独立资料的共识与分歧，挖掘高讨论度知乎选题。',
+      userPrompt: '资料 A：\n{{input.articleA}}\n\n资料 B：\n{{input.articleB}}\n\n请总结共识、3 个核心分歧，以及 3 个差异化写作切入点。',
+      variables: 'articleA,articleB',
+      outputFormat: 'markdown',
+      temperature: 0.5,
+    },
+    {
+      id: 'zhihu-hooks',
+      name: '知乎高赞开头钩子生成器',
+      systemPrompt: '你是知乎资深运营，擅长用反常识、故事切入、数据反差写出高完读率开头。',
+      userPrompt: '基于以下文章核心内容，生成 5 种不同风格的知乎回答开头（反常识型、故事代入型、数据冲击型、金句提问型、直接结论型）：\n\n{{input.article}}',
+      variables: 'article',
+      outputFormat: 'markdown',
+      temperature: 0.8,
     },
     {
       id: 'compare-knowledge',
@@ -399,6 +591,17 @@ export class MiniMeAvatarStore {
     this.avatars.push(copy);
     this.saveAll();
     return copy;
+  }
+
+  applyCreatorRecipe(recipeId) {
+    const existing = this.avatars.find(item => item.id === recipeId);
+    if (existing) return existing;
+    const recipe = creatorInspirationRecipes().find(item => item.id === recipeId);
+    if (!recipe) throw new Error('未找到对应的创作者灵感配方。');
+    const created = validateAvatarTemplate({ ...structuredClone(recipe), preset: false, updatedAt: Date.now() });
+    this.avatars.push(created);
+    this.saveAll();
+    return created;
   }
 
   remove(id) {

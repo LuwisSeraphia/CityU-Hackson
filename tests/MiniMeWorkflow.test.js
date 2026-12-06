@@ -5,6 +5,8 @@ import { BlockDocumentStore } from '../src/knowledge/BlockDocuments.js';
 import { createWorkflowDeskService } from '../src/knowledge/BlockWorkflowBridge.js';
 import {
   AVATAR_STORAGE_KEY,
+  creatorInspirationRecipes,
+  defaultPromptTemplates,
   MiniMeAvatarStore,
   RUN_STORAGE_KEY,
   validateAvatarTemplate,
@@ -346,4 +348,54 @@ test('acceptance scenario: import article -> analyze structure -> extract core p
   });
   assert.equal(annotationReceipt.applied, true);
   assert.equal(readingMemory.getExplanations(sourceDoc.id).length, 1);
+});
+
+test('all creator inspiration recipes are valid DAGs and style-clone executes end-to-end', async () => {
+  const storage = memoryStorage();
+  const store = new MiniMeAvatarStore(storage);
+  const recipes = creatorInspirationRecipes();
+  assert.equal(recipes.length, 4);
+  assert.ok(defaultPromptTemplates().some(tpl => tpl.id === 'extract-style-prompt'));
+
+  for (const recipe of recipes) {
+    const avatar = store.applyCreatorRecipe(recipe.id);
+    const check = validateWorkflow(avatar.workflow, { avatar });
+    assert.equal(check.valid, true, `recipe ${recipe.id} invalid: ${JSON.stringify(check.errors)}`);
+  }
+
+  // Execute style-clone recipe: reference article -> extract style Prompt -> rewrite new topic
+  const styleAvatar = store.get('style-clone');
+  styleAvatar.workflow.nodes.find(n => n.id === 'new-topic').config.text = '为什么很多团队用了 AI 反而更忙？';
+  const writingDrafts = new WritingDrafts(storage);
+  const blockDocuments = new BlockDocumentStore(storage);
+  const { doc: refDoc } = writingDrafts.save({
+    title: '爆款范文示例',
+    text: '先说结论：工具提效只是起点，真正决定产出质量的是问题定义能力。',
+  });
+  const deskService = createWorkflowDeskService({
+    panel: { readingId: refDoc.id, readerDocuments: () => [...writingDrafts.entries.values()], readerDocument: id => writingDrafts.entries.get(id) ?? null },
+    writingDrafts,
+    blockDocuments,
+    markdownParser: fakeMarkdownParser,
+  });
+
+  const run = await executeWorkflow(styleAvatar.workflow, {
+    avatar: styleAvatar,
+    services: {
+      desk: deskService,
+      llm: async payload => {
+        if (payload.inputs.article) {
+          return { text: '风格指南：开头先给反常识结论，段落短促有力。', model: 'qwen-plus', usage: { prompt_tokens: 40, completion_tokens: 20, total_tokens: 60 } };
+        }
+        assert.ok(payload.inputs.styleGuide.includes('反常识结论'));
+        assert.ok(payload.inputs.topic.includes('为什么很多团队用了 AI 反而更忙'));
+        return { text: '# 为什么用了 AI 反而更忙？\n\n先说结论：没有边界的提效只会放大任务总量。', model: 'qwen-plus', usage: { prompt_tokens: 50, completion_tokens: 30, total_tokens: 80 } };
+      },
+    },
+  });
+
+  assert.equal(run.status, 'succeeded');
+  assert.equal(run.nodes['extract-style'].status, 'succeeded');
+  assert.equal(run.nodes['rewrite-style'].status, 'succeeded');
+  assert.equal(run.nodes['style-desk'].output.applied, true);
 });

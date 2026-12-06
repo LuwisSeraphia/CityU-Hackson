@@ -1,6 +1,6 @@
 import { AgentClient } from '../api/AgentClient.js';
 import { escapeText as e } from '../ui/WorkspacePanel.js';
-import { MiniMeAvatarStore, WorkflowRunStore } from './MiniMeAvatarStore.js';
+import { creatorInspirationRecipes, MiniMeAvatarStore, WorkflowRunStore } from './MiniMeAvatarStore.js';
 import { cardRelations } from './MiniMeCards.js';
 import { normalizeEdge } from './MiniMeWorkflowEngine.js';
 import { moduleOf, TOOLS } from './MiniMeWorkflowNodes.js';
@@ -108,6 +108,19 @@ export class MiniMeView {
       const actionBtn = event.target.closest('[data-avatar-action]');
       if (actionBtn) {
         this.handleAvatarAction(actionBtn.dataset.avatarAction);
+        return;
+      }
+      const recipeBtn = event.target.closest('[data-creator-recipe]');
+      if (recipeBtn) {
+        try {
+          const created = this.avatarStore.applyCreatorRecipe(recipeBtn.dataset.creatorRecipe);
+          this.settingsOpen = false;
+          this.avatarNotice = `已载入创作者灵感配方「${created.name}」，双击卡牌可填入网址/主题后运行。`;
+          this.onTab(created.id);
+        } catch (error) {
+          this.avatarNotice = error.message || '载入配方失败。';
+          this.open(this.task);
+        }
       }
     };
     root.onsubmit = event => {
@@ -311,6 +324,15 @@ export class MiniMeView {
         <button type="button" class="knowledge-secondary" data-avatar-action="import">导入 JSON</button>
       </div>
     </header>
+    <section class="mini-recipe-bar" aria-label="创作者灵感配方">
+      <span class="mini-recipe-label">✨ 创作者灵感配方</span>
+      <div class="mini-recipe-grid">${creatorInspirationRecipes().map(recipe => `
+        <button type="button" class="mini-recipe-card" data-creator-recipe="${e(recipe.id)}" aria-pressed="${this.task === recipe.id}">
+          <span class="mini-recipe-badge">${e(recipe.badge)}</span>
+          <strong>${e(recipe.name)}</strong>
+          <small>${e(recipe.description)}</small>
+        </button>`).join('')}</div>
+    </section>
     ${this.avatarNotice ? `<p class="mini-avatar-notice" role="status">${e(this.avatarNotice)}</p>` : ''}
     ${this.settingsMarkup(avatar)}
     <div data-workflow-host></div>`;

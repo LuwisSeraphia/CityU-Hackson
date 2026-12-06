@@ -573,7 +573,7 @@ export class MiniMeWorkflowBoard {
         </select></label>
         <div class="mini-var-chips" aria-label="快捷插入变量">
           <span>插入变量：</span>
-          ${['article', 'knowledge', 'previousOutput', 'structure'].map(name =>
+          ${['article', 'articleA', 'articleB', 'styleGuide', 'topic', 'knowledge', 'previousOutput', 'structure'].map(name =>
             `<button type="button" data-board-action="insert-var" data-id="${e(node.id)}" data-port="${name}">{{input.${name}}}</button>`).join('')}
         </div>
         <button type="button" class="knowledge-secondary" data-board-action="save-prompt-template" data-id="${e(node.id)}">存为新 Prompt 模板</button>

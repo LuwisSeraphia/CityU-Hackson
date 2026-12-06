@@ -194,3 +194,24 @@
   .mini-board-layout.has-inspector { grid-template-columns:minmax(0,1fr); }
   .mini-workflow-canvas { height:clamp(390px,64vh,580px); }
 }
+
+/* Creator Inspiration Recipe Bar */
+.mini-recipe-bar {
+  display:grid; gap:8px; margin-bottom:12px; padding:10px 12px;
+  border:1px solid var(--line); border-radius:14px; background:var(--surface);
+}
+.mini-recipe-label { font-size:12px; font-weight:650; color:var(--accent); letter-spacing:0.02em; }
+.mini-recipe-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; }
+.mini-recipe-card {
+  display:grid; gap:4px; align-content:start; padding:9px 11px; text-align:left;
+  border:1px solid var(--line); border-radius:10px; background:var(--accent-soft); color:var(--ink);
+  transition:border-color 0.15s, transform 0.15s;
+}
+.mini-recipe-card:hover { border-color:var(--accent); transform:translateY(-1px); }
+.mini-recipe-card[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 2px rgba(60, 166, 196, 0.28); }
+.mini-recipe-badge {
+  display:inline-block; width:fit-content; padding:1px 7px; border-radius:999px;
+  font-size:10px; font-weight:600; background:rgba(60, 166, 196, 0.18); color:var(--accent);
+}
+.mini-recipe-card strong { font-size:13px; color:var(--ink); }
+.mini-recipe-card small { font-size:11px; color:var(--muted); line-height:1.45; }
