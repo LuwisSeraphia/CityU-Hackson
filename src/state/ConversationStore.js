@@ -1,5 +1,11 @@
 const KEY = 'office-conversations-v1';
 
+function isChatMessage(message) {
+  if (!message || typeof message.text !== 'string') return false;
+  return message.role === 'user' ||
+    (message.role === 'assistant' && message.receipt?.kind !== 'pending');
+}
+
 /** Conversation data is independent from short-lived office task state. */
 export class ConversationStore {
   constructor(storage = globalThis.localStorage) {
@@ -7,7 +13,7 @@ export class ConversationStore {
     this.sessions = [];
     try {
       const data = JSON.parse(storage?.getItem(KEY) || '[]');
-      if (Array.isArray(data)) this.sessions = data.filter(s => s && typeof s.id === 'string' && typeof s.title === 'string' && Array.isArray(s.messages)).map(s => ({ ...s, draft: typeof s.draft === 'string' ? s.draft : '', messages: s.messages.filter(m => m && ['user','assistant'].includes(m.role) && typeof m.text === 'string') }));
+      if (Array.isArray(data)) this.sessions = data.filter(s => s && typeof s.id === 'string' && typeof s.title === 'string' && Array.isArray(s.messages)).map(s => ({ ...s, draft: typeof s.draft === 'string' ? s.draft : '', messages: s.messages.filter(isChatMessage) }));
     } catch { /* storage is optional */ }
     this.activeId = null;
     this.listeners = new Set();
@@ -34,7 +40,7 @@ export class ConversationStore {
       session = { id: remote.id, draft: '', agentId, messages: [] };
       this.sessions.push(session);
     }
-    Object.assign(session, { backendId: remote.id, title: remote.title || '新对话', updatedAt: remote.updatedAt, messages: remote.messages.filter(m => m && ['user', 'assistant'].includes(m.role) && typeof m.text === 'string').map(m => ({ ...m, agentId: session.agentId || agentId })) });
+    Object.assign(session, { backendId: remote.id, title: remote.title || '新对话', updatedAt: remote.updatedAt, messages: remote.messages.filter(isChatMessage).map(m => ({ ...m, agentId: session.agentId || agentId })) });
     this.save(); return session;
   }
   append(text, agent, reply) {

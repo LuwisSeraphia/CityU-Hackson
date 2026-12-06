@@ -54,3 +54,15 @@ test('missing sessions and unavailable storage do not discard in-memory conversa
   assert.equal(store.active.messages.length, 2);
   assert.equal(store.storageFailed, true);
 });
+
+test('pending memory receipts stay out of synced and cached chat history', () => {
+  const storage = memory();
+  const text = '原始记录已收到，正在整理记忆。';
+  const messages = [{ role: 'user', text }, { role: 'assistant', text: '正常回答' },
+    { role: 'assistant', text, receipt: { kind: 'pending' } }];
+  const session = { id: 'chat', title: '对话', messages };
+  storage.setItem('office-conversations-v1', JSON.stringify([session]));
+  const store = new ConversationStore(storage);
+  assert.deepEqual(store.sessions[0].messages, messages.slice(0, 2));
+  assert.deepEqual(store.upsertRemote(session).messages.map(m => m.text), [text, '正常回答']);
+});
