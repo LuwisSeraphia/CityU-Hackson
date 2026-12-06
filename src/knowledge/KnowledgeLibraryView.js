@@ -76,20 +76,24 @@ export function libraryHome(query, agents) {
     <div class="knowledge-results" aria-live="polite"></div>
     </div>
     <div data-desk-chat-host></div>
-    <section class="mini-reading-tools" aria-label="阅读桌宠">
-      <div class="mini-reading-target" id="reading-pet-actions" aria-label="看山设置" hidden>
-        <label>看山大小 <select data-pet-size><option value="small">小</option><option value="normal">标准</option><option value="large">大</option></select></label>
-        <label><input type="checkbox" data-pet-visible checked>显示看山</label>
-        <button class="knowledge-secondary" data-pet-writing-assistant type="button" hidden>写作助手</button>
-        <button class="knowledge-secondary" data-pet-close-settings type="button">关闭设置</button>
+  </div>
+  <section class="mini-reading-tools" aria-label="阅读桌宠">
+    <div class="kanshan-memory-bubble" data-kanshan-bubble hidden aria-live="polite"></div>
+    <div class="kanshan-memory-tray" data-kanshan-tray hidden aria-label="看山存放的记忆地图">
+      <div class="kanshan-tray-head">
+        <strong>看山记忆口袋</strong>
+        <button type="button" class="kanshan-tray-close" data-kanshan-tray-close aria-label="收起记忆口袋">×</button>
       </div>
-      <button type="button" class="mini-reading-settings" data-pet-settings aria-label="调整看山" aria-controls="reading-pet-actions" aria-expanded="false">⚙</button>
-      <button type="button" class="mini-reading-avatar" aria-label="刘看山，打开共享对话" title="打开共享对话">
-        <span class="mini-reading-pet-fallback" aria-hidden="true">${icon('user')}</span><canvas aria-hidden="true"></canvas>
-        <span class="mini-reading-pet-name">刘看山</span>
-      </button>
-    </section>
-  </div>`;
+      <div class="kanshan-tray-list" data-kanshan-tray-list></div>
+    </div>
+    <div class="mini-reading-target" id="reading-pet-actions" aria-label="看山快捷操作" hidden></div>
+    <button type="button" class="kanshan-pocket-badge" data-kanshan-pocket-toggle hidden title="查看或拖出看山存放的记忆地图"></button>
+    <button type="button" class="mini-reading-avatar" aria-label="刘看山，打开共享对话或拖入记忆地图" title="点击打开共享对话 · 拖入阅读记忆地图可存放">
+      <span class="mini-reading-pet-fallback" aria-hidden="true">${icon('user')}</span><canvas aria-hidden="true"></canvas>
+      <span class="kanshan-absorb-fx" aria-hidden="true"></span>
+      <span class="mini-reading-pet-name" data-pet-label>刘看山</span>
+    </button>
+  </section>`;
 }
 
 export function selectLibraryFile(file) {

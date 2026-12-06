@@ -8,7 +8,7 @@ import { moduleOf } from './MiniMeWorkflowNodes.js';
 import { MiniMeWorkflowBoard } from './MiniMeWorkflowBoard.js';
 import { documentReadingBlocks } from './readingAnchors.js';
 
-const agentWorkflows = { browser: 'reuse', computer: 'alchemy', file: 'reuse' };
+const agentWorkflows = { browser: 'reuse', computer: 'reuse', file: 'reuse' };
 const miniMeAvatar = `<img src="${kanshanLogo}" alt="刘看山" class="mini-kanshan-logo"/>`;
 
 export class MiniMeView {
@@ -108,6 +108,10 @@ export class MiniMeView {
     const flow = this.flowOf(avatarId);
     this.board.setContext(flow.id, payload);
     this.onTab(flow.id);
+  }
+
+  addMemoryCard(payload) {
+    this.board.addMemoryCard(payload);
   }
 
   readingRelations(agentId, doc, blockId) {

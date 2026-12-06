@@ -518,6 +518,7 @@ export class KnowledgePanel {
     this.libraryTab = 'library';
     this.miniMe.mount(this.root.querySelector('.mini-me-page'));
     this.mountReadingPet();
+    setTimeout(() => this.preloadBlockDesk().catch(() => {}), 250);
     this.root.querySelectorAll('[data-writing-action]').forEach(button => {
       button.onclick = () => {
         this.editor = button.dataset.writingAction;
@@ -638,6 +639,7 @@ export class KnowledgePanel {
     this.root.querySelector('.mini-me-page').hidden = reading;
     this.onLibraryTabChange?.(tab);
     this.miniMe.open(tab);
+    this.renderPetMemoryPocket?.(!reading);
     window.scrollTo({ top: reading ? this.libraryScroll || 0 : 0, behavior: 'instant' });
   }
   updateReuseRoute(active) {
@@ -805,33 +807,153 @@ export class KnowledgePanel {
   mountReadingPet() {
     const bar = this.root.querySelector('.mini-reading-tools');
     const avatar = bar.querySelector('.mini-reading-avatar');
-    const settings = bar.querySelector('[data-pet-settings]');
-    const panel = bar.querySelector('.mini-reading-target');
-    const size = panel.querySelector('[data-pet-size]');
-    const visible = panel.querySelector('[data-pet-visible]');
-    const key = 'hackson.reading-pet.preferences';
+    const label = bar.querySelector('[data-pet-label]');
+    const bubble = bar.querySelector('[data-kanshan-bubble]');
+    const tray = bar.querySelector('[data-kanshan-tray]');
+    const trayList = bar.querySelector('[data-kanshan-tray-list]');
+    const trayClose = bar.querySelector('[data-kanshan-tray-close]');
+    const badge = bar.querySelector('[data-kanshan-pocket-toggle]');
+    const pocketKey = 'hackson.kanshan.memory-pocket';
+    const petAbort = new AbortController();
+    const { signal } = petAbort;
+    let bubbleTimer = 0, absorbTimer = 0;
+
+    let pocket = [];
     try {
-      const saved = JSON.parse(this.knowledge.storage?.getItem(key) || 'null');
-      if (['small', 'normal', 'large'].includes(saved?.size)) size.value = saved.size;
-      if (typeof saved?.visible === 'boolean') visible.checked = saved.visible;
-    } catch { /* Defaults remain usable without browser storage. */ }
-    const apply = () => {
-      bar.dataset.petSize = size.value;
-      avatar.hidden = !visible.checked;
+      const saved = JSON.parse(this.knowledge.storage?.getItem(pocketKey) || '[]');
+      if (Array.isArray(saved)) pocket = saved.filter(item => item?.document_id).slice(0, 6);
+    } catch { pocket = []; }
+
+    const persistPocket = () => {
+      try { this.knowledge.storage?.setItem(pocketKey, JSON.stringify(pocket)); }
+      catch { /* Storage is optional. */ }
     };
-    const save = () => {
-      apply();
-      try { this.knowledge.storage?.setItem(key, JSON.stringify({ size: size.value, visible: visible.checked })); }
-      catch { /* Keep the current reading view usable. */ }
+
+    const showBubble = text => {
+      clearTimeout(bubbleTimer);
+      bubble.textContent = text;
+      bubble.hidden = false;
+      bubbleTimer = setTimeout(() => { bubble.hidden = true; }, 2600);
     };
-    const toggle = open => {
-      panel.hidden = !open;
-      settings.setAttribute('aria-expanded', String(open));
+
+    const renderPocket = (autoOpen = false) => {
+      badge.hidden = !pocket.length;
+      if (pocket.length) {
+        if (autoOpen) tray.hidden = false;
+        badge.textContent = `记忆地图 · ${pocket.length}`;
+        badge.setAttribute('aria-expanded', String(!tray.hidden));
+      } else {
+        tray.hidden = true;
+      }
+      const inDesk = this.libraryTab === 'library';
+      trayList.replaceChildren(...pocket.map(item => {
+        const card = document.createElement('div');
+        card.className = 'kanshan-pocket-card';
+        card.draggable = true;
+        card.title = inDesk ? '拖入右侧对话，或点击直接引用' : '拖入分身白板，或点击加入素材';
+        const cells = (Array.isArray(item.cellStates) && item.cellStates.length ? item.cellStates : ['seen', 'seen', 'current', 'unread', 'unread', 'unread']).slice(0, 14);
+        const grid = document.createElement('span');
+        grid.className = 'kanshan-mini-grid';
+        grid.setAttribute('aria-hidden', 'true');
+        grid.innerHTML = cells.map(state => `<i data-state="${escapeText(state)}"></i>`).join('');
+
+        const meta = document.createElement('span');
+        meta.className = 'kanshan-pocket-meta';
+        const title = document.createElement('strong');
+        title.textContent = item.title || '未命名文章';
+        const sub = document.createElement('small');
+        sub.textContent = Number.isFinite(item.totalCount)
+          ? `已读 ${item.seenCount ?? 0}/${item.totalCount} 段${item.bookmarkCount ? ` · ${item.bookmarkCount} 书签` : ''}`
+          : '整篇记忆地图';
+        meta.append(title, sub);
+
+        const actions = document.createElement('span');
+        actions.className = 'kanshan-pocket-actions';
+        const useBtn = document.createElement('button');
+        useBtn.type = 'button';
+        useBtn.className = 'kanshan-pocket-use';
+        useBtn.textContent = inDesk ? '进对话' : '进白板';
+        useBtn.onclick = ev => {
+          ev.stopPropagation();
+          if (inDesk) {
+            const { label: _l, kind: _k, seenCount: _s, totalCount: _t, bookmarkCount: _b, cellStates: _c, ...focus } = item;
+            this.onDeskChat?.(undefined, undefined, focus);
+          } else {
+            this.miniMe.addMemoryCard(item);
+            showBubble(`已放入白板：《${(item.title || '').slice(0, 10)}》`);
+          }
+        };
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'kanshan-pocket-del';
+        delBtn.textContent = '×';
+        delBtn.setAttribute('aria-label', '移出看山口袋');
+        delBtn.onclick = ev => {
+          ev.stopPropagation();
+          pocket = pocket.filter(entry => entry.document_id !== item.document_id);
+          persistPocket();
+          renderPocket();
+        };
+        actions.append(useBtn, delBtn);
+
+        card.ondragstart = ev => {
+          if (!ev.dataTransfer) return;
+          ev.dataTransfer.effectAllowed = 'copy';
+          ev.dataTransfer.setData('application/x-hackson-memory', JSON.stringify(item));
+          ev.dataTransfer.setData('text/plain', item.quote || item.title || '阅读记忆地图');
+        };
+        card.append(grid, meta, actions);
+        return card;
+      }));
     };
-    settings.onclick = () => toggle(panel.hidden);
-    panel.querySelector('[data-pet-close-settings]').onclick = () => { toggle(false); settings.focus(); };
-    size.onchange = visible.onchange = save;
-    apply();
+
+    this.renderPetMemoryPocket = renderPocket;
+    badge.onclick = () => {
+      tray.hidden = !tray.hidden;
+      badge.setAttribute('aria-expanded', String(!tray.hidden));
+    };
+    trayClose.onclick = () => {
+      tray.hidden = true;
+      badge.setAttribute('aria-expanded', 'false');
+    };
+
+    const isMemoryDrag = event => [...(event.dataTransfer?.types || [])].includes('application/x-hackson-memory');
+    bar.addEventListener('dragover', event => {
+      if (!isMemoryDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      bar.classList.add('is-receiving');
+      if (label) label.textContent = '松手存入看山';
+    }, { signal });
+    bar.addEventListener('dragleave', event => {
+      if (!bar.contains(event.relatedTarget)) {
+        bar.classList.remove('is-receiving');
+        if (label) label.textContent = '刘看山';
+      }
+    }, { signal });
+    bar.addEventListener('drop', event => {
+      bar.classList.remove('is-receiving');
+      if (label) label.textContent = '刘看山';
+      if (!isMemoryDrag(event)) return;
+      event.preventDefault();
+      try {
+        const payload = JSON.parse(event.dataTransfer.getData('application/x-hackson-memory'));
+        if (!payload?.document_id) return;
+        pocket = [payload, ...pocket.filter(entry => entry.document_id !== payload.document_id)].slice(0, 6);
+        persistPocket();
+        clearTimeout(absorbTimer);
+        bar.classList.remove('is-storing');
+        void bar.offsetWidth;
+        bar.classList.add('is-storing');
+        absorbTimer = setTimeout(() => bar.classList.remove('is-storing'), 950);
+        tray.hidden = false;
+        renderPocket();
+        showBubble(`已收纳《${(payload.title || '文章').slice(0, 12)}》记忆地图 ✨`);
+      } catch { /* Ignore invalid drop payload. */ }
+    }, { signal });
+
+    avatar.hidden = false;
+    renderPocket();
     let model, cancelled = false;
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
@@ -841,7 +963,14 @@ export class KnowledgePanel {
       }).catch(() => { /* The fallback icon remains actionable. */ });
     });
     observer.observe(avatar);
-    this.stopReadingPet = () => { cancelled = true; observer.disconnect(); model?.dispose(); };
+    this.stopReadingPet = () => {
+      cancelled = true;
+      clearTimeout(bubbleTimer);
+      clearTimeout(absorbTimer);
+      petAbort.abort();
+      observer.disconnect();
+      model?.dispose();
+    };
   }
   bindReadingPet(doc, body, api) {
     const bar = this.root.querySelector('.mini-reading-tools');
@@ -1011,36 +1140,41 @@ export class KnowledgePanel {
       if (!draft) this.knowledge.touch(selected.id);
       const attribution = selected.author ? ' · ' + escapeText(selected.author) : '';
       const provenance = selected.workflowProvenance || this.blockDocuments.workingCopy(selected)?.original?.workflowProvenance;
-      const avatarOptions = this.miniMe.avatars().map(item =>
-        `<option value="${escapeText(item.id)}">${escapeText(item.name)}</option>`).join('');
       target.innerHTML = `<article class="zhihu-reader">
-        <div class="article-document-bar">${this.sourceLink(selected.sourceUrl)}${selected.kind === 'zhihu' && (selected.sourceExcerpt || !selected.text) ? '<button type="button" data-reader-fulltext>获取正文</button>' : ''}${draft ? '<button type="button" class="knowledge-primary" data-reader-publish>存入知识库</button>' : ''}<div class="writing-mode-controls" role="group" aria-label="正文模式"><button type="button" data-writing-mode="reading" aria-pressed="true">阅读</button><button type="button" data-writing-mode="editing" aria-pressed="false">编辑</button></div>
-        <div class="desk-workflow-send" role="group" aria-label="发送到分身">
-          <select data-send-avatar aria-label="目标分身">${avatarOptions}</select>
-          <select data-send-scope aria-label="发送范围"><option value="full">整篇文章</option><option value="selection">选中段落</option><option value="highlights">阅读重点</option></select>
-          <button type="button" class="knowledge-secondary" data-send-to-avatar>发送到分身</button>
+        <div class="article-document-bar">
+          <div class="doc-bar-group">
+            <div class="writing-mode-controls" role="group" aria-label="正文模式"><button type="button" data-writing-mode="reading" aria-pressed="true">阅读</button><button type="button" data-writing-mode="editing" aria-pressed="false">编辑</button></div>
+            ${draft ? '<button type="button" class="knowledge-primary" data-reader-publish>存入知识库</button>' : ''}
+            <button type="button" data-block-annotate hidden>高亮或批注</button>
+          </div>
+          <div class="doc-bar-group doc-bar-end">
+            <span class="hackson-bn-status" data-block-save role="status">已保存</span>
+            <button type="button" data-block-export>导出 Markdown</button>
+            <details class="doc-bar-more">
+              <summary>更多 ▾</summary>
+              <div class="doc-bar-menu">
+                ${this.sourceLink(selected.sourceUrl)}
+                ${selected.kind === 'zhihu' && (selected.sourceExcerpt || !selected.text) ? '<button type="button" data-reader-fulltext>获取正文</button>' : ''}
+                ${selected.fileHash ? '<button type="button" data-original-file>查看原件</button>' : ''}
+                <button type="button" data-block-backup>备份 JSON</button>
+                <button type="button" data-reader-edit>资料信息</button>
+                <button type="button" data-reader-remove aria-expanded="false" aria-controls="reader-remove-confirm">移除</button>
+              </div>
+            </details>
+          </div>
         </div>
-        <button type="button" data-block-annotate hidden>高亮或批注</button>
-        <span class="hackson-bn-status" data-block-save role="status">正在加载正文…</span>
-        <button type="button" data-block-export>导出 Markdown</button><button type="button" data-block-backup>备份 JSON</button>
-        ${selected.fileHash ? '<button type="button" data-original-file>查看原件</button>' : ''}
-        <button type="button" data-reader-edit>资料信息</button><button type="button" data-reader-remove aria-expanded="false" aria-controls="reader-remove-confirm">移除</button></div><div class="reader-remove-confirm" id="reader-remove-confirm" hidden><p>${draft ? '确定移除写作台草稿？' : '确定移除这份资料？'}</p><button type="button" class="knowledge-danger" data-remove>确认移除</button><button type="button" class="knowledge-secondary" data-reader-cancel>取消</button></div>
+        <div class="reader-remove-confirm" id="reader-remove-confirm" hidden><p>${draft ? '确定移除写作台草稿？' : '确定移除这份资料？'}</p><button type="button" class="knowledge-danger" data-remove>确认移除</button><button type="button" class="knowledge-secondary" data-reader-cancel>取消</button></div>
         <div class="article-document-content"><h1 tabindex="-1">${escapeText(selected.title)}</h1>
         <div class="zhihu-reader-meta">${escapeText(libraryDocumentType(selected))}${attribution} · ${selected.text.length} 字符${draft ? ' · 写作台草稿' : ''}</div>
         ${provenance ? `<p class="zhihu-reader-meta">${escapeText(formatProvenance(provenance))}</p>` : ''}
         ${selected.sourceExcerpt ? '<p class="zhihu-reader-meta">知乎开放平台摘要 · 完整内容请打开原文</p>' : ''}
         <div data-desk-pending-delivery hidden></div>
-        <div class="zhihu-article-body hackson-block-desk"><p>正在加载正文…</p></div>
+        <div class="zhihu-article-body hackson-block-desk"></div>
         <div data-reader-fulltext-tools hidden></div></div>
       </article>`;
       const body = target.querySelector('.zhihu-article-body');
-      const sendBtn = target.querySelector('[data-send-to-avatar]');
-      sendBtn.onmousedown = event => event.preventDefault();
-      sendBtn.onclick = () => this.sendCurrentToAvatar(
-        selected,
-        target.querySelector('[data-send-avatar]').value,
-        target.querySelector('[data-send-scope]').value,
-      );
+      const projected = this.blockDocuments.project(selected);
+      renderDocumentReading(body, projected, documentReadingBlocks(projected));
       this.bindReadingPet(selected, body);
       this.mountBlockDesk(selected, body, target.querySelector('.article-document-bar'));
       this.renderPendingDelivery();
@@ -1114,6 +1248,10 @@ export class KnowledgePanel {
       } catch (error) { form.querySelector('[role=status]').textContent = localizedErrorMessage(error, '保存失败。'); }
     };
   }
+  preloadBlockDesk() {
+    if (!this.blockDeskModulePromise) this.blockDeskModulePromise = import('./BlockWritingDesk.js');
+    return this.blockDeskModulePromise;
+  }
   mountBlockDesk(doc, body, bar) {
     const control = new AbortController();
     const notes = this.root.querySelector('[data-block-notes]');
@@ -1122,10 +1260,10 @@ export class KnowledgePanel {
       this.blockDesk?.dispose();
       this.blockDesk = null;
     };
-    import('./BlockWritingDesk.js').then(({ mountBlockWritingDesk }) => {
+    this.preloadBlockDesk().then(({ mountBlockWritingDesk }) => {
       if (control.signal.aborted) return;
       this.blockDesk = mountBlockWritingDesk(body, {
-        doc, documents: this.blockDocuments, readingMemory: this.readingMemory, bar, notes,
+        doc, documents: this.blockDocuments, readingMemory: this.readingMemory, knowledge: this.knowledge, bar, notes,
         notify: this.notify, onReading: (api, initial, editing) => this.bindBlockReading(doc, body, api, initial, editing),
       });
       if (this.pendingBlockJump?.doc.id === doc.id) {
