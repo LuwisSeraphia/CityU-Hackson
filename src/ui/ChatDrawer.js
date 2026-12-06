@@ -222,7 +222,7 @@ export class ChatDrawer {
     this.openActive();
   }
   openActive() {
-    this.setHistoryOpen(this.historyOpen ?? !this.narrowHistory.matches);
+    if (!this.root.open) this.setHistoryOpen(false);
     this.store.select(null); document.body.classList.add('conversation-mode');
     if (!this.root.open) this.root.show(); this.root.classList.add('is-open');
     const session = this.conversations.active;
