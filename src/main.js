@@ -48,7 +48,7 @@ function retrieveKnowledge(id, query) {
 const readingMemory = new ReadingMemoryStore();
 const knowledgePanel = new KnowledgePanel(knowledge, store.getSnapshot().agents, retrieveKnowledge, notify, readingMemory);
 const workspacePanel = new WorkspacePanel(store, () => loop);
-const chatDrawer = new ChatDrawer(store, notify, { knowledgeSearch: query => knowledge.search(query) });
+const chatDrawer = new ChatDrawer(store, notify, { knowledgeSearch: query => knowledge.search(query), graphRecall: (text, id) => knowledge.graphContext(text, id) });
 function navigate(page, readingId) {
   const graph = page === 'planet';
   if (graph || page === 'knowledge' || page === 'desk' || page === 'mini-me' || page === 'reuse') {

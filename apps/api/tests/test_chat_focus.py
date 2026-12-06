@@ -36,3 +36,18 @@ def test_explicit_focus_is_scoped_and_citable(tmp_path, monkeypatch):
         assert client.post('/api/v1/agent/runs',json={**body,'request_id':'off','recall_reading':False}).status_code == 422
         focus['passages'][0]['text'] = '伪造的材料'
         assert client.post('/api/v1/agent/runs',json={**body,'request_id':'wrong'}).status_code == 409
+
+
+def test_graph_context_reaches_demo_only_with_reading_enabled(tmp_path):
+    relation = '《读博》归在「教育」。你为它连过这些节点：《追手记》。'
+    with TestClient(create_local_demo(tmp_path / 'graph.sqlite', 'test'),
+                    headers={'Authorization': 'Bearer test'}) as client:
+        for enabled in (True, False):
+            cid = client.post('/api/v1/conversations', json={}).json()['id']
+            body = {'conversation_id': cid, 'request_id': cid, 'text': '聊聊博士生失败',
+                    'graph_context': relation, 'recall_reading': enabled}
+            run = client.post('/api/v1/agent/runs', json=body)
+            assert run.status_code == 202
+            assert 'SUCCEEDED' in client.get('/api/v1/agent/runs/' + run.json()['run_id'] + '/events').text
+            messages = client.get('/api/v1/conversations/' + cid).json()['messages']
+            assert any(relation in m['text'] for m in messages if m['role'] == 'assistant') == enabled

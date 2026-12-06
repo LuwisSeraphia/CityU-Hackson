@@ -425,3 +425,27 @@ test('dome projects the viewing direction to center, culls the back and rotates 
   assert.equal(rotated.x, 0);
   assert.ok(Math.abs(graph.project(p, rotated).x) < .0001);
 });
+
+test('reading associations use saved undirected edges, resolve short mentions and reflect removals', () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, val) => data.set(key, val) };
+  const store = new KnowledgeStore(storage);
+  const article = store.add('博士生读博士失败的根本原因有哪些？', '原文', '教育');
+  const book = store.add('追手记', '原文', '文学');
+  store.addCategory('生活');
+  const a = 'document:' + article.id, b = 'document:' + book.id;
+  store.setGraphRelation(b, a, true);
+  store.setGraphRelation(b, 'category:生活', true);
+  let answer = new KnowledgeStore(storage).graphContext('之前说的博士生失败');
+  assert.match(answer, /归在「教育」/);
+  assert.match(answer, /连过这些节点：《追手记》/);
+  assert.match(answer, /顺着《追手记》，还能找到分区「生活」/);
+  store.setGraphRelation(a, 'category:生活', true);
+  store.setGraphRelation(b, a, false);
+  answer = store.graphContext('博士生失败');
+  assert.match(answer, /连过这些节点：分区「生活」/);
+  assert.doesNotMatch(answer.split('顺着')[0], /追手记/);
+  store.remove(book.id);
+  assert.doesNotMatch(store.graphContext('博士生失败'), /追手记/);
+  assert.equal(store.graphContext('今天下雨吗'), '');
+});

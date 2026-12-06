@@ -29,6 +29,10 @@ class LocalDemoProvider:
         await asyncio.sleep(0.8)
         user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         prefix = "【本地联调模式 · 非云端 AI 回答】\n\n"
+        graph = next((m["content"].removeprefix("本轮星球连线数据\n") for m in messages[:-1]
+                      if m["role"] == "user" and m["content"].startswith("本轮星球连线数据\n")), "")
+        if graph:
+            prefix += graph + "\n\n"
         if messages[-1]["role"] == "tool":
             items = json.loads(messages[-1]["content"]).get("items", [])
             text = "\n\n".join(
@@ -68,6 +72,8 @@ class LocalDemoProvider:
                     }
                 ],
             }
+        if graph:
+            return {"role": "assistant", "content": prefix.rstrip()}
         if any(word in user for word in ("流程", "步骤", "规划", "复盘")):
             template = "流程规划模板（固定规则）：\n1. 明确目标、截止时间和需要交付的结果。\n2. 拆分准备、执行、复核三个阶段，为每个阶段指定负责人。\n3. 检查结果、记录问题，并确认下一步行动。"
         elif any(word in user for word in ("归档", "文件", "目录")):

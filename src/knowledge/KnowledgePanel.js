@@ -36,7 +36,7 @@ export class KnowledgePanel {
     Object.assign(this, { knowledge, agents, onRetrieve, notify, readingMemory, view: 'library' });
     this.closedReaderTabs = new Set();
     this.writingDrafts = new WritingDrafts(knowledge.storage);
-    this.planet = new ZhihuPlanetView();
+    this.planet = new ZhihuPlanetView(knowledge);
     this.readingHighlights = readingMemory && new ReadingHighlights(readingMemory);
     this.shelfFilters = { query: '', category: '' };
     this.miniMe = new MiniMeView({
@@ -116,7 +116,8 @@ export class KnowledgePanel {
     this.root.dataset.atlasMode = this.view;
     if (this.view === 'graph') {
       this.root.classList.remove('has-detail', 'is-library-reading');
-      this.planet.mount(this.root, { onClose: () => this.close(), onImport: item => this.importPlanetArticle(item) });
+      this.planet.mount(this.root, { onClose: () => this.close(), onImport: item => this.importPlanetArticle(item),
+        openSaved: id => this.open('zhihu', id), filterTag: tag => { this.shelfFilters = { category: '', query: tag }; this.open(); } });
       return;
     }
     const searchLabel = '搜索知识书墙';
@@ -332,6 +333,13 @@ export class KnowledgePanel {
       };
     } else if (doc) {
       target.innerHTML = `${close}<small class="detail-category" style="color:${this.color(doc.category)}">${escapeText(doc.category)} / ${doc.kind === 'zhihu' ? '知乎收藏' : '笔记'}</small><h2>${escapeText(doc.title)}</h2><div class="detail-tags">${doc.tags.map(t => `<span># ${escapeText(t)}</span>`).join('')}</div><small class="detail-muted">${doc.isExample ? '示例 · ' : ''}${doc.text.length} 字符 · 已保存在本地</small><div class="knowledge-reading">${escapeText(doc.text || '请打开原文阅读。')}</div>${this.sourceLink(doc.sourceUrl)}${this.view === 'graph' ? '' : '<div class="detail-actions"><button data-edit class="knowledge-secondary">编辑知识</button><button data-remove class="knowledge-danger">移除资料</button></div><div class="delete-confirm" hidden><p>永久移除这份资料？</p><button data-confirm-remove class="knowledge-danger">移除</button><button data-cancel-remove>保留</button></div>'}`;
+      const linked = this.knowledge.relationIndex().get('document:' + doc.id)?.links || [];
+      if (linked.length) {
+        const related = document.createElement('p');
+        related.className = 'detail-muted';
+        related.textContent = '星球连线 · ' + linked.map(node => node.type + '「' + node.label + '」').join('、');
+        target.querySelector('.detail-tags').after(related);
+      }
       if (reading) {
         const titlePage = document.createElement('section');
         titlePage.className = 'atlas-title-leaf';

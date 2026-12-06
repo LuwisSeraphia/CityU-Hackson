@@ -1,4 +1,4 @@
-import { graphPair } from './knowledgeGraphData.js';
+import { graphPair, graphTagKey } from './knowledgeGraphData.js';
 import { MORE_EXAMPLE_KNOWLEDGE, STARTER_KNOWLEDGE } from './exampleKnowledge.js';
 const KEY = 'office-knowledge-v1';
 const EXAMPLE_KEY = 'office-knowledge-examples-v2';
@@ -118,6 +118,62 @@ export class KnowledgeStore {
     this.persisted = persisted;
     const stats = this.getCategoryStats(); this.listeners.forEach(listener => listener(stats));
     return persisted;
+  }
+  // Resolve saved edges against live titles and categories, including off-page nodes.
+  relationIndex() {
+    const nodes = new Map();
+    const put = (id, type, label, category) => nodes.set(id, { id, type, label, category, links: [] });
+    for (const category of this.categories) put('category:' + category, '分区', category);
+    for (const doc of this.documents) {
+      put('document:' + doc.id, '资料', doc.title, doc.category);
+      for (const tag of doc.tags) put('tag:' + graphTagKey(tag), '标签', tag);
+    }
+    for (const [pair, linked] of this.graphOverrides) {
+      if (!linked) continue;
+      const [a, b] = JSON.parse(pair).map(id => nodes.get(id));
+      if (a && b) { a.links.push(b); b.links.push(a); }
+    }
+    return nodes;
+  }
+  graphContext(question, documentId) {
+    const nodes = this.relationIndex();
+    const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const query = normalize(question);
+    const titleTerms = text => tokens(text.replace(/为什么|有哪些|是什么|关于|这篇|文章|帮我|之前/g, ' ')).filter(term => term.length > 1);
+    const terms = new Set(titleTerms(question));
+    const matches = [];
+    for (const node of nodes.values()) {
+      const label = normalize(node.label);
+      if (!label) continue;
+      let score = 0;
+      if (documentId && node.id === 'document:' + documentId) score = 10000;
+      else if (label.length >= 2 && query.includes(label)) score = 100 + label.length;
+      else if (node.type === '资料') {
+        const words = titleTerms(node.label);
+        const common = words.filter(term => terms.has(term));
+        if (common.length >= 3 && common.length / words.length >= .2) score = common.length / Math.sqrt(words.length * terms.size);
+      }
+      if (score) matches.push({ node, score });
+    }
+    matches.sort((a, b) => b.score - a.score);
+    const best = matches[0];
+    if (!best || (best.score < 100 && matches[1]?.score >= best.score * .9)) return '';
+    const node = best.node;
+    const name = item => item.type === '资料' ? '《' + item.label + '》' : item.type + '「' + item.label + '」';
+    const lines = [name(node) + (node.category ? '归在「' + node.category + '」。' : '。')];
+    const direct = node.links.slice(0, 8);
+    if (direct.length) lines.push('你为它连过这些节点：' + direct.map(name).join('、') + '。');
+    const seen = new Set([node.id, ...node.links.map(item => item.id)]);
+    let remaining = 3;
+    for (const via of direct) {
+      const next = via.links.filter(item => !seen.has(item.id)).slice(0, remaining);
+      if (next.length) lines.push('顺着' + name(via) + '，还能找到' + next.map(name).join('、') + '。');
+      for (const item of next) seen.add(item.id);
+      remaining -= next.length;
+      if (!remaining) break;
+    }
+    if (direct.length) lines.push('如果现在还没想清楚，也可以先只看一处。想沿着这条线回看时，可以先从' + name(direct[0]) + '开始，看看当时是什么让你把它们放在一起。');
+    return lines.join('\n');
   }
   setGraphRelation(a, b, linked) {
     if (a === b) throw new Error('请选择另一个节点');

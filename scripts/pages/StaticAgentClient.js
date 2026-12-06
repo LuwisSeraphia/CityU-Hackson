@@ -50,7 +50,7 @@ export class AgentClient {
         fileIds.push(sourceId);
       }
     }
-    this.data.runs[id] = { id, requestId: body.request_id, conversationId: conversation.id, text: body.text, fileIds, status: 'RUNNING', stage: 'received' };
+    this.data.runs[id] = { id, requestId: body.request_id, conversationId: conversation.id, text: body.text, fileIds, graphContext: body.recall_reading ? body.graph_context : '', status: 'RUNNING', stage: 'received' };
     this.save(); return { run_id: id };
   }
   async cancel(id) { return this.finish(id, 'CANCELLED'); }
@@ -61,7 +61,7 @@ export class AgentClient {
     const conversation = this.data.conversations[run.conversationId];
     const context = run.fileIds.map(id => this.data.files[id]?.text || '').filter(Boolean).join('\n\n');
     conversation.messages.push({ id: crypto.randomUUID(), role: 'assistant', createdAt: Date.now(),
-      text: status === 'CANCELLED' ? '已停止本次演示任务。' : `【静态演示 · 非 AI 回答】\n已记录任务：${run.text}\n\n${context ? '以下是知识书墙命中的原文节选，未进行模型推理：\n' + context : '伙伴已完成任务流程演示。此页面没有连接模型，不会实际浏览网页、生成内容或操作文件。'}\n\n对话保存在当前浏览器中。`,
+      text: status === 'CANCELLED' ? '已停止本次演示任务。' : `【静态演示 · 非 AI 回答】\n已记录任务：${run.text}${run.graphContext ? '\n\n' + run.graphContext : ''}\n\n${context ? '以下是知识书墙命中的原文节选，未进行模型推理：\n' + context : '伙伴已完成任务流程演示。此页面没有连接模型，不会实际浏览网页、生成内容或操作文件。'}\n\n对话保存在当前浏览器中。`,
       citations: status === 'CANCELLED' ? [] : run.fileIds,
       ...(status === 'CANCELLED' ? { answer: { retryText: run.text } } : {}),
     });

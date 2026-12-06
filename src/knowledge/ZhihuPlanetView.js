@@ -9,7 +9,8 @@ const searchId = entry => 'history-' + entry.slot;
 const itemId = (group, index) => group.id + '-' + index;
 
 export class ZhihuPlanetView {
-  constructor() {
+  constructor(knowledge) {
+    this.knowledge = knowledge;
     this.query = '';
     this.history = loadSearchCenters();
     this.itemGroups = new Map();
@@ -18,7 +19,9 @@ export class ZhihuPlanetView {
     this.view = 'orbit';
   }
 
-  mount(root, { onClose, onImport }) {
+  mount(root, { onClose, onImport, openSaved, filterTag }) {
+    this.openSaved = openSaved;
+    this.filterTag = filterTag;
     this.onImport = onImport;
     this.root = root;
     root.innerHTML = `
@@ -29,6 +32,7 @@ export class ZhihuPlanetView {
           <div class="zhihu-planet-views" role="group" aria-label="切换知识星球视图">
             <button type="button" data-planet-view="orbit" aria-pressed="false" aria-controls="zhihu-planet-graph">环绕视图</button>
             <button type="button" data-planet-view="dome" aria-pressed="false" aria-controls="zhihu-planet-graph">星空视图</button>
+            <button type="button" data-planet-view="connections" aria-pressed="false" aria-controls="library-graph">书墙连线</button>
             <button type="button" data-planet-view="world" aria-pressed="false" aria-controls="world-news-layout">世界地图</button>
           </div>
           <button type="button" data-planet-list aria-expanded="false" aria-controls="zhihu-planet-feed">
@@ -48,6 +52,7 @@ export class ZhihuPlanetView {
         <ol data-planet-items></ol>
       </section>
       </div>
+      <div class="zhihu-planet-layout" data-library-layout hidden><div class="zhihu-planet-graph" id="library-graph"></div></div>
       <div class="zhihu-planet-layout" id="world-news-layout" data-news-layout hidden></div>
       </div>`;
     root.querySelector('[data-close]').onclick = onClose;
@@ -78,10 +83,20 @@ export class ZhihuPlanetView {
   }
 
   showView(view) {
+    this.libraryGraph?.dispose();
+    this.libraryGraph = null;
     this.view = view;
+    const connections = view === 'connections';
+    this.root.querySelector('[data-library-layout]').hidden = !connections;
+    this.root.querySelector('[data-planet-list]').hidden = connections;
     const world = view === 'world';
     this.root.querySelector('[data-news-layout]').hidden = !world;
-    this.root.querySelector('[data-zhihu-layout]').hidden = world;
+    this.root.querySelector('[data-zhihu-layout]').hidden = world || connections;
+    if (connections) {
+      this.showConnections();
+      this.updateViewControls();
+      return;
+    }
     const layout = this.activeLayout();
     const previousFeed = layout.querySelector('.zhihu-planet-feed');
     if (world) {
@@ -95,9 +110,27 @@ export class ZhihuPlanetView {
     this.setFeedOpen(!this.isNarrow() && !previousFeed?.hidden);
   }
 
+  showConnections(page = 0, selected) {
+    this.libraryGraph?.dispose();
+    const target = this.root.querySelector('#library-graph');
+    const store = this.knowledge;
+    if (!store.documents.length) {
+      target.textContent = '先保存一篇文章到书墙，再连接你想一起回看的资料。';
+      return;
+    }
+    this.libraryGraph = new KnowledgeGraphView(target, store.documents, page, {
+      localOnly: true, categories: new Map(store.categories.map(name => [name, name])),
+      overrides: store.graphOverrides,
+      setRelation: (a, b, linked) => store.setGraphRelation(a, b, linked),
+      openDocument: this.openSaved, filterTag: this.filterTag,
+      turnPage: (next, id) => this.showConnections(next, id),
+    });
+    if (selected) this.libraryGraph.select(selected);
+  }
+
   updateViewControls() {
     const world = this.view === 'world';
-    this.root.querySelector('[data-planet-source]').textContent = world ? 'BBC News · 热点新闻' : '知乎开放平台';
+    this.root.querySelector('[data-planet-source]').textContent = world ? 'BBC News · 热点新闻' : this.view === 'connections' ? '选择节点，编辑关联' : '知乎开放平台';
     this.root.querySelector('[data-planet-map-label]').textContent = world ? '地图' : '星图';
     this.root.querySelector('.zhihu-planet-workspace').dataset.planetDome = String(!world && this.dome);
     this.root.querySelectorAll('[data-planet-view]').forEach(button => {
@@ -277,6 +310,8 @@ export class ZhihuPlanetView {
   }
 
   dispose() {
+    this.libraryGraph?.dispose();
+    this.libraryGraph = null;
     this.hotRequest?.controller.abort();
     this.searchRequest?.controller.abort();
     this.hotRequest = this.searchRequest = null;

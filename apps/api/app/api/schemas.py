@@ -27,6 +27,7 @@ class ReadingFocus(Strict):
 
 
 class ChatInput(Strict):
+    graph_context: str = Field(default="", max_length=4000)
     reading_focus: ReadingFocus | None = None
     world_id: str | None = Field(default=None, min_length=1, max_length=64)
     response_options: ResponseOptions | None = None

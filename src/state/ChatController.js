@@ -23,7 +23,7 @@ export class ChatController {
     try { this.conversations.upsertRemote(await this.client.conversation(session.backendId), session.agentId, session.id); }
     catch (error) { this.error = error.message; this.emit(); }
   }
-  async send(text, { context = '', recallReading = true, focus, retryMessageId } = {}) {
+  async send(text, { context = '', graphContext = '', recallReading = true, focus, retryMessageId } = {}) {
     const session = this.conversations.active;
     text = text.trim();
     if (!session || !text || this.busy) return;
@@ -41,7 +41,7 @@ export class ChatController {
           session.pendingRequest.focusKey !== (focus && JSON.stringify(focus)) ||
           (session.pendingRequest.recallReading !== undefined && session.pendingRequest.recallReading !== recallReading)) {
         const readingFocus = focus && recallReading ? await this.prepareFocus(focus, text) : undefined;
-        session.pendingRequest = { focusKey: focus && JSON.stringify(focus), readingFocus, id: crypto.randomUUID(), text, context, recallReading, retry: retryMessageId, fileIds: [] };
+        session.pendingRequest = { focusKey: focus && JSON.stringify(focus), readingFocus, graphContext, id: crypto.randomUUID(), text, context, recallReading, retry: retryMessageId, fileIds: [] };
         this.conversations.save();
       }
       const request = session.pendingRequest;
@@ -49,7 +49,7 @@ export class ChatController {
         const file = await this.client.uploadContext(session.backendId, request.context);
         request.fileIds = [file.id]; this.conversations.save();
       }
-      const result = await this.client.start({ conversation_id: session.backendId, text: request.text, request_id: request.id, file_ids: request.fileIds, ...(request.readingFocus && { reading_focus: request.readingFocus }), ...(request.recallReading ? { recall_reading: true } : { memory_policy_override: 'skip' }), ...(request.retry ? { retry_message_id: request.retry } : {}) });
+      const result = await this.client.start({ conversation_id: session.backendId, text: request.text, request_id: request.id, file_ids: request.fileIds, ...(request.recallReading && request.graphContext && { graph_context: request.graphContext }), ...(request.readingFocus && { reading_focus: request.readingFocus }), ...(request.recallReading ? { recall_reading: true } : { memory_policy_override: 'skip' }), ...(request.retry ? { retry_message_id: request.retry } : {}) });
       if (typeof result.run_id !== 'string') throw new ApiError('INVALID_RESPONSE', '后端没有返回运行编号，请重试确认。');
       session.pendingRunId = result.run_id; delete session.readingFocus; delete session.draftSuggestion; session.draft = ''; this.conversations.save();
       this.onTask({ agentId: session.agentId, text, status: 'RUNNING', runId: result.run_id });
