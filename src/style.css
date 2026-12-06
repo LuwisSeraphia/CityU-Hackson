@@ -1350,7 +1350,8 @@ h1,h2,h3,p {
 .portrait-ear.left { left:1px; }.portrait-ear.right { right:1px; }
 .portrait-eye { position:absolute; top:13px; width:4px; height:5px; background:#16191e; border-radius:50%; }.portrait-eye.left { left:6px; }.portrait-eye.right { right:6px; }
 .portrait-nose { position:absolute; width:15px; height:13px; border-radius:50%; background:#16191e; left:10px; top:18px; }
-.user-portrait { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:#dde4ec; color:#6a7d97; flex-shrink:0; font-size:12px; }
+.user-portrait { width:32px; height:32px; display:grid; place-items:center; border-radius:50%; background:#29444e; color:#e9dcc7; flex-shrink:0; }
+.user-portrait .icon { width:18px; height:18px; }
 @media(min-width:1700px){.conversation-mode .app-shell{grid-template-columns:275px minmax(0,1fr)}}
 @media(max-width:1200px){.conversation-mode .app-shell{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:1000px){.conversation-mode .app-shell{grid-template-columns:82px minmax(0,1fr)}.history-conversation{padding:10px 2px;font-size:10px}}

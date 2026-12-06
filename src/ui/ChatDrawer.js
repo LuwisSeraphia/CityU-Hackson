@@ -1,4 +1,5 @@
 import './chatStudio.css';
+import { icon } from './icons.js';
 import { escapeText } from './WorkspacePanel.js';
 import { ConversationStore } from '../state/ConversationStore.js';
 import { ChatController } from '../state/ChatController.js';
@@ -212,8 +213,7 @@ export class ChatDrawer {
     this.root.querySelector('[data-history]').setAttribute('aria-expanded', String(open));
   }
   openConsole() {
-    const { active, history } = this.conversations;
-    this.open(active?.id || history[0]?.id);
+    this.open(this.conversations.activeId);
   }
   open(id) {
     if (id) { if (!this.conversations.select(id)) return; if (this.narrowHistory.matches) this.setHistoryOpen(false); }
@@ -309,7 +309,7 @@ export class ChatDrawer {
     log.innerHTML = session?.messages.length ? session.messages.map((m, index) => {
       const agent = agents.find(a => a.id === m.agentId) || agents[0];
       const citations = Array.isArray(m.citations) ? m.citations.filter(id => typeof id === 'string') : [];
-      return `<article class="conversation-message ${m.role}">${m.role === 'assistant' ? this.avatar(agent) : '<span class="user-portrait" aria-label="用户头像">我</span>'}<div class="chat-bubble ${m.role}"><small>${m.role === 'assistant' ? agent.name : '你'}</small><p>${escapeText(m.text)}</p>${citations.map(id => `<button class="chat-citation" data-citation="${escapeText(id)}">查看来源 ${citations.indexOf(id) + 1}</button>`).join('')}${m.answer?.retryText && m.id ? `<button data-retry="${index}">重试回答</button>` : ''}${Array.isArray(m.answer?.warnings) ? m.answer.warnings.map(w => `<small class="chat-warning">${escapeText(w)}</small>`).join('') : ''}</div></article>`;
+      return `<article class="conversation-message ${m.role}">${m.role === 'assistant' ? this.avatar(agent) : `<span class="user-portrait" aria-hidden="true">${icon('user')}</span>`}<div class="chat-bubble ${m.role}"><small>${m.role === 'assistant' ? agent.name : '你'}</small><p>${escapeText(m.text)}</p>${citations.map(id => `<button class="chat-citation" data-citation="${escapeText(id)}">查看来源 ${citations.indexOf(id) + 1}</button>`).join('')}${m.answer?.retryText && m.id ? `<button data-retry="${index}">重试回答</button>` : ''}${Array.isArray(m.answer?.warnings) ? m.answer.warnings.map(w => `<small class="chat-warning">${escapeText(w)}</small>`).join('') : ''}</div></article>`;
     }).join('') : '';
     log.querySelectorAll('[data-citation]').forEach(b => b.onclick = () => this.showSource(b.dataset.citation));
     log.querySelectorAll('[data-retry]').forEach(b => { b.disabled = controller.busy; b.onclick = () => { const m = session.messages[Number(b.dataset.retry)]; this.controller.send(m.answer.retryText, { retryMessageId: m.id }); }; });
