@@ -701,11 +701,13 @@ h1,h2,h3,p {
 
 .agent-panel {
   position:absolute;
-  z-index:4;
-  bottom:49px;
-  left:50%;
-  transform:translateX(-50%);
-  width:min(340px,calc(100% - 20px));
+  z-index:6;
+  top:16px;
+  right:16px;
+  bottom:16px;
+  left:auto;
+  transform:none;
+  width:min(310px,calc(100% - 32px));
   padding:19px;
   background:#fbfcfeef;
   border:1px solid #fff;
@@ -1866,10 +1868,10 @@ h1,h2,h3,p {
   min-height: 32px; padding: 3px 6px; border-radius: 6px; color: var(--ink); background: var(--accent-soft);
 }
 .memory-map-actions button:disabled, .memory-map-bookmarks button:disabled { opacity: .5; }
-.memory-map-bookmarks { display: grid; gap: 4px; max-height: min(21vh, 156px); overflow: auto; list-style: none; margin: 8px 0 0; padding: 0; }
+.memory-map-bookmarks { display: grid; gap: 4px; max-height: none; overflow: visible; list-style: none; margin: 8px 0 0; padding: 0; }
 .memory-map-bookmarks:empty { display: none; }
 .memory-map-bookmarks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
-.memory-map-bookmarks li button:first-child { text-align: start; overflow-wrap: anywhere; }
+.memory-map-bookmarks li button:first-child { text-align: start; overflow-wrap: anywhere; font-size: 11px; line-height: 1.38; padding: 4px 6px; }
 .zhihu-web-window .desk-chat[open] {
   inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
   width: min(392px, calc(100vw - 32px));
@@ -1893,7 +1895,7 @@ h1,h2,h3,p {
 .desk-chat .studio-mascot { width: 54px; height: 54px; }
 .desk-chat .chat-conversation-view { padding: 0 2px; }
 .desk-chat .studio-compose form { padding: 9px 10px; }
-.desk-chat .studio-compose textarea { font-size: 16px; }
+.desk-chat .studio-compose textarea { font-size: 13px; line-height: 1.5; }
 .desk-chat .chat-drawer-messages { padding-block: 6px; }
 .desk-chat .conversation-message { gap: 7px; }
 .desk-chat .chat-bubble { overflow-wrap: anywhere; }

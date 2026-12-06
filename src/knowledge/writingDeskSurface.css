@@ -43,25 +43,25 @@ body:has(.writing-desk-theme:not([hidden])) {
 .writing-desk-theme .article-document-bar { background: var(--surface); color: var(--ink); }
 .writing-desk-theme .article-document-content { padding-block-start: clamp(18px, 3vw, 36px); }
 .writing-desk-theme .article-reading-split:has(.reading-memory-map:not([hidden])) {
-  gap: 0; align-items: start; grid-template-columns: minmax(174px, 220px) minmax(0,1fr);
+  gap: 0; align-items: start; grid-template-columns: minmax(136px, 168px) minmax(0,1fr);
   border-radius: 0 0 11px 11px;
   min-height: min(70dvh, 650px);
 }
 .writing-desk-theme .article-reading-split:has(.reading-memory-map:not([hidden])):has(.hackson-block-notes:not([hidden])) {
-  grid-template-columns: minmax(174px,220px) minmax(0,1fr) minmax(145px,190px);
+  grid-template-columns: minmax(136px,168px) minmax(0,1fr) minmax(145px,190px);
 }
 .writing-desk-theme .reading-memory-map {
   align-self: stretch; position: relative; top: auto;
   padding: 0; border: 0; border-inline-end: 1px solid var(--line);
   border-radius: 0 0 0 11px; background: var(--surface);
 }
-.writing-desk-theme .reading-memory-map details { position: sticky; top: 12px; padding: 14px 13px; }
-.writing-desk-theme .reading-memory-map summary { line-height: 22px; letter-spacing: .01em; }
+.writing-desk-theme .reading-memory-map details { position: sticky; top: 12px; padding: 10px 9px; }
+.writing-desk-theme .reading-memory-map summary { line-height: 20px; letter-spacing: .01em; font-size: 13px; }
 .writing-desk-theme .memory-map-grid {
   grid-template-columns: repeat(7, minmax(0,1fr));
-  gap: 5px; max-height: min(45vh, 330px); margin-block: 12px; padding: 3px;
+  gap: 4px; max-height: none; overflow: visible; margin-block: 10px; padding: 2px;
 }
-.writing-desk-theme .memory-map-grid button { min-height: 23px; aspect-ratio: .78; border-radius: 4px; }
+.writing-desk-theme .memory-map-grid button { min-height: 18px; aspect-ratio: .82; border-radius: 4px; }
 .writing-desk-theme .reading-memory-map [data-state="unread"] { --memory-color: #e2e5e9; }
 .writing-desk-theme .reading-memory-map [data-state="seen"] { --memory-color: #a4c8b6; }
 .writing-desk-theme .reading-memory-map [data-state="memory"] { --memory-color: #e5c68a; }

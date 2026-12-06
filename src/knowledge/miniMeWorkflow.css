@@ -215,3 +215,134 @@
 }
 .mini-recipe-card strong { font-size:13px; color:var(--ink); }
 .mini-recipe-card small { font-size:11px; color:var(--muted); line-height:1.45; }
+
+/* Simplified Creator Fixed-Flow Styles */
+.mini-creator-picker {
+  display:grid; gap:10px; margin-bottom:12px; padding:12px 14px;
+  border:1px solid var(--line); border-radius:14px; background:var(--surface);
+}
+.mini-creator-picker-head {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+}
+.mini-creator-picker-head strong { font-size:13px; color:var(--ink); }
+.mini-creator-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.mini-doc-chips { display:flex; flex-wrap:wrap; gap:7px; }
+.mini-doc-chip {
+  max-width:260px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  padding:5px 11px; border:1px solid var(--line); border-radius:999px;
+  background:transparent; color:var(--muted); font-size:12px;
+}
+.mini-doc-chip[aria-pressed=true] {
+  border-color:#3ca6c4; background:rgba(60, 166, 196, 0.16); color:var(--ink); font-weight:600;
+}
+.mini-doc-empty { margin:0; font-size:12px; color:var(--muted); }
+.mini-creator-notice { margin:0; font-size:12px; color:var(--accent-warm); }
+
+.mini-fixed-canvas { height:350px; }
+.mini-fixed-node { width:204px; cursor:default; }
+.mini-fixed-title { cursor:default; height:52px; }
+.mini-hotword-box {
+  display:flex; flex-wrap:wrap; gap:4px; padding:6px 8px 8px;
+  border-top:1px dashed var(--line);
+}
+.mini-hotword-strip {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0;
+}
+.mini-hotword-label { font-size:12px; font-weight:650; color:var(--accent); }
+.mini-hotword-chip {
+  padding:2px 7px; border-radius:999px; font-size:11px; font-weight:600;
+  background:rgba(60, 166, 196, 0.2); color:#6dd3ee; border:1px solid rgba(60, 166, 196, 0.35);
+}
+.mini-hotword-empty { font-size:11px; color:var(--muted); }
+.mini-creator-result {
+  padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface);
+}
+.mini-creator-result-head {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:6px;
+}
+.mini-creator-result-head h3 { margin:0; font-size:16px; color:var(--ink); }
+
+/* Align 分身白板 with 写作台 light paper theme */
+.writing-desk-theme .mini-workflow-canvas {
+  background:#f8fafc !important;
+  border-color:#d8e2ec;
+}
+.writing-desk-theme .mini-board-plane {
+  background-image:radial-gradient(#b8c8d8 1.1px, transparent 1.1px) !important;
+  background-size:18px 18px;
+}
+.writing-desk-theme .mini-board-wires { stroke:#7da6c4 !important; }
+.writing-desk-theme .mini-board-wires .mini-wire-succeeded { stroke:#2c9c72 !important; }
+.writing-desk-theme .mini-board-node {
+  background:#ffffff;
+  border-color:#d5e0ea;
+  box-shadow:0 4px 14px rgba(22, 42, 64, 0.06);
+}
+.writing-desk-theme .mini-hotword-chip {
+  background:#e6f4fa;
+  color:#11638a;
+  border-color:#b8dfef;
+}
+.writing-desk-theme .mini-doc-chip[aria-pressed=true] {
+  background:#e6f4fa;
+  border-color:#2c8fb8;
+  color:#103252;
+}
+.writing-desk-theme .mini-result-markdown {
+  background:#f5f8fb;
+  border-color:#dce6f0;
+  color:#1c2d40;
+}
+::highlight(article-annotations) {
+  background-color:rgba(253, 224, 130, 0.52);
+  text-decoration:underline;
+  text-decoration-color:#c98a1a;
+  text-underline-offset:3px;
+}
+
+/* Unified Writing-Desk Tab-Sheet Layout for 看山分身 */
+.mini-desk-sheet {
+  border:1px solid #d8e2ec;
+  border-radius:12px;
+  background:#ffffff;
+  overflow:hidden;
+  box-shadow:0 8px 28px rgba(15, 34, 54, 0.08);
+}
+.mini-tab-strip {
+  display:flex; align-items:flex-end; gap:4px;
+  padding:8px 10px 0;
+  background:#f1f5f9;
+  border-bottom:1px solid #d8e2ec;
+}
+.mini-sheet-tab {
+  display:inline-flex; align-items:center; gap:7px;
+  padding:8px 14px;
+  border:1px solid transparent; border-bottom:0;
+  border-radius:9px 9px 0 0;
+  background:transparent; color:#52667a;
+  font-size:13px; font-weight:500;
+  margin-bottom:-1px;
+}
+.mini-sheet-tab:hover { color:#162638; background:rgba(255, 255, 255, 0.55); }
+.mini-sheet-tab[aria-pressed=true] {
+  background:#ffffff; color:#10253a; font-weight:650;
+  border-color:#d8e2ec;
+}
+.mini-kanshan-logo {
+  width:22px; height:22px; border-radius:6px; object-fit:cover; display:block; flex:none;
+}
+.mini-sheet-body {
+  padding:16px 18px 20px;
+  background:#ffffff;
+  color:#162638;
+}
+.mini-sheet-header {
+  display:flex; align-items:center; gap:11px; margin-bottom:14px;
+}
+.mini-sheet-avatar {
+  display:grid; place-items:center; width:40px; height:40px; border-radius:10px;
+  border:1px solid #d8e2ec; background:#f8fbff; overflow:hidden; flex:none;
+}
+.mini-sheet-avatar .mini-kanshan-logo { width:36px; height:36px; border-radius:8px; }
+.mini-sheet-header h2 { margin:0; font-size:17px; color:#10253a; }
+.mini-sheet-header .mini-workflow-role { margin:2px 0 0; font-size:12.5px; color:#5d7288; }

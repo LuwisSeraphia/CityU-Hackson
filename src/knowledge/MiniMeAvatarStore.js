@@ -122,6 +122,78 @@ export function presetAvatars() {
   ];
 }
 
+export function creatorFixedFlows() {
+  return [
+    {
+      id: 'reuse',
+      agentId: 'browser',
+      preset: true,
+      name: '多文融合 · 灵感总结',
+      role: '多篇文章结合，看山为你提炼热词与创作灵感',
+      description: '勾选 1 篇或多篇文章，看山自动抽取核心热词、碰撞跨文观点，生成一份可直接开写的灵感总结并导入写作台。',
+      systemPrompt: '你是看山灵感助手，专为知乎创作者服务。擅长把多篇文章融合对照，提炼高价值热词、核心分歧与爆款写作切入点，并给出清晰的看山总结。',
+      defaultModel: 'qwen-plus',
+      tools: [...ALL_TOOLS],
+      knowledge: { scope: 'all', categories: [], includeDemo: true },
+      workflow: {
+        nodes: [
+          makeNode('select-articles', 'deskDocument', 28, 120, { scope: 'full', documentIds: [] }, '① 选入多篇文章'),
+          makeNode('hot-keywords', 'keywords', 268, 120, { method: 'local', count: 10 }, '② 提取核心热词'),
+          makeNode('kanshan-summary', 'prompt', 508, 120, {
+            systemPrompt: '只依据输入的多篇资料与核心热词生成灵感总结，禁止编造原文未提及的事实。输出结构清晰的 Markdown。',
+            userPrompt: '请结合以下多篇文章素材和提取出的核心热词，为创作者输出一份《看山灵感总结》：\n1. **一句话核心洞察**\n2. **多文观点交锋 / 互补点**（若为单篇则拆解核心论点）\n3. **3 个适合在知乎创作的灵感选题 & 开头钩子**\n4. **看山精炼总结**\n\n核心热词：\n{{input.keywords}}\n\n文章素材：\n{{input.article}}',
+            variables: 'keywords,article',
+            outputFormat: 'markdown',
+            temperature: 0.55,
+          }, '③ 看山灵感总结'),
+          makeNode('import-desk', 'toDesk', 748, 120, { mode: 'create', title: '' }, '④ 输出到写作台'),
+        ],
+        edges: [
+          makeEdge('select-articles', 'article', 'hot-keywords', 'source'),
+          makeEdge('select-articles', 'article', 'kanshan-summary', 'article'),
+          makeEdge('hot-keywords', 'keywords', 'kanshan-summary', 'keywords'),
+          makeEdge('kanshan-summary', 'result', 'import-desk', 'content'),
+        ],
+      },
+    },
+    {
+      id: 'alchemy',
+      agentId: 'computer',
+      preset: true,
+      name: '热点借势 · 跨领域迁移',
+      role: '结合新文章热词与历史素材卡，碰撞反常识洞察',
+      description: '选入新文章或热点素材，抽取核心热词并自动匹配你的历史知识卡，产出跨领域迁移灵感与看山总结。',
+      systemPrompt: '你是看山跨领域灵感助手，擅长把系统思维、认知科学、历史等旧素材机制迁移到新热点中，帮知乎创作者写出独特视角。',
+      defaultModel: 'qwen-plus',
+      tools: [...ALL_TOOLS],
+      knowledge: { scope: 'all', categories: [], includeDemo: true },
+      workflow: {
+        nodes: [
+          makeNode('select-articles', 'deskDocument', 28, 120, { scope: 'full', documentIds: [] }, '① 选入热点文章'),
+          makeNode('hot-keywords', 'keywords', 252, 120, { method: 'local', count: 10 }, '② 提取核心热词'),
+          makeNode('cross-match', 'retrieve', 476, 120, { limit: 6 }, '③ 关联历史素材'),
+          makeNode('cross-summary', 'prompt', 700, 120, {
+            systemPrompt: '结合新文章、核心热词与召回的历史素材卡做跨领域类比，禁止生搬硬套，输出清晰的 Markdown。',
+            userPrompt: '请结合新文章、提取出的核心热词，以及召回的跨领域历史素材，输出一份《跨领域灵感与看山总结》：\n1. **热词背后的深层共性机制**\n2. **3 个跨领域反常识切入点**（含建议知乎标题与开头）\n3. **看山总结**\n\n核心热词：\n{{input.keywords}}\n\n新文章素材：\n{{input.article}}\n\n召回的关联素材：\n{{input.knowledge}}',
+            variables: 'keywords,article,knowledge',
+            outputFormat: 'markdown',
+            temperature: 0.65,
+          }, '④ 跨领域灵感总结'),
+          makeNode('import-desk', 'toDesk', 924, 120, { mode: 'create', title: '' }, '⑤ 输出到写作台'),
+        ],
+        edges: [
+          makeEdge('select-articles', 'article', 'hot-keywords', 'source'),
+          makeEdge('hot-keywords', 'keywords', 'cross-match', 'query'),
+          makeEdge('select-articles', 'article', 'cross-summary', 'article'),
+          makeEdge('hot-keywords', 'keywords', 'cross-summary', 'keywords'),
+          makeEdge('cross-match', 'matches', 'cross-summary', 'knowledge'),
+          makeEdge('cross-summary', 'result', 'import-desk', 'content'),
+        ],
+      },
+    },
+  ];
+}
+
 export function creatorInspirationRecipes() {
   return [
     {

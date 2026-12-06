@@ -43,7 +43,7 @@ export function mountBlockWritingDesk(host, options) {
     <button type="button" data-block-image>插入本地图片</button>
     <button type="button" data-block-ai>刘看山写作助手</button>`;
   actions.hidden = true;
-  host.prepend(actions);
+  bar.append(actions);
   const listeners = new AbortController();
   const { signal } = listeners;
   let timer, disposeAssistant;
@@ -79,23 +79,9 @@ export function mountBlockWritingDesk(host, options) {
     return mount.querySelector(`[data-node-type="blockContainer"][data-id="${CSS.escape(id)}"],.bn-block[data-id="${CSS.escape(id)}"]`);
   }
   function renderNotes() {
-    if (!readingMemory) return;
-    const records = [...readingMemory.getAnnotations(doc.id), ...readingMemory.getExplanations(doc.id)];
-    notes.hidden = !records.length;
-    notes.querySelector('ol').replaceChildren(...records.map(record => {
-      const item = document.createElement('li');
-      const content = document.createElement('p');
-      content.textContent = record.note || record.parts.map(part => part.quote).join(' ');
-      const jump = document.createElement('button');
-      jump.type = 'button';
-      jump.className = 'knowledge-secondary';
-      const part = record.parts.find(p => editor.getBlock(p.blockId));
-      jump.textContent = part ? '回到批注' : '原区块已删除';
-      jump.disabled = !part;
-      if (part) jump.onclick = () => api.scrollToBlock(part.blockId);
-      item.append(content, jump);
-      return item;
-    }));
+    if (!notes) return;
+    // Highlights and annotations are displayed inline in the article on click; keep the side panel hidden.
+    notes.hidden = true;
   }
   const selectedAnchor = () => {
     const selection = window.getSelection();
@@ -169,6 +155,7 @@ export function mountBlockWritingDesk(host, options) {
       unsubscribe();
       listeners.abort();
       disposeAssistant?.();
+      actions.remove();
       view.dispose();
       notes.hidden = true;
     },

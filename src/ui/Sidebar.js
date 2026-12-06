@@ -2,14 +2,17 @@ import { icon } from './icons.js';
 import { mountSidebarLayout, brandContent } from './SidebarLayout.js';
 const sections = [
   {
-    id: 'input', title: '输入',
-    links: [['planet', '知识星球', 'orbit']],
+    id: 'explore', title: '编辑探索',
+    links: [['planet', '知识星球', 'orbit'], ['desk', '写作台', 'pen']],
   },
   {
-    id: 'office', title: '看山分身',
-    links: [['mini-me', '看山分身', 'user'], ['office', '办公室']],
+    id: 'office', title: '看山功能',
+    links: [['mini-me', '分身', 'user'], ['office', '办公室']],
   },
-  { id: 'personal', title: '我的', links: [['knowledge', '知识书墙'], ['chat', '总控台'], ['desk', '写作台', 'pen']] },
+  {
+    id: 'personal', title: '后台设置',
+    links: [['knowledge', '知识书墙'], ['chat', '总控台']],
+  },
 ];
 const navigation = sections.flatMap(section => section.links);
 export function Sidebar(container, onNavigate) {

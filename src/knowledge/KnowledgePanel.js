@@ -627,7 +627,7 @@ export class KnowledgePanel {
     const reading = tab === 'library';
     if (!reading) this.onCloseDeskChat?.();
     this.libraryTab = tab;
-    this.root.classList.toggle('writing-desk-theme', reading);
+    this.root.classList.add('writing-desk-theme');
     this.updateReuseRoute(tab === 'reuse');
     this.root.querySelector('.article-reader-layout').hidden = !reading;
     const title = reading ? '写作台' : '看山分身';

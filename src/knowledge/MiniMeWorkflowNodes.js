@@ -150,6 +150,20 @@ export const workflowModules = {
     ],
     defaults: { scope: 'full' },
     async execute({ config, ctx }) {
+      const ids = Array.isArray(config.documentIds) ? config.documentIds.filter(Boolean) : [];
+      if (ids.length) {
+        const docs = ids.map(docId => ctx.services.desk.get(docId)).filter(doc => doc?.text?.trim());
+        if (!docs.length) throw new Error('请至少选择一篇包含正文的文章素材。');
+        for (const doc of docs) {
+          ctx.addSource({ kind: 'desk', title: doc.title, documentId: doc.id, url: doc.sourceUrl, scope: 'full' });
+        }
+        if (docs.length === 1) {
+          return { article: { title: docs[0].title, text: clip(docs[0].text, 100000), source: { kind: 'desk', documentId: docs[0].id } } };
+        }
+        const mergedTitle = `多文融合（${docs.map(d => d.title.slice(0, 14)).join(' × ')}）`.slice(0, 100);
+        const mergedText = docs.map((doc, idx) => `【素材 ${idx + 1}：《${doc.title}》】\n${doc.text}`).join('\n\n---\n\n');
+        return { article: { title: mergedTitle, text: clip(mergedText, 100000), source: { kind: 'desk', count: docs.length } } };
+      }
       const sent = ctx.context;
       if (!config.documentId && sent?.text) {
         ctx.addSource({ kind: 'desk', title: sent.title, documentId: sent.documentId, url: sent.sourceUrl, scope: sent.kind });
