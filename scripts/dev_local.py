@@ -27,6 +27,8 @@ def main():
         action="store_true",
         help="Use apps/api/.env, PostgreSQL and the configured model",
     )
+    mode.add_argument("--local-model", action="store_true", help="Use the chat model with the local SQLite library")
+    parser.add_argument("--env-file", type=Path, default=ROOT / "apps/api/.env")
     parser.add_argument("--port", type=int, default=5173)
     parser.add_argument("--api-port", type=int, default=8000)
     parser.add_argument(
@@ -49,7 +51,7 @@ def main():
     except ImportError:
         parser.error("请先安装 apps/api/requirements.lock 中的 Python 依赖。")
     env = dict(os.environ)
-    if args.demo:
+    if args.demo or args.local_model:
         data = (args.data_dir or ROOT / "apps/api/.data/local-demo").resolve()
         data.mkdir(parents=True, exist_ok=True)
         demo_env = data / ".env"
@@ -72,9 +74,17 @@ def main():
             legacy_token.unlink()
         env["API_TOKEN"] = token
         env["LOCAL_DEMO_DB"] = str(data / "chat.sqlite")
+        env["LOCAL_CHAT_MODEL_ENABLED"] = "1" if args.local_model else "0"
+        if args.local_model:
+            values = {**dotenv_values(args.env_file), **os.environ}
+            for name in ("DASHSCOPE_API_KEY", "QWEN_BASE_URL", "CHAT_MODEL"):
+                if values.get(name):
+                    env[name] = values[name]
+            if not env.get("DASHSCOPE_API_KEY"):
+                parser.error("Missing DASHSCOPE_API_KEY")
         app = "app.local_demo:app_factory"
     else:
-        values = {**dotenv_values(ROOT / "apps/api/.env"), **os.environ}
+        values = {**dotenv_values(args.env_file), **os.environ}
         if not all(
             values.get(k) for k in ("API_TOKEN", "DATABASE_URL", "DASHSCOPE_API_KEY")
         ):
@@ -105,7 +115,7 @@ def main():
         str(args.api_port),
         "--no-access-log",
     ]
-    if args.demo:
+    if args.demo or args.local_model:
         api_cmd.append("--factory")
     children = []
     try:

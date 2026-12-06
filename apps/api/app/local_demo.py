@@ -100,7 +100,7 @@ class LocalDemoProvider:
         raise AppError("DEMO_FEATURE_UNAVAILABLE", "本地联调模式不生成向量。", 503)
 
 
-def create_local_demo(database_path, token):
+def create_local_demo(database_path, token, *, model=False):
     if not token:
         raise RuntimeError(
             "Local demo requires a backend API token; use scripts/dev_local.py --demo"
@@ -109,7 +109,7 @@ def create_local_demo(database_path, token):
     path.parent.mkdir(parents=True, exist_ok=True)
     settings = Settings(
         _env_file=None,
-        runtime_mode="local_demo",
+        runtime_mode="cloud" if model else "local_demo",
         api_token=token,
         worker_enabled=False,
         storage_dir=str(path.parent / "files"),
@@ -117,9 +117,10 @@ def create_local_demo(database_path, token):
     return create_app(
         settings,
         database=Database("sqlite:///" + str(path), testing=True),
-        provider=LocalDemoProvider(),
+        provider=None if model else LocalDemoProvider(),
     )
 
 
 def app_factory():
-    return create_local_demo(os.environ["LOCAL_DEMO_DB"], os.environ.get("API_TOKEN", ""))
+    return create_local_demo(os.environ["LOCAL_DEMO_DB"], os.environ.get("API_TOKEN", ""),
+                             model=os.environ.get("LOCAL_CHAT_MODEL_ENABLED") == "1")
