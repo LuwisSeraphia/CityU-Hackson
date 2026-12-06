@@ -72,12 +72,20 @@ export class KnowledgeStore {
       }
     } catch { /* Legacy libraries have no manual relations. */ }
     let migrated = false;
+    const enrichedExamples = new Map([...STARTER_KNOWLEDGE, ...MORE_EXAMPLE_KNOWLEDGE].map(item => [item.id, item]));
     this.documents.forEach((d, i) => {
       const category = normalizeCategory(d.category);
       migrated ||= category !== d.category;
       d.category = category;
       d.tags = Array.isArray(d.tags) ? d.tags.filter(t => typeof t === 'string') : [];
       d.createdAt ||= i + 1; d.updatedAt ||= d.createdAt; d.lastViewedAt ||= 0;
+      const sample = enrichedExamples.get(d.id);
+      if (sample && d.text.length < 180 && sample.text.length > d.text.length) {
+        d.text = sample.text;
+        d.tags = [...sample.tags];
+        d.updatedAt = Date.now();
+        migrated = true;
+      }
     });
     if (migrated) this.persisted = this.save();
   }

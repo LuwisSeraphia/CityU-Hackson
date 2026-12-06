@@ -346,3 +346,180 @@
 .mini-sheet-avatar .mini-kanshan-logo { width:36px; height:36px; border-radius:8px; }
 .mini-sheet-header h2 { margin:0; font-size:17px; color:#10253a; }
 .mini-sheet-header .mini-workflow-role { margin:2px 0 0; font-size:12.5px; color:#5d7288; }
+.mini-workflow-canvas.is-drop-target {
+  outline:2px dashed #3b82f6;
+  outline-offset:-4px;
+  background:#eef6ff !important;
+}
+.mini-board-drop-hint {
+  margin:0 0 8px;
+  font-size:12px;
+  color:#5b738b;
+}
+.mini-board-memory-strip {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:10px;
+}
+.mini-board-memory-card {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 10px;
+  border:1px solid #bfd6ec;
+  border-radius:10px;
+  background:#f4f9ff;
+  box-shadow:0 2px 8px rgba(20, 56, 94, .08);
+  max-width:260px;
+}
+.mini-board-memory-info {
+  min-width:0;
+  display:grid;
+  gap:1px;
+}
+.mini-board-memory-info strong {
+  font-size:12px;
+  color:#122a42;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.mini-board-memory-info small {
+  font-size:10.5px;
+  color:#5c748c;
+}
+.mini-board-memory-remove {
+  width:20px;
+  height:20px;
+  border-radius:6px;
+  color:#64788c;
+  background:transparent;
+  font-size:13px;
+  flex:none;
+}
+.mini-board-memory-remove:hover {
+  background:#e2edf8;
+  color:#16283b;
+}
+
+/* Soft Rope Connections (可拆开软连接) + Draggable Nodes + Drop Animations */
+.mini-canvas-toolbar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:8px;
+}
+.mini-canvas-toolbar .mini-board-drop-hint,
+.mini-canvas-toolbar .mini-board-memory-strip { margin-bottom:0; flex:1; }
+.mini-reset-wires {
+  padding:4px 10px;
+  border-radius:7px;
+  border:1px solid #d0dde9;
+  background:#f8fafc;
+  color:#3c546c;
+  font-size:11.5px;
+  white-space:nowrap;
+  flex:none;
+}
+.mini-reset-wires:hover { background:#ebf3fb; color:#173654; }
+.mini-board-wires { pointer-events:none; overflow:visible; }
+.mini-rope-group { pointer-events:all; cursor:pointer; }
+.mini-rope-hit { fill:none; stroke:transparent; stroke-width:18; }
+.mini-soft-rope {
+  fill:none;
+  stroke:#7c97b3;
+  stroke-width:2.6;
+  stroke-linecap:round;
+  stroke-dasharray:6 4;
+  transition:stroke .16s ease, stroke-width .16s ease;
+}
+.mini-soft-rope.mini-wire-succeeded { stroke:#2f9e6f; stroke-dasharray:none; }
+.mini-soft-rope.mini-wire-running { stroke:#2b7de9; stroke-dasharray:8 5; animation:mini-rope-flow .9s linear infinite; }
+@keyframes mini-rope-flow { to { stroke-dashoffset:-26; } }
+.mini-rope-group:hover .mini-soft-rope { stroke:#e05252; stroke-width:3.2; stroke-dasharray:4 4; }
+.mini-rope-cut { opacity:0; transition:opacity .15s ease, transform .15s ease; pointer-events:all; }
+.mini-rope-group:hover .mini-rope-cut { opacity:1; }
+.mini-rope-cut circle { fill:#fff5f5; stroke:#e05252; stroke-width:1.4; }
+.mini-rope-cut text { fill:#d93838; font-size:11px; user-select:none; }
+.mini-rope-draft { fill:none; stroke:#2b7de9; stroke-width:2.6; stroke-dasharray:6 4; stroke-linecap:round; pointer-events:none; }
+
+.mini-board-node { overflow:visible !important; }
+.mini-board-node-title { cursor:grab; user-select:none; }
+.mini-board-node.is-dragging-node { z-index:12; box-shadow:0 12px 28px rgba(18, 46, 78, .18); }
+.mini-board-node.is-dragging-node .mini-board-node-title { cursor:grabbing; }
+.mini-port {
+  position:absolute;
+  top:52px;
+  width:13px;
+  height:13px;
+  padding:0;
+  border-radius:50%;
+  border:2px solid #4c7aa8;
+  background:#ffffff;
+  z-index:4;
+  transition:transform .14s ease, background .14s ease, border-color .14s ease;
+}
+.mini-port-in { left:-7px; cursor:pointer; }
+.mini-port-out { right:-7px; cursor:crosshair; }
+.mini-port:hover { transform:scale(1.3); background:#3b82f6; border-color:#1d4ed8; }
+
+@keyframes memory-card-land {
+  0% { opacity:0; transform:translate(28px, 24px) scale(.68); box-shadow:0 0 0 0 rgba(59, 130, 246, .55); }
+  55% { opacity:1; transform:translate(0, -4px) scale(1.06); box-shadow:0 0 0 8px rgba(59, 130, 246, .22); }
+  100% { opacity:1; transform:translate(0, 0) scale(1); box-shadow:0 2px 8px rgba(20, 56, 94, .08); }
+}
+.mini-board-memory-card.is-just-dropped { animation:memory-card-land .68s cubic-bezier(.22, 1.28, .36, 1); }
+
+@keyframes node-receive-pulse {
+  0% { box-shadow:0 0 0 0 rgba(59, 130, 246, .5); }
+  60% { box-shadow:0 0 0 10px rgba(59, 130, 246, 0); }
+  100% { box-shadow:0 0 0 0 rgba(59, 130, 246, 0); }
+}
+.mini-board-node.is-card-received { border-color:#3b82f6 !important; animation:node-receive-pulse .85s ease-out; }
+
+/* Inline Prompt Instruction Node Inside Whiteboard */
+.mini-board-node.mini-prompt-node {
+  width:280px !important;
+}
+.mini-node-prompt-box {
+  display:grid;
+  gap:6px;
+  padding:8px 10px 6px;
+  border-top:1px dashed #dce6f0;
+  background:#f8fbff;
+}
+.mini-node-prompt-box .mini-prompt-presets {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+.mini-node-prompt-box .mini-prompt-preset {
+  padding:2px 7px;
+  border-radius:999px;
+  border:1px solid #c9dced;
+  background:#ffffff;
+  color:#2b547e;
+  font-size:10.5px;
+  line-height:1.4;
+}
+.mini-node-prompt-box .mini-prompt-preset:hover { background:#e8f3fe; border-color:#7ca8d4; }
+.mini-node-prompt-box textarea {
+  width:100%;
+  min-height:62px;
+  resize:vertical;
+  padding:6px 8px;
+  border:1px solid #cbd9e7;
+  border-radius:7px;
+  background:#ffffff;
+  color:#182a3d;
+  font:11.5px/1.45 inherit;
+}
+.mini-node-prompt-box textarea:focus { outline:2px solid rgba(48, 87, 130, .25); border-color:#305782; }
+.mini-node-prompt-run {
+  width:100%;
+  padding:5px 10px;
+  border-radius:7px;
+  font-size:12px;
+}

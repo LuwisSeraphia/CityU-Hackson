@@ -9,8 +9,8 @@ import { browserImportCommand } from '../state/browserImportCommand.js';
 
 /** Backend conversations with a local cache; no fallback to simulated replies. */
 export class ChatDrawer {
-  constructor(store, notify, { readingMatch = () => undefined, graphRecall = () => '', saveBrowserDraft, openImportedDraft, client } = {}) {
-    Object.assign(this, { store, notify, readingMatch, graphRecall, saveBrowserDraft, openImportedDraft, officeRuns: new Map() });
+  constructor(store, notify, { readingMatch = () => undefined, graphRecall = () => '', saveBrowserDraft, openImportedDraft, memoryFocusFor, client } = {}) {
+    Object.assign(this, { store, notify, readingMatch, graphRecall, saveBrowserDraft, openImportedDraft, memoryFocusFor, officeRuns: new Map() });
     this.conversations = new ConversationStore();
     this.root = document.createElement('dialog'); this.root.className = 'chat-drawer'; this.root.setAttribute('aria-label', '对话内容');
     this.root.innerHTML = `
@@ -37,10 +37,12 @@ export class ChatDrawer {
         <form>
           <textarea aria-label="输入消息" placeholder="输入消息，交给伙伴处理…" rows="2" maxlength="4000" required></textarea>
           <div class="focus-attachment" hidden>
-            <button type="button" data-focus-preview aria-expanded="false"></button>
-            <button type="button" data-focus-remove aria-label="移除原文">×</button>
+            <div class="focus-pill-row">
+              <button type="button" data-focus-preview aria-expanded="false"></button>
+              <button type="button" data-focus-remove aria-label="移除原文">×</button>
+            </div>
             <div data-focus-detail hidden><p></p><button type="button" data-open-imported hidden>在写作台打开 ↗</button><label>取材范围 <select data-focus-intent>
-              <option value="memory" hidden>回顾地图前文</option><option value="explain">理解选句</option><option value="resume">接着上次读</option>
+              <option value="memory">阅读记忆地图（回顾前文）</option><option value="explain">理解选句</option><option value="resume">接着上次读</option>
               <option value="overview">梳理全文</option></select></label><div data-focus-choices></div></div>
           </div>
           <footer>
@@ -135,7 +137,15 @@ export class ChatDrawer {
     };
     form.querySelector('[data-focus-intent]').onchange = event => {
       const session = this.conversations.active;
-      session.readingFocus.intent = event.target.value;
+      if (!session?.readingFocus) return;
+      const nextIntent = event.target.value;
+      if (nextIntent === 'memory' && this.memoryFocusFor) {
+        const synced = this.memoryFocusFor(session.readingFocus.document_id);
+        if (synced) session.readingFocus = { ...session.readingFocus, ...synced, intent: 'memory' };
+        else session.readingFocus.intent = 'memory';
+      } else {
+        session.readingFocus.intent = nextIntent;
+      }
       this.conversations.save();
     };
     knowledge.onchange = () => {
@@ -195,6 +205,34 @@ export class ChatDrawer {
       const focus = this.conversations.active?.readingFocus;
       if (focus?.browserImport) this.openImportedDraft?.(focus.document_id);
     };
+    const composeBox = this.root.querySelector('.studio-compose');
+    const isMemoryDrag = event => Array.from(event.dataTransfer?.types ?? []).includes('application/x-hackson-memory');
+    this.root.addEventListener('dragover', event => {
+      if (!isMemoryDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      composeBox?.classList.add('is-drop-target');
+    });
+    this.root.addEventListener('dragleave', event => {
+      if (!this.root.contains(event.relatedTarget)) composeBox?.classList.remove('is-drop-target');
+    });
+    this.root.addEventListener('drop', event => {
+      composeBox?.classList.remove('is-drop-target');
+      if (!isMemoryDrag(event)) return;
+      event.preventDefault();
+      try {
+        const payload = JSON.parse(event.dataTransfer.getData('application/x-hackson-memory'));
+        const session = this.conversations.active;
+        if (!session || !payload?.document_id) return;
+        const { label, kind, seenCount, totalCount, bookmarkCount, cellStates, ...focus } = payload;
+        session.readingFocus = focus;
+        knowledge.checked = true;
+        this.root.querySelector('[data-recall-note]').hidden = false;
+        this.conversations.save();
+        input.focus();
+        this.notify(`已拖入「${label || payload.title || '阅读记忆地图'}」到当前对话。`);
+      } catch { /* Ignore invalid drop payload. */ }
+    });
     form.onsubmit = async event => {
       event.preventDefault();
       const session = this.conversations.active, text = input.value.trim();
@@ -305,7 +343,7 @@ export class ChatDrawer {
       this.root.classList.add('desk-chat');
       this.root.setAttribute('aria-label', '写作台看山对话');
     }
-    this.root.querySelector('[data-close]').textContent = '关闭对话';
+    this.root.querySelector('[data-close]').textContent = '× 关闭';
     const session = this.selectShared(undefined, focus);
     this.openActive();
     return session;
@@ -424,11 +462,10 @@ export class ChatDrawer {
       attachment.querySelector('p').textContent = focus.quote || '将依据整篇文章整理要点。';
       const intent = attachment.querySelector('select');
       intent.value = focus.intent;
-      intent.querySelector('[value=memory]').hidden = focus.intent !== 'memory';
+      intent.querySelector('[value=memory]').hidden = false;
       intent.querySelector('[value=explain]').disabled = !focus.quote;
       intent.querySelector('[value=resume]').disabled = !focus.checkpoint;
       for (const control of attachment.querySelectorAll('button, select')) control.disabled = controller.busy;
-      intent.disabled ||= focus.intent === 'memory';
       const choices = attachment.querySelector('[data-focus-choices]');
       if (focus.choices?.length && !controller.busy) {
         attachment.querySelector('[data-focus-detail]').hidden = false;

@@ -11,13 +11,16 @@ export function mountReadingMemoryMap(panel, { doc, body, api, memory, highlight
   let dirty = false, warned = false;
 
   panel.innerHTML = `
-    <details open>
+    <details open draggable="true" data-memory-card>
       <summary>阅读记忆地图 <span data-memory-position aria-live="off"></span></summary>
+      <div class="memory-map-drag-hint" draggable="true" data-memory-drag-whole title="按住拖到右侧对话或刘看山，作为整篇文章的代表">⋮⋮ 整篇拖动 · 给对话 / 存看山</div>
       <div class="memory-map-grid" aria-label="文章段落"></div>
       <div class="memory-map-key"><span data-state="seen">已读</span><span data-state="memory">记忆节点</span><span data-state="current">当前位置</span><span data-state="unread">未读</span></div>
       <div class="memory-map-actions"><button type="button" data-memory-bookmark aria-pressed="false">添加书签</button><button type="button" data-memory-recall>回顾前文</button></div>
       <ul class="memory-map-bookmarks" aria-label="书签"></ul>
     </details>`;
+  const detailsCard = panel.querySelector('[data-memory-card]');
+  const dragHint = panel.querySelector('[data-memory-drag-whole]');
   const grid = panel.querySelector('.memory-map-grid');
   const label = panel.querySelector('[data-memory-position]');
   const bookmark = panel.querySelector('[data-memory-bookmark]');
@@ -80,6 +83,11 @@ export function mountReadingMemoryMap(panel, { doc, body, api, memory, highlight
       link.textContent = (index === undefined ? '原段落已删除' : '第 ' + (index + 1) + ' 段') + ' · ' + (blocks[index]?.text.slice(0, 44) || quote);
       link.disabled = index === undefined;
       link.onclick = () => jump(id);
+      if (index !== undefined) {
+        link.draggable = true;
+        link.title = '点击跳转 · 拖到右侧对话即可引用';
+        link.ondragstart = event => startMemoryDrag(event, id);
+      }
       remove.textContent = '×';
       remove.setAttribute('aria-label', '删除书签 ' + quote);
       remove.onclick = () => { bookmarks.delete(id); changed(); renderBookmarks(); paint(); };
@@ -115,6 +123,69 @@ export function mountReadingMemoryMap(panel, { doc, body, api, memory, highlight
   function schedule() {
     if (!layoutFrame) layoutFrame = requestAnimationFrame(refresh);
   }
+  function buildArticleMapPayload(blockId) {
+    flush();
+    const live = api.projected();
+    const targetBlock = blocks.find(item => item.id === (blockId || current)) ?? blocks[0];
+    const marks = new Set([
+      ...memory.getAnnotations(doc.id).flatMap(record => record.parts.map(part => part.blockId)),
+      ...memory.getExplanations(doc.id).flatMap(record => record.parts.map(part => part.blockId)),
+      ...(highlights?.records(doc.id).entries ?? []).map(record => record.blockId),
+    ]);
+    const cellStates = blocks.slice(0, 21).map(block =>
+      block.id === current ? 'current' : bookmarks.has(block.id) || marks.has(block.id) ? 'memory' : seen.has(block.id) ? 'seen' : 'unread'
+    );
+    const title = live.title || doc.title || '未命名文章';
+    const progressText = `已读 ${seen.size}/${blocks.length} 段${bookmarks.size ? ` · ${bookmarks.size} 书签` : ''}`;
+    return {
+      origin: 'browser',
+      kind: 'article-map',
+      document_id: live.id,
+      title,
+      version: fingerprint(live.text),
+      intent: 'memory',
+      blockId: targetBlock?.id || '',
+      quote: `《${title}》整篇阅读记忆地图（${progressText}）`,
+      label: `《${title.slice(0, 14)}》记忆地图`,
+      seenCount: seen.size,
+      totalCount: blocks.length,
+      bookmarkCount: bookmarks.size,
+      cellStates,
+    };
+  }
+  function startArticleMapDrag(event) {
+    if (!event.dataTransfer) return;
+    const payload = buildArticleMapPayload();
+    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.setData('application/x-hackson-memory', JSON.stringify(payload));
+    event.dataTransfer.setData('text/plain', payload.quote);
+    panel.classList.add('is-dragging-map');
+  }
+  detailsCard.addEventListener('dragstart', event => {
+    // Allow individual bookmark drag to override if needed, otherwise drag the whole article map.
+    if (event.target.closest('.memory-map-bookmarks button[draggable="true"]')) return;
+    startArticleMapDrag(event);
+  }, { signal });
+  detailsCard.addEventListener('dragend', () => panel.classList.remove('is-dragging-map'), { signal });
+  dragHint.addEventListener('dragstart', event => {
+    event.stopPropagation();
+    startArticleMapDrag(event);
+  }, { signal });
+  dragHint.addEventListener('dragend', () => panel.classList.remove('is-dragging-map'), { signal });
+  function startMemoryDrag(event, blockId) {
+    const index = blocks.findIndex(item => item.id === blockId);
+    const block = blocks[index];
+    if (!block || !event.dataTransfer) return;
+    const payload = {
+      ...buildArticleMapPayload(blockId),
+      quote: block.text.slice(0, 140),
+      label: `第 ${index + 1} 段`,
+    };
+    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.setData('application/x-hackson-memory', JSON.stringify(payload));
+    event.dataTransfer.setData('text/plain', `【引用 ${payload.label}】${payload.quote}`);
+  }
+
   function renderBlocks() {
     const projected = api.projected();
     const entries = documentReadingBlocks(projected).map(block => [block, api.elementFor(block.id)]).filter(([, node]) => node);

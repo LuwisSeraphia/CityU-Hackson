@@ -27,7 +27,7 @@ function importImage(file) {
 }
 
 export function mountBlockWritingDesk(host, options) {
-  const { doc, documents, readingMemory, bar, notes, notify, onReading } = options;
+  const { doc, documents, readingMemory, knowledge, bar, notes, notify, onReading } = options;
   const state = documents.load(doc, () => parseSourceBlocks(doc));
   const editor = createBlockEditor(state.record.blocks, importImage);
   const mount = document.createElement('div');
@@ -40,10 +40,11 @@ export function mountBlockWritingDesk(host, options) {
   actions.innerHTML = `<button type="button" data-block-undo>撤销</button>
     <button type="button" data-block-redo>重做</button>
     <button type="button" data-block-markdown-import>导入 Markdown</button>
-    <button type="button" data-block-image>插入本地图片</button>
-    <button type="button" data-block-ai>刘看山写作助手</button>`;
+    <button type="button" data-block-image>插入本地图片</button>`;
   actions.hidden = true;
-  bar.append(actions);
+  const endGroup = bar.querySelector('.doc-bar-end');
+  if (endGroup) bar.insertBefore(actions, endGroup);
+  else bar.append(actions);
   const listeners = new AbortController();
   const { signal } = listeners;
   let timer, disposeAssistant;
@@ -145,7 +146,7 @@ export function mountBlockWritingDesk(host, options) {
     renderNotes,
     isReading: () => mode.mode === 'reading',
     openAssistant(selected) {
-      try { disposeAssistant?.(); disposeAssistant = openWritingAssistant(host, api, selected); }
+      try { disposeAssistant?.(); disposeAssistant = openWritingAssistant(host, api, selected, { knowledge, currentDocId: doc.id }); }
       catch (error) { notify(error.message); }
     },
     flush,
@@ -176,9 +177,6 @@ export function mountBlockWritingDesk(host, options) {
   }
   actions.querySelector('[data-block-undo]').onclick = () => editor.undo();
   actions.querySelector('[data-block-redo]').onclick = () => editor.redo();
-  const aiButton = actions.querySelector('[data-block-ai]');
-  aiButton.onmousedown = event => event.preventDefault();
-  aiButton.onclick = () => api.openAssistant();
   actions.querySelector('[data-block-markdown-import]').onclick = () => {
     const input = document.createElement('input');
     input.type = 'file';

@@ -840,14 +840,38 @@ body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))
 .knowledge-atlas .zhihu-planet-workspace > .atlas-header {
   position:relative; inset:auto; align-items:center;
 }
-.zhihu-planet-actions { flex-wrap:wrap; }
-.zhihu-planet-views { display:flex; gap:3px; padding:2px; border:1px solid var(--atlas-line); border-radius:10px; }
-.knowledge-atlas .zhihu-planet-views [data-planet-view] { border-color:transparent; background:transparent; white-space:nowrap; }
-.knowledge-atlas .zhihu-planet-views [data-planet-view]:is(:hover,[aria-pressed="true"]) { background:#23322e; }
-.knowledge-atlas .zhihu-planet-views [data-planet-view][aria-pressed="true"] { border-color:var(--atlas-line); color:#ffe6ae; }
+.zhihu-planet-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.zhihu-planet-views {
+  display:inline-flex; align-items:center; gap:3px; height:36px; padding:3px;
+  border:1px solid var(--atlas-line); border-radius:10px; background:var(--atlas-glass);
+}
+.knowledge-atlas .zhihu-planet-actions button,.zhihu-planet-feed button {
+  padding:7px 10px; border:1px solid var(--atlas-line); border-radius:8px; background:var(--atlas-glass); color:var(--atlas-gold);
+}
+.knowledge-atlas .zhihu-planet-views [data-planet-view] {
+  height:28px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid transparent; border-radius:7px; background:transparent;
+  color:var(--atlas-gold); font-size:13px; line-height:1; white-space:nowrap;
+  outline-offset:-1px;
+}
+.knowledge-atlas .zhihu-planet-views [data-planet-view]:hover { background:#23322e; }
+.knowledge-atlas .zhihu-planet-views [data-planet-view][aria-pressed="true"] {
+  background:#233430; border-color:var(--atlas-line); color:#ffe6ae;
+}
+.knowledge-atlas .zhihu-planet-actions [data-planet-list] {
+  height:36px; padding:0 13px; display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--atlas-line); border-radius:10px; background:var(--atlas-glass);
+  color:var(--atlas-gold); font-size:13px; line-height:1; white-space:nowrap;
+}
+.knowledge-atlas .zhihu-planet-actions .atlas-exit {
+  width:36px; height:36px; padding:0; display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--atlas-line); border-radius:10px; background:var(--atlas-glass);
+  color:var(--atlas-gold); font-size:16px; line-height:1;
+}
+.knowledge-atlas .zhihu-planet-actions :is([data-planet-list], .atlas-exit):hover { background:#23322e; }
 .zhihu-planet-feed-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; }
 .zhihu-planet-feed-actions [hidden] { display:none; }
-.zhihu-planet-actions :is([data-planet-list][aria-expanded="true"],[aria-pressed="true"]) { background:#21312e; }
+.zhihu-planet-actions [data-planet-list][aria-expanded="true"] { background:#233430; color:#ffe6ae; }
 .planet-list-narrow,.planet-map-narrow { display:none; }
 .zhihu-planet-layout { display:grid; grid-template-columns:minmax(0,1fr); min-height:0; }
 .zhihu-planet-layout[hidden] { display:none; }
@@ -858,9 +882,6 @@ body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))
 }
 .zhihu-planet-graph .knowledge-graph-controls { bottom:12px; }
 .zhihu-planet-graph .knowledge-graph-pages { bottom:60px; }
-.knowledge-atlas .zhihu-planet-actions button,.zhihu-planet-feed button {
-  padding:7px 10px; border:1px solid var(--atlas-line); border-radius:8px; background:var(--atlas-glass); color:var(--atlas-gold);
-}
 .zhihu-planet-feed {
   min-width:0; min-height:0; display:flex; flex-direction:column;
   padding:12px; border:1px solid var(--atlas-line); border-radius:13px; background:var(--atlas-glass); box-shadow:0 8px 30px #070e1355;

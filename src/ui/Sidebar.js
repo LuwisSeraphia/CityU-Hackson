@@ -7,7 +7,7 @@ const sections = [
   },
   {
     id: 'office', title: '看山功能',
-    links: [['mini-me', '分身', 'user'], ['office', '办公室']],
+    links: [['mini-me', '分身', 'kanshan'], ['office', '办公室']],
   },
   {
     id: 'personal', title: '后台设置',

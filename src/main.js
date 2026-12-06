@@ -70,6 +70,23 @@ const chatDrawer = new ChatDrawer(store, notify, {
   },
   saveBrowserDraft: article => knowledgePanel.importWebClip(article, crypto.randomUUID()),
   openImportedDraft,
+  memoryFocusFor: documentId => {
+    const source = knowledgePanel.readerDocument(documentId);
+    if (!source) return null;
+    const doc = knowledgePanel.blockDocuments.project(source);
+    const map = readingMemory.getMap(doc.id);
+    const checkpoint = readingMemory.get(doc.id);
+    const blockId = map?.lastSeen || checkpoint?.blockId || doc.structuredBlocks?.[0]?.id;
+    const block = doc.structuredBlocks?.find(item => item.id === blockId);
+    return {
+      origin: 'browser',
+      document_id: doc.id,
+      title: doc.title,
+      intent: 'memory',
+      ...(blockId && { blockId }),
+      ...(block?.text && { quote: block.text.slice(0, 120) }),
+    };
+  },
 });
 let chatReturn = null;
 function openSharedChat(agentId, article, selection) {
