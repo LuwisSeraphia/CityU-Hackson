@@ -19,7 +19,7 @@ export class ChatDrawer {
       <div class="chat-console-layout">
       <section class="chat-conversation-view" aria-label="当前对话">
       <section class="studio-intro" aria-labelledby="chat-greeting">
-        <button class="studio-mascot" type="button" aria-label="和读书的刘看山打招呼"></button>
+        <button class="studio-mascot" type="button" aria-label="让刘看山翻一页书"></button>
         <div><h3 id="chat-greeting">有什么想交给伙伴？</h3>
         <p>继续上次的阅读，或从一个新问题开始。</p></div>
       </section>
@@ -103,12 +103,13 @@ export class ChatDrawer {
     const form = this.root.querySelector('form'), input = form.querySelector('textarea'), select = form.querySelector('select[aria-label="选择对话伙伴"]');
     const mascot = this.root.querySelector('.studio-mascot');
     const knowledge = form.querySelector('[data-knowledge]');
-    const react = pose => {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || mascot.dataset.pose) return;
-      mascot.dataset.pose = pose;
+    const turnPage = () => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      clearTimeout(this.poseTimer);
+      mascot.dataset.pose = 'turn';
       this.poseTimer = setTimeout(() => { delete mascot.dataset.pose; }, 820);
     };
-    mascot.onclick = () => react('look');
+    mascot.onclick = turnPage;
     const preview = form.querySelector('[data-focus-preview]'), detail = form.querySelector('[data-focus-detail]');
     const togglePreview = open => { detail.hidden = !open; preview.setAttribute('aria-expanded', String(open)); };
     form.querySelector('[data-focus-note]').onchange = event => {
@@ -131,7 +132,7 @@ export class ChatDrawer {
         togglePreview(false); this.conversations.save();
       }
       this.root.querySelector('[data-recall-note]').hidden = !knowledge.checked;
-      if (knowledge.checked) react('turn');
+      if (knowledge.checked) turnPage();
     };
     this.root.querySelector('[data-recall-note]').hidden = !knowledge.checked;
     this.root.querySelector('.studio-prompts').onclick = event => {
