@@ -36,11 +36,21 @@ body.conversation-mode .chat-drawer .studio-header button {
   width: 76px; flex-shrink: 0;
   aspect-ratio: 1;
   margin: 0;
-  background: #fff url('./kanshan-reading.webp') left center / 300% 100% no-repeat;
+  padding: 0;
+  border: 0;
   border-radius: 12px;
+  background: transparent;
 }
-.studio-mascot[data-pose=look] { background-position: center; }
-.studio-mascot[data-pose=turn] { background-position: right; }
+.studio-mascot::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url('./kanshan-reading.webp') var(--pose-position, left) center / 300% 100% no-repeat;
+  mask: url('./kanshan-reading-mask.svg') var(--pose-position, left) center / 300% 100% no-repeat;
+}
+.studio-mascot[data-pose=look] { --pose-position: center; }
+.studio-mascot[data-pose=turn] { --pose-position: right; }
 .chat-drawer .studio-intro h3 { margin: 0; font-size: clamp(19px, 2vw, 24px); font-weight: 650; line-height: 1.25; letter-spacing: -.035em; }
 .studio-intro p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
 .chat-drawer .studio-compose, .chat-conversation-view > :is(.chat-drawer-messages,.chat-run-state,.chat-backend-error) { width: min(100%, var(--studio-width)); margin-inline: auto; }
