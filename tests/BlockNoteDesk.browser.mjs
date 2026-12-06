@@ -105,7 +105,10 @@ try {
   await page.locator('[data-block-save]').filter({ hasText: '已保存' }).waitFor();
 
   // Verify normal keyboard entry for BlockNote's built-in Markdown input rules.
-  await page.keyboard.press('Control+End');
+  // Set the caret explicitly because Control+End is platform-dependent.
+  const lastParagraph = block(lines.at(-1)).locator('.bn-inline-content');
+  await lastParagraph.click();
+  await lastParagraph.evaluate(node => getSelection().collapse(node, node.childNodes.length));
   await page.keyboard.press('Enter');
   await page.keyboard.type('# ');
   await page.keyboard.insertText('快捷标题');
@@ -142,6 +145,7 @@ try {
   await rail.locator('[draggable=true]').dispatchEvent('click');
   await page.locator('.bn-menu-dropdown').getByText(/删除|移除/).first().click();
   await block(lines[5]).waitFor({ state: 'detached' });
+  await first.evaluate(node => node.scrollIntoView({ block: 'center' }));
   await first.hover();
   const orderBeforeDrag = await editable.locator('[data-node-type="blockContainer"]').evaluateAll(nodes => nodes.map(node => node.dataset.id));
   const handle = await rail.locator('[draggable=true]').boundingBox();
@@ -149,6 +153,8 @@ try {
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(destination.x + 20, destination.y + destination.height - 3, { steps: 10 });
+  // Allow Chromium to dispatch dragover at the destination before dropping.
+  await page.mouse.move(destination.x + 22, destination.y + destination.height - 2);
   await page.mouse.up();
   await page.waitForFunction(({ firstId, index }) => Array.from(document.querySelectorAll('.bn-editor [data-node-type="blockContainer"]')).findIndex(node => node.dataset.id === firstId) !== index,
     { firstId, index: orderBeforeDrag.indexOf(firstId) });

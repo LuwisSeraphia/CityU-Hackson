@@ -53,9 +53,9 @@ done
 ## 本轮结果
 
 - JavaScript 语法与导入检查通过，生产构建通过。默认前端单测 95 项和扩展单测 12 项全过。进入总控台后的本地 HTTP 链路验证通过。
-- 扩展 JavaScript 套件 98 项通过、1 项失败，后端套件 180 项通过、3 项失败、1 项跳过。4 项失败均为读取缺失的需求文档，分别是 `Personal_Agent_Memory_Module_PRD_v1.0.md` 和 `docs/memory-retrieval-observability-prd.md`。跳过项为 Windows PowerShell 测试。
-- 浏览器端到端 4 组通过，覆盖办公室和导航、知识星球与图谱、Chrome 导入、写作台到分身、共享会话和移动端。BlockNote 编辑器用例通过跨段高亮、表格、Markdown 导入和模拟 AI 确认插入，最终卡在拖动后的排序断言。
-- 拖动复现步骤为打开较长资料，切至编辑，悬停段落左侧拖柄，将区块拖到另一段附近。期望区块位置变化且保留 ID。单独续跑后续步骤时，跨文档和刷新仍可找到正文，但刷新后的首段 ID 校验失败。按手册复测实际鼠标拖动及刷新后书签定位，两项留作回归。
+- 完整 JavaScript 套件 105 项通过。已从 Git 历史原样恢复 V1.1 需求文档 `Personal_Agent_Memory_Module_PRD_v1.0.md`，对应的 7 项契约测试通过。
+- 后端套件 180 项通过、3 项失败、1 项跳过。失败均因缺少 `docs/memory-retrieval-observability-prd.md`，现有 Git 历史中没有此文档的版本。跳过项为 Windows PowerShell 测试。
+- 5 组 Chromium 端到端用例通过。写作台用例已明确将光标移到末段，避免在 macOS 上使用 `Control+End` 时意外拆开首段。拖动测试保留真实指针操作，并验证段落顺序与 ID。切换文档和刷新后，正文、段落 ID 与阅读位置均通过检查。
 - 本轮修复写作台加载时提前点击编辑无响应、已保存正文的字符计数过期、Node 读取地图 JSON 失败、静态导出引用服务端地址。同步更新测试，以新版 Chrome 扩展引导为准，并给空白文档和图谱交互添加回归覆盖。
 
 ## 真实服务按功能配置
