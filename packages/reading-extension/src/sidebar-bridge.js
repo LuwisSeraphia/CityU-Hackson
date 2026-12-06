@@ -1,5 +1,5 @@
-import { APP_ORIGINS } from './bridge-config.js';
-import { isAllowedPage } from './dom/identity.js';
+import { APP_ORIGINS, WRITING_IMPORT_KEY, WRITING_APP_KEY } from './bridge-config.js';
+import { isAllowedPage, webPageKey } from './dom/identity.js';
 
 export function trustedAppSender(sender) {
   try {
@@ -18,6 +18,24 @@ export function registerSidebarBridge(chromeAPI, { now = Date.now, randomToken =
     const key = `${new URL(sender.url).origin}:${sender.tab.id}`;
     const run = async () => {
       if (message?.type === 'HACKSON_READING_PING') return { ok: true, version: chromeAPI.runtime.getManifest().version };
+      if (message?.type === 'HACKSON_WRITING_APP_READY') {
+        await chromeAPI.storage.session.set({ [WRITING_APP_KEY]: new URL(sender.url).origin });
+        return { ok: true };
+      }
+      if (message?.type === 'HACKSON_WRITING_IMPORT_GET' || message?.type === 'HACKSON_WRITING_IMPORT_DONE') {
+        if (typeof message.token !== 'string' || !/^[a-f0-9-]{36}$/i.test(message.token)) throw new Error('导入链接无效。');
+        const importKey = WRITING_IMPORT_KEY + ':' + message.token;
+        const pending = (await chromeAPI.storage.session.get(importKey))[importKey];
+        if (!pending || pending.tabId !== sender.tab.id || new URL(sender.url).origin !== (pending.origin ?? APP_ORIGINS[0]) ||
+            pending.expires < now() || !webPageKey(pending.clip?.key)) {
+          throw new Error('导入已过期，请回知乎页重新导入。');
+        }
+        if (message.type === 'HACKSON_WRITING_IMPORT_DONE') {
+          await chromeAPI.storage.session.remove(importKey);
+          return { ok: true };
+        }
+        return { ok: true, clip: pending.clip };
+      }
       if (message?.type === 'HACKSON_READING_OPEN') {
         const url = message.url || 'https://www.zhihu.com/';
         if (!isAllowedPage(url)) throw new Error('只支持知乎网页或专栏文章。');

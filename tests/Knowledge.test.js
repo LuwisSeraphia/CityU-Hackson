@@ -177,25 +177,22 @@ test('link-only bookmarks are not indexed and non-Zhihu URLs are rejected', () =
   }
 });
 
-test('legacy notes gain metadata without losing text and categories survive reload', () => {
+test('legacy custom categories move to inbox without losing article data', () => {
   const storage = memory();
-  storage.setItem('office-knowledge-v1', JSON.stringify([{ id: 'old', title: '旧资料', text: '不能丢失的正文' }]));
+  storage.setItem('office-knowledge-categories-v1', JSON.stringify(['文章翻译', '生活常识', '待整理']));
+  storage.setItem('office-knowledge-v1', JSON.stringify([{
+    id: 'old', title: '旧资料', text: '不能丢失的正文', category: '文章翻译', tags: ['香港', '阅读'],
+  }]));
   const store = new KnowledgeStore(storage);
+  assert.deepEqual(store.categories, ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理']);
   assert.equal(store.documents[0].category, '待整理');
-  assert.deepEqual(store.documents[0].tags, []);
-  store.addCategory('旅行见闻');
-  store.update('old', { category: '旅行见闻', tags: '香港，阅读' });
+  assert.equal(store.add('未知分区', '正文', '新分区').category, '待整理');
+  assert.equal(store.update('old', { category: '生活常识' }).category, '生活常识');
   const restored = new KnowledgeStore(storage);
   assert.equal(restored.documents[0].text, '不能丢失的正文');
-  assert.equal(restored.documents[0].category, '旅行见闻');
   assert.deepEqual(restored.documents[0].tags, ['香港', '阅读']);
-  restored.renameCategory('旅行见闻', '城市观察');
-  assert.equal(restored.documents[0].category, '城市观察');
-  assert.throws(() => restored.renameCategory('城市观察', '自然知识'));
-  restored.removeCategory('城市观察');
-  assert.equal(restored.documents[0].category, '待整理');
-  assert.equal(restored.documents[0].text, '不能丢失的正文');
-  assert.throws(() => restored.removeCategory('待整理'));
+  assert.equal(restored.documents[0].category, '生活常识');
+  assert.equal(restored.categories.length, 5);
 });
 
 test('recently read notes rise in recency order without changing creation dates', () => {
@@ -303,7 +300,7 @@ test('expanded examples supplement an intact starter library once and respect re
   assert.equal(new KnowledgeStore(curated).addExamples({ automatic: true }), 0);
 });
 
-test('spatial category subscriptions track adds, edits, imports, renames and removals without inventing records', () => {
+test('spatial category subscriptions track adds, edits, imports and removals without inventing records', () => {
   const storage = memory(), store = new KnowledgeStore(storage); let latest, events = 0;
   const stop = store.subscribe(stats => { latest = stats; events++; });
   const count = name => latest.find(category => category.name === name)?.count;
@@ -313,8 +310,7 @@ test('spatial category subscriptions track adds, edits, imports, renames and rem
   store.update(doc.id, { category: '人文知识' });
   assert.equal(count('自然知识'), 0); assert.equal(count('人文知识'), 1);
   store.addZhihuLink('阅读书签', 'https://www.zhihu.com/question/1'); assert.equal(count('待整理'), 1);
-  store.renameCategory('人文知识', '阅读笔记'); assert.equal(count('阅读笔记'), 1); assert.equal(count('人文知识'), undefined);
-  store.removeCategory('阅读笔记'); assert.equal(count('待整理'), 2);
+  store.update(doc.id, { category: '非预设' }); assert.equal(count('待整理'), 2);
   store.remove(doc.id); assert.equal(count('待整理'), 1);
   assert.equal(latest.reduce((sum, c) => sum + c.count, 0), store.documents.length);
   assert.deepEqual(new KnowledgeStore(storage).getCategoryStats(), latest);
@@ -329,9 +325,10 @@ test('wall subscriptions stay current when persistence fails, and both page mode
   assert.equal(store.persisted, false); assert.equal(latest.find(c => c.name === '自然知识').count, 1);
   const { KnowledgePanel } = await import('../src/knowledge/KnowledgePanel.js');
   for (const view of ['graph', 'library']) {
-    const context = { knowledge: store, category: '自然知识', query: '', view };
+    const context = { knowledge: store, shelfFilters: { category: '自然知识', query: '' }, view,
+      readerDocuments: () => store.documents };
     assert.deepEqual(KnowledgePanel.prototype.filtered.call(context).map(d => d.title), ['叶片观察']);
-    context.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);
+    context.shelfFilters.query = '桌面'; assert.deepEqual(KnowledgePanel.prototype.filtered.call(context), []);
   }
 });
 
@@ -387,12 +384,12 @@ test('orbit inertia continues after release, decays to rest and respects reduced
   }
 });
 
-test('graph links can override automatic edges, survive reloads and follow category renames', async () => {
+test('graph links can override automatic edges, survive reloads and remove links for deleted documents', async () => {
   const { editedGraphEdges } = await import('../src/knowledge/knowledgeGraphData.js');
   const storage = memory();
   const store = new KnowledgeStore(storage);
-  const a = store.add('A', 'alpha', '工作'), b = store.add('B', 'beta');
-  const id = 'document:' + a.id, peer = 'document:' + b.id, group = 'category:工作';
+  const a = store.add('A', 'alpha', '技术与创造'), b = store.add('B', 'beta');
+  const id = 'document:' + a.id, peer = 'document:' + b.id, group = 'category:技术与创造';
   store.setGraphRelation(id, group, false);
   store.setGraphRelation(peer, id, true);
   const reload = new KnowledgeStore(storage);
@@ -405,8 +402,6 @@ test('graph links can override automatic edges, survive reloads and follow categ
   reload.setGraphRelation(id, peer, false);
   edges = editedGraphEdges(nodes, base, reload.graphOverrides);
   assert.deepEqual(edges, base);
-  reload.renameCategory('工作', '任务');
-  assert.ok([...reload.graphOverrides.keys()].some(key => JSON.parse(key).includes('category:任务')));
   reload.remove(a.id);
   assert.equal(reload.graphOverrides.size, 0);
 });
@@ -430,23 +425,22 @@ test('reading associations use saved undirected edges, resolve short mentions an
   const data = new Map();
   const storage = { getItem: key => data.get(key), setItem: (key, val) => data.set(key, val) };
   const store = new KnowledgeStore(storage);
-  const article = store.add('博士生读博士失败的根本原因有哪些？', '原文', '教育');
-  const book = store.add('追手记', '原文', '文学');
-  store.addCategory('生活');
+  const article = store.add('博士生读博士失败的根本原因有哪些？', '原文', '人文知识');
+  const book = store.add('追手记', '原文', '技术与创造');
   const a = 'document:' + article.id, b = 'document:' + book.id;
   store.setGraphRelation(b, a, true);
-  store.setGraphRelation(b, 'category:生活', true);
+  store.setGraphRelation(b, 'category:生活常识', true);
   let answer = new KnowledgeStore(storage).graphContext('之前说的博士生失败');
-  assert.match(answer, /归在「教育」/);
+  assert.match(answer, /归在「人文知识」/);
   assert.match(answer, /连过这些节点：《追手记》/);
-  assert.match(answer, /顺着《追手记》，还能找到分区「生活」/);
-  store.setGraphRelation(a, 'category:生活', true);
+  assert.match(answer, /顺着《追手记》，还能找到分区「生活常识」/);
+  store.setGraphRelation(a, 'category:生活常识', true);
   store.setGraphRelation(b, a, false);
   answer = store.graphContext('博士生失败');
-  assert.match(answer, /连过这些节点：分区「生活」/);
+  assert.match(answer, /连过这些节点：分区「生活常识」/);
   assert.doesNotMatch(answer.split('顺着')[0], /追手记/);
-  assert.match(store.graphContext('教育分区有哪些文章'), /收录 1 份资料：《博士生/);
-  assert.match(store.graphContext('知识书墙有哪些分区'), /教育（1份）/);
+  assert.match(store.graphContext('人文知识分区有哪些文章'), /收录 1 份资料：《博士生/);
+  assert.match(store.graphContext('知识书墙有哪些分区'), /人文知识（1份）/);
   assert.equal(store.readingMatch('追手记').document_id, book.id);
   store.remove(book.id);
   assert.doesNotMatch(store.graphContext('博士生失败'), /追手记/);

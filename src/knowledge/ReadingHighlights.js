@@ -50,15 +50,15 @@ export class ReadingHighlights {
     catch { /* Storage may be unavailable. */ }
   }
 
-  mount(panel, doc, body) {
+  mount(panel, doc, body, isReading = () => true) {
     const control = new AbortController();
     const { signal } = control;
     const blocks = documentReadingBlocks(doc);
     const version = fingerprint(doc.text);
     const state = this.records(doc.id);
-    const visual = ['pdf', 'pptx'].includes(doc.documentType);
-    const keys = blocks.map((block, index) => fingerprint(`${doc.structuredBlocks ? block.id : index}:${block.text}`));
-    const known = new Set(keys);
+    const visual = !doc.blockDocument && ['pdf', 'pptx'].includes(doc.documentType);
+    const legacyKeys = blocks.map((block, index) => fingerprint(`${doc.structuredBlocks ? block.id : index}:${block.text}`));
+    const keys = blocks.map((block, index) => doc.blockDocument ? block.id : legacyKeys[index]);
     const assessments = blocks.map(assess);
     const fold = panel.querySelector('.reading-highlights-fold');
     fold.open = !this.collapsed;
@@ -70,20 +70,38 @@ export class ReadingHighlights {
     const elementFor = (block, index) => {
       if (!block.id) return nativeNodes[index];
       const id = CSS.escape(block.id);
-      return body.querySelector(`[data-block-id="${id}"],[data-mini-block-id="${id}"]`);
+      return body.querySelector(`[data-block-id="${id}"],[data-mini-block-id="${id}"],.bn-block[data-id="${id}"]`);
     };
 
     function legacyIndex(entry) {
       const opening = entry.quote.split(/\r?\n/, 1)[0];
       return blocks.findIndex(block => block.text.includes(opening));
     }
+    if (doc.blockDocument) {
+      let migrated = false;
+      for (const entry of state.entries) {
+        if (entry.blockId) continue;
+        const exact = legacyKeys.indexOf(entry.key);
+        const opening = entry.quote.split(/\r?\n/, 1)[0];
+        const candidates = opening ? blocks.filter(block => block.text.includes(opening)) : [];
+        const block = exact >= 0 ? blocks[exact] : candidates.length === 1 ? candidates[0] : null;
+        if (block) {
+          entry.blockId = block.id;
+          migrated = true;
+        }
+      }
+      if (migrated) this.save(doc.id, state);
+    }
+
     function located(entry) {
-      return known.has(entry.key) || legacyIndex(entry) >= 0;
+      if (entry.blockId && doc.blockDocument) return blocks.some(block => block.id === entry.blockId);
+      return keys.includes(entry.key) || legacyKeys.includes(entry.key) || legacyIndex(entry) >= 0;
     }
 
     function jump(entry) {
-      let index = keys.indexOf(entry.key);
-      if (index < 0) index = legacyIndex(entry);
+      let index = entry.blockId && doc.blockDocument ? blocks.findIndex(block => block.id === entry.blockId) : keys.indexOf(entry.key);
+      if (index < 0 && !entry.blockId) index = legacyKeys.indexOf(entry.key);
+      if (index < 0 && !entry.blockId) index = legacyIndex(entry);
       if (index < 0) return;
       const block = blocks[index];
       const field = visual && body.querySelector('.pdf-reader-toolbar input[type=number]');
@@ -135,7 +153,9 @@ export class ReadingHighlights {
       return blocks.flatMap((block, index) => {
         if (block.text.trim().length < 16 && block.type !== 'heading') return [];
         const key = keys[index];
-        if (state.hidden.includes(key) || state.entries.some(entry => entry.key === key)) return [];
+        if (state.hidden.includes(key) || state.hidden.includes(legacyKeys[index]) ||
+          state.entries.some(entry => entry.key === key || entry.blockId === block.id ||
+            entry.key === legacyKeys[index] || (!entry.blockId && block.text.startsWith(entry.quote)))) return [];
         const prior = visual ? (block.page ?? block.slide) <= previousPage : block.offset + block.text.length <= previousEnd;
         if (!prior && !visual) {
           const element = elementFor(block, index);
@@ -157,7 +177,7 @@ export class ReadingHighlights {
     };
 
     const collect = () => {
-      if (document.hidden || panel.closest('[hidden]') || this.paused || !body.isConnected) {
+      if (!isReading() || document.hidden || panel.closest('[hidden]') || this.paused || !body.isConnected) {
         observations.clear();
         return;
       }
@@ -174,7 +194,7 @@ export class ReadingHighlights {
         { title: '识别重点信号', detail: next.signals.length ? `${next.signals.join('；')}。` : '这段没有明显的提示词或数据，作为本篇的第一条上下文摘录。' },
         { title: '保留原文证据', detail: '保存该段的开头和原文位置，方便回看与核对。' },
       ];
-      state.entries.unshift({ key: next.key, quote, title, location, savedAt: now, steps });
+      state.entries.unshift({ key: next.key, ...(doc.blockDocument && { blockId: next.block.id }), quote, title, location, savedAt: now, steps });
       state.entries.length = Math.min(state.entries.length, 20);
       lastAuto = now;
       this.save(doc.id, state);

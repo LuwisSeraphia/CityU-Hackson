@@ -5,7 +5,7 @@ import { escapeText } from '../ui/WorkspacePanel.js';
 import { icon } from '../ui/icons.js';
 
 function shelfEntries(panel, memory, knowledge) {
-  const entries = libraryEntries(knowledge.documents, memory, '');
+  const entries = libraryEntries(knowledge.documents.map(doc => knowledge.blockDocuments?.project(doc) ?? doc), memory, '');
   const fresh = entries.filter(entry => !entry.lastReadAt);
   const recent = entries.filter(entry => entry.lastReadAt).slice(0, fresh.length ? 2 : 3);
   return recent.concat(fresh.slice(0, 3 - recent.length)).map(entry => {
@@ -55,11 +55,9 @@ export function bindReadingShelf({ chat, knowledge, panel, memory, openLibrary, 
     }
   });
   chat.focusForButton = button => visible[button.dataset.focusIndex] && focusFromEntry(visible[button.dataset.focusIndex]);
-  chat.readingNote = id => memory.getNote(id);
   chat.controller.prepareFocus = async (focus, question) => {
-    const payload = await prepareReadingFocus(focus, question, knowledge);
+    const payload = await prepareReadingFocus(focus, question, knowledge, memory, panel.readingHighlights);
     if (focus.version !== payload.version) notify('已定位到新版原文。');
-    if (focus.includeNote) payload.reader_note = memory.getNote(focus.document_id);
     return payload;
   };
   chat.openFocusedSource = async (anchor, title) => {

@@ -1,3 +1,6 @@
+import { ReadingExtensionClient } from './knowledge/ReadingExtensionClient.js';
+import { WRITING_IMPORT_PARAM } from '../packages/reading-extension/src/bridge-config.js';
+import { focusFromEntry } from './knowledge/ReadingFocus.js';
 import { bindReadingShelf } from './knowledge/ReadingShelf.js';
 import './style.css';
 import './theme.css';
@@ -5,6 +8,7 @@ import './responsive.css';
 import './knowledge/miniMeWorkflow.css';
 import './knowledge/knowledgeGraph.css';
 import './starfield.css';
+import './knowledge/writingDeskSurface.css';
 import * as THREE from 'three';
 import { SceneManager, AnimationLoop, IslandOfficeScene, RaycastManager, RiggedAgent, loadRiggedModel, layoutWorldLabels, KNOWLEDGE_ZONES } from '@cityu/tree-js';
 import { AgentStore, STATE_LABELS } from './state/AgentStore.js';
@@ -48,8 +52,45 @@ function retrieveKnowledge(id, query) {
 const readingMemory = new ReadingMemoryStore();
 const knowledgePanel = new KnowledgePanel(knowledge, store.getSnapshot().agents, retrieveKnowledge, notify, readingMemory);
 const workspacePanel = new WorkspacePanel(store, () => loop);
-const chatDrawer = new ChatDrawer(store, notify, { readingMatch: query => knowledge.readingMatch(query), graphRecall: (text, id) => knowledge.graphContext(text, id) });
+function openImportedDraft(id) {
+  navigate('desk', id);
+  sidebar.setActive('desk');
+  knowledgePanel.focusReaderTab();
+}
+
+const chatDrawer = new ChatDrawer(store, notify, {
+  readingMatch: query => knowledge.readingMatch(query),
+  graphRecall: (text, focus, agentId) => {
+    const context = knowledge.graphContext(text, focus?.document_id);
+    if (focus?.intent !== 'memory') return context;
+    const source = knowledgePanel.readerDocument(focus.document_id);
+    const doc = source && knowledgePanel.blockDocuments.project(source);
+    const board = doc && knowledgePanel.miniMe.readingRelations(agentId, doc, focus.blockId);
+    return [context, board].filter(Boolean).join('\n').slice(0, 3900);
+  },
+  saveBrowserDraft: article => knowledgePanel.importWebClip(article, crypto.randomUUID()),
+  openImportedDraft,
+});
+let chatReturn = null;
+function openSharedChat(agentId, article, selection) {
+  if (!chatDrawer.root.open && knowledgePanel.root.open && knowledgePanel.mode === 'zhihu') {
+    chatReturn = {
+      page: knowledgePanel.libraryTab === 'library' ? 'desk' : 'mini-me',
+      readingId: knowledgePanel.readingId,
+      scroll: window.scrollY,
+    };
+  }
+  const focus = article && selection?.quote ? focusFromEntry({
+    doc: article, marked: true, selection: { ...selection, blockId: selection.block?.id, offset: selection.block?.offset },
+  }) : undefined;
+  knowledgePanel.root.close();
+  workspacePanel.dialog.close();
+  const returnLabel = chatReturn?.page === 'desk' ? '写作台' : chatReturn?.page === 'mini-me' ? '看山分身' : '办公室';
+  sidebar.setActive('chat');
+  return chatDrawer.openConsole({ agentId, focus, returnLabel });
+}
 function navigate(page, readingId) {
+  if (page !== 'chat') chatReturn = null;
   const graph = page === 'planet';
   if (graph || page === 'knowledge' || page === 'desk' || page === 'mini-me' || page === 'reuse') {
     chatDrawer.close();
@@ -66,7 +107,7 @@ function navigate(page, readingId) {
     return;
   }
   knowledgePanel.root.close();
-  if (page === 'chat') { workspacePanel.dialog.close(); chatDrawer.openConsole(); }
+  if (page === 'chat') openSharedChat();
   else { chatDrawer.close(); if (page === 'office') workspacePanel.dialog.close(); else workspacePanel.open(page); }
 }
 const sidebar = Sidebar(document.querySelector('#sidebar'), navigate);
@@ -80,14 +121,48 @@ const stopReadingShelf = bindReadingShelf({
   },
 });
 knowledgePanel.onLibraryTabChange = tab => sidebar.setActive(tab === 'library' ? 'desk' : 'mini-me');
+knowledgePanel.onImportToChat = () => {
+  const session = openSharedChat();
+  chatDrawer.importCurrentChrome(false, session);
+};
+knowledgePanel.onImportPlanet = () => {
+  navigate('planet');
+  sidebar.setActive('planet');
+};
 knowledgePanel.onWallOpen = () => sidebar.setActive('knowledge');
+knowledgePanel.onOpenWritingBook = openImportedDraft;
 knowledgePanel.onClose = () => { if (!chatDrawer.root.open) sidebar.setActive('office'); };
 workspacePanel.onClose = () => { if (!chatDrawer.root.open && !knowledgePanel.root.open) sidebar.setActive('office'); };
-chatDrawer.onClose = () => { if (!workspacePanel.dialog.open && !knowledgePanel.root.open) sidebar.setActive('office'); };
+chatDrawer.onClose = () => {
+  if (chatDrawer.root.open) return;
+  const previous = chatReturn;
+  chatReturn = null;
+  if (previous) {
+    navigate(previous.page, previous.readingId);
+    sidebar.setActive(previous.page);
+    requestAnimationFrame(() => window.scrollTo({ top: previous.scroll, behavior: 'instant' }));
+  } else if (!workspacePanel.dialog.open && !knowledgePanel.root.open) sidebar.setActive('office');
+};
+knowledgePanel.onAgentConversation = openSharedChat;
+knowledgePanel.onWorkflowChat = (agentId, message) => {
+  openSharedChat(agentId);
+  const sent = chatDrawer.sendOfficeMessage(message);
+  if (!sent) notify('共享对话正在处理上一条消息，请稍后发送。');
+};
+knowledgePanel.onDeskChat = (article, selection, memoryFocus) => {
+  const focus = memoryFocus ?? (article && selection?.quote ? focusFromEntry({
+    doc: article, marked: true, selection: { ...selection, blockId: selection.block?.id, offset: selection.block?.offset },
+  }) : undefined);
+  chatDrawer.openInline(knowledgePanel.root.querySelector('[data-desk-chat-host]'), { focus });
+};
+knowledgePanel.onCloseDeskChat = () => { if (chatDrawer.inlineHost) chatDrawer.close(); };
 const statusPanel = new StatusPanel(document.querySelector('#status-panel'), store);
 const agentPanel = new AgentPanel(document.querySelector('#agent-panel'), store, () => {}, (id, message) => {
-  if (store.assignTask(id, message)) notify('任务已交代，Agent 开始工作');
-}, (id, name) => playAgentGesture(id, name));
+  openSharedChat(id);
+  const sent = chatDrawer.sendOfficeMessage(message);
+  if (!sent) notify('共享对话正在处理上一条消息，请稍后发送。');
+  return sent;
+}, (id, name) => playAgentGesture(id, name), openSharedChat);
 const container = document.querySelector('#scene-container');
 const labels = document.querySelector('#agent-labels');
 const projected = new THREE.Vector3();
@@ -105,7 +180,7 @@ function openWallCategory(category = '') {
 libraryLabel.onclick = () => openWallCategory();
 labels.addEventListener('click', event => {
   const label = event.target.closest('[data-agent]');
-  if (label) { store.select(label.dataset.agent); office?.agents.get(label.dataset.agent)?.playGesture('Nod'); }
+  if (label) openSharedChat(label.dataset.agent);
 });
 
 let manager, office, raycast, loop, unsubscribe, initializationDisposed = false;
@@ -193,7 +268,7 @@ try {
     createAgent: (definition, onDone) => new RiggedAgent(definition, onDone, gltf),
   });
   syncWallData(knowledge.getCategoryStats());
-  raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, id => { store.select(id); if (id) office.agents.get(id)?.playGesture('Nod'); }, {
+  raycast = new RaycastManager(manager.renderer.domElement, manager.camera, office.agents, id => { if (id) openSharedChat(id); else store.select(null); }, {
     interactionRoots: office.library.interactionRoots,
     onInteract: target => { if (target.kind === 'knowledge') openWallCategory(target.categoryId); },
     onHover: target => office.library.setHoveredCategory(target?.kind === 'knowledge' ? target.categoryId : null),
@@ -238,6 +313,42 @@ try {
 }
 }
 initializeOffice();
+async function importExtensionClip() {
+  const token = new URLSearchParams(location.hash.slice(1)).get(WRITING_IMPORT_PARAM);
+  const client = new ReadingExtensionClient();
+  if (!token) {
+    await client.request({ type: 'HACKSON_WRITING_APP_READY' }).catch(() => {});
+    return;
+  }
+  try {
+    const { clip } = await client.request({ type: 'HACKSON_WRITING_IMPORT_GET', token });
+    const openDraft = knowledgePanel.importWebClip(clip, token);
+    navigate('desk', openDraft.id);
+    sidebar.setActive('desk');
+    knowledgePanel.focusReaderTab();
+    history.replaceState(history.state, '', location.pathname + location.search);
+    notify('已导入写作台。点击“存入知识库”可发布草稿。');
+    await client.request({ type: 'HACKSON_WRITING_IMPORT_DONE', token }).catch(() => {});
+  } catch (error) {
+    notify(error.message);
+  }
+}
+importExtensionClip();
+const syncExtensionImport = event => {
+  const draft = knowledgePanel.writingDrafts.receiveImport(event);
+  if (!draft || !knowledgePanel.root.open || knowledgePanel.mode !== 'zhihu') return;
+  navigate('desk', draft.id);
+  knowledgePanel.focusReaderTab();
+  notify('已导入写作台。');
+};
+window.addEventListener('storage', syncExtensionImport);
+const protectUnsavedBlocks = event => {
+  knowledgePanel.blockDesk?.flush();
+  if (!knowledgePanel.blockDocuments.pending.size) return;
+  event.preventDefault();
+  event.returnValue = '';
+};
+window.addEventListener('beforeunload', protectUnsavedBlocks);
 const keyboard = event => {
   if (event.key === 'Escape') { knowledgePanel.root.close(); chatDrawer.close(); store.select(null); }
 };
@@ -247,11 +358,18 @@ const openReuseRoute = () => {
   navigate('reuse');
 };
 window.addEventListener('hashchange', openReuseRoute);
-if (location.hash === knowledgeReuseRoute) openReuseRoute();
+if (location.hash === knowledgeReuseRoute) {
+  openReuseRoute();
+} else if (!new URLSearchParams(location.hash.slice(1)).has(WRITING_IMPORT_PARAM)) {
+  navigate('chat');
+  sidebar.setActive('chat');
+}
 if (import.meta.hot) import.meta.hot.dispose(() => {
   initializationDisposed = true;
   clearTimeout(notify.timeout); document.removeEventListener('keydown', keyboard);
   window.removeEventListener('hashchange', openReuseRoute);
+  window.removeEventListener('storage', syncExtensionImport);
+  window.removeEventListener('beforeunload', protectUnsavedBlocks);
   unsubscribe?.(); loop?.dispose(); raycast?.dispose(); manager?.illustration?.dispose(); office?.dispose(); manager?.dispose();
   stopKnowledgeWall(); wallDock.remove(); knowledgePanel.dispose();
   stopReadingShelf(); workspacePanel.dispose(); chatDrawer.dispose();

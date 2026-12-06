@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-personal_agent}
+      POSTGRES_USER: ${POSTGRES_USER:-personal_agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - hackson_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-personal_agent} -d ${POSTGRES_DB:-personal_agent}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      args:
+        INSTALL_LIBREOFFICE: ${INSTALL_LIBREOFFICE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-personal_agent}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-personal_agent}
+      API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
+      OWNER_ID: ${OWNER_ID:-local-user}
+      RUNTIME_MODE: ${RUNTIME_MODE:-cloud}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:?Set DASHSCOPE_API_KEY in .env}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      CHAT_MODEL: ${CHAT_MODEL:-qwen-plus}
+      EXTRACT_MODEL: ${EXTRACT_MODEL:-qwen-flash}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-v4}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      RERANK_MODEL: ${RERANK_MODEL:-qwen3-rerank}
+      SEARCH_MODEL: ${SEARCH_MODEL:-qwen-plus}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      STORAGE_DIR: /app/apps/api/.data
+      PLAYWRITER_CDP_URL: ${PLAYWRITER_CDP_URL:-ws://host.docker.internal:19988/cdp}
+      PLAYWRIGHT_DESKTOP_NODE: /usr/bin/node
+    volumes:
+      - hackson_api_data:/app/apps/api/.data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${HTTP_PORT:-8080}:8080"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8080
+      AGENT_API_URL: http://api:8000
+      API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
+      ZHIHU_ACCESS_SECRET: ${ZHIHU_ACCESS_SECRET:-}
+    restart: unless-stopped
+
+volumes:
+  hackson_pgdata:
+  hackson_api_data:

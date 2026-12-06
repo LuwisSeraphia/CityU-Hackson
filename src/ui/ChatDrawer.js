@@ -1,25 +1,28 @@
+import { focusFromEntry } from '../knowledge/ReadingFocus.js';
 import './chatStudio.css';
 import { icon } from './icons.js';
 import { escapeText } from './WorkspacePanel.js';
 import { ConversationStore } from '../state/ConversationStore.js';
 import { ChatController } from '../state/ChatController.js';
+import { browserImportCommand } from '../state/browserImportCommand.js';
 
 /** Backend conversations with a local cache; no fallback to simulated replies. */
 export class ChatDrawer {
-  constructor(store, notify, { readingMatch = () => undefined, graphRecall = () => '', client } = {}) {
-    Object.assign(this, { store, notify, readingMatch, graphRecall, officeRuns: new Map() });
+  constructor(store, notify, { readingMatch = () => undefined, graphRecall = () => '', saveBrowserDraft, openImportedDraft, client } = {}) {
+    Object.assign(this, { store, notify, readingMatch, graphRecall, saveBrowserDraft, openImportedDraft, officeRuns: new Map() });
     this.conversations = new ConversationStore();
     this.root = document.createElement('dialog'); this.root.className = 'chat-drawer'; this.root.setAttribute('aria-label', '对话内容');
     this.root.innerHTML = `
       <header class="studio-header">
         <h2>总控台</h2><button type="button" data-new>新对话</button><button type="button" data-history aria-controls="chat-history" aria-expanded="false">对话历史</button>
+        <button type="button" data-import-chrome title="选择并批准 Chrome 原文标签页">导入 Chrome 文章</button>
         <span class="studio-connection" data-connection role="status"></span>
         <button data-connect>重新连接</button><button data-close>返回办公室 ↗</button>
       </header>
       <div class="chat-console-layout">
       <section class="chat-conversation-view" aria-label="当前对话">
       <section class="studio-intro" aria-labelledby="chat-greeting">
-        <button class="studio-mascot" type="button" aria-label="让刘看山翻一页书"></button>
+        <button class="studio-mascot" type="button" aria-label="刘看山，选择对话伙伴"></button>
         <div><h3 id="chat-greeting">有什么想交给伙伴？</h3>
         <p>继续上次的阅读，或从一个新问题开始。</p></div>
       </section>
@@ -34,9 +37,9 @@ export class ChatDrawer {
           <div class="focus-attachment" hidden>
             <button type="button" data-focus-preview aria-expanded="false"></button>
             <button type="button" data-focus-remove aria-label="移除原文">×</button>
-            <div data-focus-detail hidden><p></p><label>取材范围 <select data-focus-intent>
-              <option value="explain">理解选句</option><option value="resume">接着上次读</option>
-              <option value="overview">梳理全文</option></select></label> <label data-focus-note-label><input type="checkbox" data-focus-note> 同时附上阅读备注</label><div data-focus-choices></div></div>
+            <div data-focus-detail hidden><p></p><button type="button" data-open-imported hidden>在写作台打开 ↗</button><label>取材范围 <select data-focus-intent>
+              <option value="memory" hidden>回顾地图前文</option><option value="explain">理解选句</option><option value="resume">接着上次读</option>
+              <option value="overview">梳理全文</option></select></label><div data-focus-choices></div></div>
           </div>
           <footer>
             <select aria-label="选择对话伙伴">${store.getSnapshot().agents.map(a => `<option value="${escapeText(a.id)}">${escapeText(a.name)}</option>`).join('')}</select>
@@ -51,6 +54,7 @@ export class ChatDrawer {
         </form>
         <div class="studio-hints">
           <span data-recall-note hidden>发送时会附上所选原文或匹配的资料片段</span>
+
           <span class="studio-key-hint">Enter 发送 · Shift+Enter 换行</span>
         </div>
         <section class="studio-prompts" aria-labelledby="reading-shelf-heading">
@@ -65,9 +69,17 @@ export class ChatDrawer {
         <ul class="chat-history-list"></ul>
       </aside>
       </div>`;
-    document.querySelector('.workspace').append(this.root);
+    this.consoleHost = document.querySelector('.workspace');
+    this.consoleHost.append(this.root);
     this.controller = new ChatController(this.conversations, { ...(client ? { client } : {}), onChange: () => this.render(), onTask: event => this.syncOffice(event) });
-    this.root.querySelector('[data-close]').onclick = () => this.close();
+    this.root.querySelector('[data-close]').onclick = () => this.close({ restoreFocus: true });
+    this.root.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !this.inlineHost) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.historyOpen) this.setHistoryOpen(false);
+      else this.close({ restoreFocus: true });
+    });
     this.root.querySelector('[data-new]').onclick = () => this.newConversation();
     this.narrowHistory = matchMedia('(max-width: 900px)');
     const historyToggle = this.root.querySelector('[data-history]');
@@ -95,27 +107,25 @@ export class ChatDrawer {
     };
     this.root.querySelector('[data-resume]').onclick = () => this.controller.resume();
     this.root.querySelector('[data-cancel]').onclick = () => this.controller.cancel();
-    this.root.addEventListener('close', () => { document.body.classList.remove('conversation-mode'); this.onClose?.(); });
+    this.root.addEventListener('close', () => {
+      if (this.root.open || this.inlineHost) return;
+      document.body.classList.remove('conversation-mode');
+      this.onClose?.();
+    });
     this.root.querySelector('[data-connect]').onclick = async () => {
       await this.controller.connect();
       if (this.controller.ready) await this.controller.activate(this.conversations.active);
     };
-    const form = this.root.querySelector('form'), input = form.querySelector('textarea'), select = form.querySelector('select[aria-label="选择对话伙伴"]');
+    const form = this.root.querySelector('.studio-compose form'), input = form.querySelector('textarea'), select = form.querySelector('select[aria-label="选择对话伙伴"]');
     const mascot = this.root.querySelector('.studio-mascot');
     const knowledge = form.querySelector('[data-knowledge]');
-    const turnPage = () => {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      clearTimeout(this.poseTimer);
-      mascot.dataset.pose = 'turn';
-      this.poseTimer = setTimeout(() => { delete mascot.dataset.pose; }, 820);
+    mascot.onclick = () => {
+      if (select.disabled) return;
+      select.focus();
+      try { select.showPicker?.(); } catch { /* The focused selector still works via keyboard. */ }
     };
-    mascot.onclick = turnPage;
     const preview = form.querySelector('[data-focus-preview]'), detail = form.querySelector('[data-focus-detail]');
     const togglePreview = open => { detail.hidden = !open; preview.setAttribute('aria-expanded', String(open)); };
-    form.querySelector('[data-focus-note]').onchange = event => {
-      this.conversations.active.readingFocus.includeNote = event.target.checked;
-      this.conversations.save();
-    };
     preview.onclick = () => togglePreview(detail.hidden);
     form.querySelector('[data-focus-remove]').onclick = () => {
       delete this.conversations.active.readingFocus;
@@ -178,22 +188,58 @@ export class ChatDrawer {
     };
     select.onchange = () => { if (this.conversations.active) { this.conversations.active.agentId = select.value; this.conversations.save(); } };
     input.onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } };
+    this.root.querySelector('[data-import-chrome]').onclick = () => this.importCurrentChrome(false, this.conversations.active);
+    form.querySelector('[data-open-imported]').onclick = () => {
+      const focus = this.conversations.active?.readingFocus;
+      if (focus?.browserImport) this.openImportedDraft?.(focus.document_id);
+    };
     form.onsubmit = async event => {
       event.preventDefault();
       const session = this.conversations.active, text = input.value.trim();
       if (!text || !session || this.controller.busy) return;
+      const browserCommand = browserImportCommand(text);
+      if (browserCommand) {
+        await this.importCurrentChrome(browserCommand.expand, session, text);
+        if (this.conversations.active === session) input.value = session.draft || '';
+        return;
+      }
       session.draft = text; this.conversations.save();
       const recallReading = this.root.querySelector('[data-knowledge]').checked;
       const focus = session.readingFocus;
-      const graphContext = recallReading ? this.graphRecall(text, focus?.document_id) : '';
+      const graphContext = recallReading ? this.graphRecall(text, focus, session.agentId) : '';
       const autoReading = recallReading && !focus && !/^(分区|标签|书墙共有)/.test(graphContext)
         ? this.readingMatch(text) : undefined;
       await this.controller.send(text, { recallReading, graphContext, focus, autoReading });
-      if (this.conversations.active === session) { input.value = session.draft || ''; if (!this.controller.busy) input.focus(); }
+      if (this.conversations.active === session) { input.value = session.draft || ''; if (!this.controller.busy && this.root.open) input.focus(); }
       if (this.conversations.storageFailed) notify('本地缓存无法保存，消息仍可从后端恢复');
     };
     this.unsubscribe = this.conversations.subscribe(() => this.render());
     this.controller.connect();
+  }
+  async importCurrentChrome(expand, session, submitted) {
+    if (!session || !this.saveBrowserDraft) return;
+    if (this.controller.busy || session.pendingRunId) {
+      this.notify('请等当前任务结束后再导入浏览器文章。');
+      return;
+    }
+    const article = await this.controller.importChromeArticle(expand);
+    if (!article) return;
+    try {
+      const doc = this.saveBrowserDraft(article);
+      session.readingFocus = { ...focusFromEntry({ doc, marked: false }), browserImport: true };
+      if (submitted && session.draft?.trim() === submitted) session.draft = '';
+      if (this.conversations.active === session) {
+        this.root.querySelector('[data-knowledge]').checked = true;
+        this.root.querySelector('.studio-compose textarea').value = session.draft;
+      }
+      this.conversations.save();
+      if (submitted?.includes('写作台') && this.conversations.active === session && this.root.open) {
+        this.openImportedDraft?.(doc.id);
+      } else this.notify('文章已附到对话，可直接提问。');
+    } catch (error) {
+      this.controller.error = error.message;
+      this.controller.emit();
+    }
   }
   syncOffice({ agentId, text, status, runId }) {
     if (status === 'RUNNING') {
@@ -213,8 +259,53 @@ export class ChatDrawer {
     this.root.querySelector('[data-history-scrim]').hidden = !open;
     this.root.querySelector('[data-history]').setAttribute('aria-expanded', String(open));
   }
-  openConsole() {
-    this.open(this.conversations.activeId);
+  openInline(host, { focus } = {}) {
+    if (this.root.open && this.inlineHost !== host) this.close();
+    this.inlineHost = host;
+    if (this.root.parentElement !== host) {
+      this.returnFocus = document.activeElement;
+      host.append(this.root);
+      this.root.classList.add('desk-chat');
+      this.root.setAttribute('aria-label', '写作台看山对话');
+    }
+    this.root.querySelector('[data-close]').textContent = '关闭对话';
+    const session = this.selectShared(undefined, focus);
+    this.openActive();
+    return session;
+  }
+  openConsole({ agentId, focus, returnLabel = '办公室' } = {}) {
+    if (this.inlineHost) this.close();
+    const session = this.selectShared(agentId, focus);
+    this.root.querySelector('[data-close]').textContent = '返回' + returnLabel + ' ↗';
+    this.openActive();
+    return session;
+  }
+  selectShared(agentId, focus) {
+    const busy = this.controller.busy || Boolean(this.conversations.active?.pendingRunId);
+    const session = this.conversations.openShared(busy ? undefined : agentId);
+    if (focus?.intent === 'memory' && busy) this.notify('请在当前回答结束后再回顾前文。');
+    if (focus && !busy) {
+      session.readingFocus = focus;
+      if (focus.intent === 'memory') {
+        const prompt = '我读到了这里。请用当前段落、之前的记忆节点和相关白板关系，帮我回顾前文并接上当前内容。';
+        const draft = session.draft.trimEnd();
+        const combined = draft ? draft + '\n' + prompt : prompt;
+        if (!draft.endsWith(prompt) && combined.length <= 4000) session.draft = combined;
+      }
+      this.conversations.save();
+    }
+    return session;
+  }
+  sendOfficeMessage(text) {
+    const session = this.conversations.active;
+    if (!session || this.controller.busy || session.pendingRunId) return false;
+    const hasDraft = Boolean(session.draft.trim());
+    session.draft = hasDraft ? session.draft + '\n' + text : text;
+    this.root.querySelector('textarea').value = session.draft;
+    this.conversations.save();
+    if (hasDraft) this.notify('已追加到共享对话草稿，请检查后发送。');
+    else this.root.querySelector('.studio-compose form').requestSubmit();
+    return true;
   }
   open(id) {
     if (id) { if (!this.conversations.select(id)) return; if (this.narrowHistory.matches) this.setHistoryOpen(false); }
@@ -223,7 +314,10 @@ export class ChatDrawer {
   }
   openActive() {
     if (!this.root.open) this.setHistoryOpen(false);
-    this.store.select(null); document.body.classList.add('conversation-mode');
+    if (!this.inlineHost) {
+      this.store.select(null);
+      document.body.classList.add('conversation-mode');
+    }
     if (!this.root.open) this.root.show(); this.root.classList.add('is-open');
     const session = this.conversations.active;
     this.root.querySelector('textarea').value = session?.draft || '';
@@ -231,10 +325,23 @@ export class ChatDrawer {
     this.root.querySelector('[data-focus-detail]').hidden = true;
     this.root.querySelector('[data-focus-preview]').setAttribute('aria-expanded', 'false');
     if (session?.readingFocus) this.root.querySelector('[data-knowledge]').checked = true;
-    this.render(); this.onShelfOpen?.(); this.controller.activate(session);
+    this.render();
+    if (!this.inlineHost) this.onShelfOpen?.();
+    this.controller.activate(session);
     if (matchMedia('(pointer: fine)').matches) this.root.querySelector('textarea').focus({ preventScroll: true });
   }
-  close() { if (this.root.open) this.root.close(); document.body.classList.remove('conversation-mode'); this.root.classList.remove('is-open'); }
+  close({ restoreFocus = false } = {}) {
+    if (this.root.open) this.root.close();
+    document.body.classList.remove('conversation-mode');
+    this.root.classList.remove('is-open');
+    if (!this.inlineHost) return;
+    this.inlineHost = null;
+    this.root.classList.remove('desk-chat');
+    this.root.setAttribute('aria-label', '对话内容');
+    this.consoleHost.append(this.root);
+    if (restoreFocus && this.returnFocus?.isConnected) this.returnFocus.focus({ preventScroll: true });
+    this.returnFocus = null;
+  }
   avatar(agent) { return `<span class="conversation-avatar" style="--agent-color:${agent.color}" role="img" aria-label="${agent.name} 头像"><i class="portrait-ear left"></i><i class="portrait-ear right"></i><i class="portrait-eye left"></i><i class="portrait-eye right"></i><i class="portrait-nose"></i></span>`; }
   async showSource(identifier) {
     const request = this.sourceRequest = Symbol(), sessionId = this.conversations.activeId, panel = this.root.querySelector('.chat-source');
@@ -271,19 +378,20 @@ export class ChatDrawer {
     const focus = session?.readingFocus;
     const attachment = this.root.querySelector('.focus-attachment');
     attachment.hidden = !focus;
+    this.root.querySelector('[data-import-chrome]').disabled = !session || controller.busy || Boolean(session.pendingRunId);
     if (focus) {
-      const labels = { explain: '选中段落', resume: '上次读到', overview: '全文' };
-      attachment.querySelector('[data-focus-note-label]').hidden = !this.readingNote?.(focus.document_id);
-      attachment.querySelector('[data-focus-note]').checked = !!focus.includeNote;
-      attachment.querySelector('[data-focus-note]').disabled = controller.busy;
+      const labels = { memory: '阅读记忆地图', explain: '选中段落', resume: '上次读到', overview: '全文' };
       const preview = attachment.querySelector('[data-focus-preview]');
-      preview.textContent = '《' + focus.title + '》 · ' + labels[focus.intent];
+      preview.textContent = '《' + focus.title + '》 · ' + (focus.browserImport ? '已导入原文' : labels[focus.intent]);
+      attachment.querySelector('[data-open-imported]').hidden = !focus.browserImport;
       attachment.querySelector('p').textContent = focus.quote || '将依据整篇文章整理要点。';
       const intent = attachment.querySelector('select');
       intent.value = focus.intent;
-      intent.options[0].disabled = !focus.quote;
-      intent.options[1].disabled = !focus.checkpoint;
+      intent.querySelector('[value=memory]').hidden = focus.intent !== 'memory';
+      intent.querySelector('[value=explain]').disabled = !focus.quote;
+      intent.querySelector('[value=resume]').disabled = !focus.checkpoint;
       for (const control of attachment.querySelectorAll('button, select')) control.disabled = controller.busy;
+      intent.disabled ||= focus.intent === 'memory';
       const choices = attachment.querySelector('[data-focus-choices]');
       if (focus.choices?.length && !controller.busy) {
         attachment.querySelector('[data-focus-detail]').hidden = false;
@@ -302,7 +410,7 @@ export class ChatDrawer {
     this.renderedSession = session?.id;
     this.root.classList.toggle('studio-submitting', empty && controller.busy && controller.runSession === session);
     this.root.classList.toggle('studio-empty', empty);
-    this.root.querySelector('h2').textContent = empty ? '总控台' : session.title;
+    this.root.querySelector('h2').textContent = this.inlineHost ? '看山对话' : empty ? '总控台' : session.title;
     this.renderHistory();
     this.root.querySelector('.studio-intro').hidden = !empty;
     this.root.querySelector('.studio-prompts').hidden = !empty;
@@ -324,7 +432,7 @@ export class ChatDrawer {
     reconnect.hidden = controller.ready || controller.loading;
     reconnect.disabled = controller.busy;
     const error = this.root.querySelector('.chat-backend-error'); error.hidden = !controller.error && !legacy; error.textContent = legacy ? '这是旧版本地演示记录。请新建对话使用后端，原记录仍保留。' : controller.error;
-    const stages = { connecting: '正在连接并提交消息…', reconnecting: '正在恢复回答连接…', received: '后端已接收', retrieving: '正在读取上下文与资料…', generating: '后端正在生成回答…', complete: '回答已保存', failed: '本次运行已结束' };
+    const stages = { browser: '请在 Chrome 的 Playwright 连接页选择原文标签页，并批准连接…', connecting: '正在连接并提交消息…', reconnecting: '正在恢复回答连接…', received: '后端已接收', retrieving: '正在读取上下文与资料…', generating: '后端正在生成回答…', complete: '回答已保存', failed: '本次运行已结束' };
     const another = controller.busy && controller.runSession?.id !== session?.id;
     this.root.querySelector('.chat-run-state').textContent = controller.busy ? (another ? '另一个会话正在回答，可切回查看或停止。' : stages[controller.stage] || '后端正在处理…') : '';
     const cancel = this.root.querySelector('[data-cancel]');
@@ -332,13 +440,13 @@ export class ChatDrawer {
     cancel.disabled = !!controller.cancelling;
     cancel.setAttribute('aria-label', controller.cancelling ? '正在停止回答' : '停止回答');
     this.root.querySelector('[data-resume]').hidden = !session?.pendingRunId || controller.busy;
-    const send = this.root.querySelector('[type="submit"]');
+    const send = this.root.querySelector('.studio-compose [type="submit"]');
     send.hidden = !cancel.hidden;
     send.disabled = controller.busy || controller.loading || legacy || !!session?.pendingRunId || !session?.draft?.trim();
     this.root.querySelector('textarea').disabled = controller.busy || legacy;
     const select = this.root.querySelector('select[aria-label="选择对话伙伴"]');
     select.value = agents.some(agent => agent.id === session?.agentId) ? session.agentId : agents[0].id;
-    select.disabled = controller.busy || !empty || !!session?.pendingRunId;
+    select.disabled = controller.busy || !!session?.pendingRunId;
     this.root.querySelector('[data-knowledge]').disabled = controller.busy || legacy;
     if (controller.busy && session?.pendingRunId && controller.runSession?.id === session.id) this.root.querySelector('textarea').value = '';
     if (reveal) {
@@ -371,5 +479,5 @@ export class ChatDrawer {
     }));
     if (focused) list.querySelector(`[data-conversation-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
-  dispose() { clearTimeout(this.poseTimer); this.controller.dispose(); this.unsubscribe(); this.root.remove(); document.body.classList.remove('conversation-mode'); }
+  dispose() { this.controller.dispose(); this.unsubscribe(); this.root.remove(); document.body.classList.remove('conversation-mode'); }
 }

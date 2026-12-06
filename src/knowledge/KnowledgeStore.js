@@ -7,7 +7,11 @@ const LEGACY_EXAMPLE_KEY = 'office-knowledge-examples-v1';
 const RELATIONS_KEY = 'office-knowledge-relations-v1';
 const CATEGORY_KEY = 'office-knowledge-categories-v1';
 export const CATEGORY_COLORS = ['#5b8def', '#c29a73', '#6c9d78', '#b394ba', '#baae70', '#7ba9ad'];
-export const DEFAULT_CATEGORIES = ['人文知识', '生活常识', '自然知识', '技术与创造', '待整理'];
+export const DEFAULT_CATEGORIES = Object.freeze(['人文知识', '生活常识', '自然知识', '技术与创造', '待整理']);
+export const normalizeCategory = value => {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return DEFAULT_CATEGORIES.includes(name) ? name : '待整理';
+};
 export function categoryColor(name, index = 0) {
   const coreIndex = DEFAULT_CATEGORIES.indexOf(name);
   return CATEGORY_COLORS[(coreIndex < 0 ? index : coreIndex) % CATEGORY_COLORS.length];
@@ -54,14 +58,10 @@ function zhihuSourceKey(url) {
 export class KnowledgeStore {
   constructor(storage = globalThis.localStorage) {
     this.storage = storage; this.documents = []; this.listeners = new Set();
-    this.categories = [...DEFAULT_CATEGORIES];
+    this.categories = DEFAULT_CATEGORIES;
     try {
       const saved = JSON.parse(storage?.getItem(KEY) || '[]');
       if (Array.isArray(saved)) this.documents = saved.filter(d => d && typeof d.id === 'string' && typeof d.title === 'string' && typeof d.text === 'string');
-    } catch { /* optional storage */ }
-    try {
-      const saved = JSON.parse(storage?.getItem(CATEGORY_KEY) || 'null');
-      if (Array.isArray(saved)) this.categories = [...new Set([...saved.filter(c => typeof c === 'string' && c.trim()), '待整理'])];
     } catch { /* optional storage */ }
     this.graphOverrides = new Map();
     try {
@@ -71,11 +71,15 @@ export class KnowledgeStore {
         }
       }
     } catch { /* Legacy libraries have no manual relations. */ }
+    let migrated = false;
     this.documents.forEach((d, i) => {
-      d.category ||= '待整理'; d.tags = Array.isArray(d.tags) ? d.tags.filter(t => typeof t === 'string') : [];
+      const category = normalizeCategory(d.category);
+      migrated ||= category !== d.category;
+      d.category = category;
+      d.tags = Array.isArray(d.tags) ? d.tags.filter(t => typeof t === 'string') : [];
       d.createdAt ||= i + 1; d.updatedAt ||= d.createdAt; d.lastViewedAt ||= 0;
-      if (!this.categories.includes(d.category)) this.categories.push(d.category);
     });
+    if (migrated) this.persisted = this.save();
   }
   addExamples({ automatic = false } = {}) {
     let samples = [...STARTER_KNOWLEDGE, ...MORE_EXAMPLE_KNOWLEDGE];
@@ -94,8 +98,7 @@ export class KnowledgeStore {
     const now = Date.now(); let added = 0;
     samples.forEach((sample, index) => {
       if (existing.has(sample.id)) return;
-      if (!this.categories.includes(sample.category)) this.categories.push(sample.category);
-      this.documents.push({ ...sample, tags: [...sample.tags], isExample: true, createdAt: now - index * 60000, updatedAt: now - index * 60000, lastViewedAt: 0 });
+      this.documents.push({ ...sample, category: normalizeCategory(sample.category), tags: [...sample.tags], isExample: true, createdAt: now - index * 60000, updatedAt: now - index * 60000, lastViewedAt: 0 });
       added++;
     });
     this.persisted = this.save();
@@ -189,7 +192,8 @@ export class KnowledgeStore {
   readingMatch(question) {
     const hit = this.search(question)[0];
     if (!hit || hit.score < 4) return undefined;
-    const doc = this.documents.find(item => item.id === hit.documentId);
+    const stored = this.documents.find(item => item.id === hit.documentId);
+    const doc = this.blockDocuments?.project(stored) ?? stored;
     return { origin: 'browser', document_id: doc.id, version: fingerprint(doc.text), title: doc.title,
       intent: 'lookup', passages: [{ offset: hit.offset, text: hit.excerpt, quote: hit.excerpt.slice(0, 80),
         quote_offset: 0, label: '书墙正文节选' }] };
@@ -208,30 +212,6 @@ export class KnowledgeStore {
       if (replacement && replacement !== other) this.graphOverrides.set(graphPair(other, replacement), linked);
     }
   }
-  addCategory(name) {
-    name = String(name).trim().slice(0, 30);
-    if (!name) throw new Error('请填写分区名称');
-    if (!this.categories.includes(name)) this.categories.push(name);
-    this.persisted = this.save(); return name;
-  }
-  renameCategory(previous, next) {
-    next = String(next).trim().slice(0, 30);
-    if (!next) throw new Error('请填写分区名称');
-    if (previous === '待整理') throw new Error('默认待整理分区需要保留');
-    if (!this.categories.includes(previous)) throw new Error('分区不存在');
-    if (next !== previous && this.categories.includes(next)) throw new Error('已有同名分区');
-    this.remapGraphNode('category:' + previous, 'category:' + next);
-    this.categories = this.categories.map(c => c === previous ? next : c);
-    this.documents.forEach(d => { if (d.category === previous) d.category = next; });
-    this.persisted = this.save();
-  }
-  removeCategory(name) {
-    if (name === '待整理') throw new Error('默认待整理分区需要保留');
-    this.remapGraphNode('category:' + name);
-    this.categories = this.categories.filter(c => c !== name);
-    this.documents.forEach(d => { if (d.category === name) d.category = '待整理'; });
-    this.persisted = this.save();
-  }
   update(id, values) {
     const d = this.documents.find(d => d.id === id);
     if (!d) throw new Error('资料不存在');
@@ -240,10 +220,10 @@ export class KnowledgeStore {
     if (d.structuredBlocks && text !== d.text) throw new Error('导入文档的正文需通过重新导入更新。');
     if (!title || (!text && !d.sourceUrl && d.kind !== 'zhihu' && d.documentType !== 'pdf')) throw new Error('请填写资料名称与内容');
     if (text.length > 100000) throw new Error('单份资料请控制在 10 万字符以内');
-    const category = String(values.category ?? d.category).trim() || '待整理';
+    const category = normalizeCategory(values.category ?? d.category);
     const tags = values.tags === undefined ? d.tags : String(values.tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8);
-    this.addCategory(category);
     Object.assign(d, { title, text, category, tags, updatedAt: Date.now() });
+    if (Array.isArray(values.images)) d.images = values.images;
     if (values.sourceExcerpt === true) d.sourceExcerpt = true;
     if (values.sourceExcerpt === false) delete d.sourceExcerpt;
     this.persisted = this.save(); return d;
@@ -261,7 +241,7 @@ export class KnowledgeStore {
     if (!title || (!text && !source?.sourceUrl && source?.documentType !== 'pdf')) throw new Error('请填写资料名称与内容');
     if (text.length > 100000) throw new Error('单份资料请控制在 10 万字符以内');
     if (this.documents.some(doc => doc.id === id)) throw new Error('该资料已存在。');
-    const document = { ...source, id, title: title.slice(0, 120), text, category: this.addCategory(category), tags: String(tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8), createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
+    const document = { ...source, id, title: title.slice(0, 120), text, category: normalizeCategory(category), tags: String(tags).split(/[,，]/).map(t => t.trim().slice(0, 24)).filter(Boolean).slice(0, 8), createdAt: Date.now(), updatedAt: Date.now(), lastViewedAt: 0 };
     this.documents.push(document); this.persisted = this.save(); return document;
   }
   findZhihuSource(url) {
@@ -343,7 +323,8 @@ export class KnowledgeStore {
   search(query, limit = 3) {
     const terms = tokens(query); if (!terms.length) return [];
     const hits = [];
-    for (const document of this.documents) {
+    for (const stored of this.documents) {
+      const document = this.blockDocuments?.project(stored) ?? stored;
       for (let offset = 0; offset < document.text.length; offset += 360) {
         const excerpt = document.text.slice(offset, offset + 480);
         const content = (document.title + ' ' + excerpt).toLowerCase();

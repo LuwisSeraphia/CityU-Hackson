@@ -1,3 +1,5 @@
+import { normalizeCategory } from './KnowledgeStore.js';
+
 const key = 'office-writing-drafts-v1';
 
 export class WritingDrafts {
@@ -10,11 +12,30 @@ export class WritingDrafts {
         for (const doc of saved) {
           if (typeof doc?.id === 'string' && typeof doc.title === 'string' &&
               typeof doc.text === 'string' && typeof doc.category === 'string' && Array.isArray(doc.tags)) {
-            this.entries.set(doc.id, doc);
+            this.entries.set(doc.id, { ...doc, category: normalizeCategory(doc.category) });
           }
         }
       }
     } catch { /* Drafts can still be edited in memory. */ }
+  }
+
+  receiveImport(event) {
+    if (event.key !== key || event.storageArea !== this.storage) return null;
+    let saved;
+    try { saved = JSON.parse(event.newValue); }
+    catch { return null; }
+    if (!Array.isArray(saved)) return null;
+    let latest = null;
+    for (const doc of saved) {
+      if (typeof doc?.extensionImportToken !== 'string' || typeof doc.id !== 'string' ||
+          typeof doc.title !== 'string' || typeof doc.text !== 'string' || !Array.isArray(doc.tags)) continue;
+      const existing = this.entries.get(doc.id);
+      if (existing?.extensionImportToken === doc.extensionImportToken || existing?.updatedAt > doc.updatedAt) continue;
+      const normalized = { ...doc, category: normalizeCategory(doc.category) };
+      this.entries.set(doc.id, normalized);
+      if (!latest || normalized.updatedAt >= latest.updatedAt) latest = normalized;
+    }
+    return latest;
   }
 
   save(values, original) {
@@ -29,7 +50,7 @@ export class WritingDrafts {
       ...original,
       id: original?.id ?? crypto.randomUUID(),
       title, text,
-      category: String(values.category ?? original?.category ?? '').trim() || '待整理',
+      category: normalizeCategory(values.category ?? original?.category),
       tags: values.tags === undefined ? original?.tags ?? [] :
         String(values.tags).split(/[,，]/).map(tag => tag.trim().slice(0, 24)).filter(Boolean).slice(0, 8),
       createdAt: original?.createdAt ?? now, updatedAt: now, lastViewedAt: now, isExample: false,

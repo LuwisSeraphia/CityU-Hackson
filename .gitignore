@@ -31,6 +31,7 @@ github-ready/
 *.sqlite*
 /令牌.md
 !.env.example
+!.env.docker.example
 screenshoots/
 
 /public/reading-extension.zip

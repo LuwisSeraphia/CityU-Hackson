@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { loadRiggedModel } from '../../packages/tree-js/src/world/loadRiggedModel.js';
 
-export function mountReadingPet(canvas, onReady, heading = 0) {
+export function mountReadingPet(canvas, onReady) {
   const resources = new Set();
-  let renderer, frame, mixer, wave, scene, camera, pivot;
+  let renderer, scene, camera;
   let disposed = false;
 
   function disposeModel(model) {
@@ -30,34 +30,12 @@ export function mountReadingPet(canvas, onReady, heading = 0) {
     renderer.render(scene, camera);
   }
 
-  function animate() {
-    if (!pivot || !renderer || frame) return;
-    let previous = performance.now();
-    function tick(now) {
-      const elapsed = Math.min(0.05, (now - previous) / 1000);
-      previous = now;
-      mixer?.update(elapsed);
-      const delta = heading - pivot.rotation.y;
-      const angle = Math.atan2(Math.sin(delta), Math.cos(delta));
-      pivot.rotation.y += Math.abs(angle) < 0.01 ? angle : angle * (1 - Math.exp(-18 * elapsed));
-      render();
-      frame = Math.abs(angle) >= 0.01 || wave?.isRunning() ? requestAnimationFrame(tick) : 0;
-    }
-    frame = requestAnimationFrame(tick);
-  }
-
-  function greet() {
-    if (!wave || wave.isRunning()) return;
-    wave.reset().play();
-    animate();
-  }
-
   async function load() {
     try {
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
       renderer.setSize(144, 144, false);
-      const { scene: model, animations } = await loadRiggedModel();
+      const { scene: model } = await loadRiggedModel();
       disposeModel(model);
       if (disposed) { release(); return; }
       const bounds = new THREE.Box3().setFromObject(model);
@@ -68,9 +46,8 @@ export function mountReadingPet(canvas, onReady, heading = 0) {
       scene.add(new THREE.HemisphereLight(0xffffff, 0xa2a9af, 2.1));
       const light = new THREE.DirectionalLight(0xfff3df, 2);
       light.position.set(2, 4, 5);
-      pivot = new THREE.Group();
+      const pivot = new THREE.Group();
       pivot.position.copy(center);
-      pivot.rotation.y = heading;
       const offset = new THREE.Group();
       offset.position.copy(center).negate();
       offset.add(model);
@@ -80,14 +57,8 @@ export function mountReadingPet(canvas, onReady, heading = 0) {
       camera = new THREE.OrthographicCamera(-halfFrame, halfFrame, halfFrame, -halfFrame, 0.01, radius * 20);
       camera.position.copy(center).addScaledVector(new THREE.Vector3(0.44, 0.18, 1), radius * 3);
       camera.lookAt(center);
-      const clip = animations.find(animation => /wave/i.test(animation.name));
-      if (clip) {
-        mixer = new THREE.AnimationMixer(model);
-        wave = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
-      }
       render();
       onReady();
-      canvas.parentElement.addEventListener('pointerenter', greet);
     } catch {
       release();
     }
@@ -95,15 +66,8 @@ export function mountReadingPet(canvas, onReady, heading = 0) {
 
   load();
   return {
-    turn(angle) {
-      heading = angle;
-      animate();
-    },
     dispose() {
       disposed = true;
-      cancelAnimationFrame(frame);
-      canvas.parentElement?.removeEventListener('pointerenter', greet);
-      mixer?.stopAllAction();
       release();
     },
   };

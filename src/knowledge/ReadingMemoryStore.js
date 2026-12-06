@@ -1,5 +1,7 @@
 const prefix = 'office-reading-memory-v1:';
 const annotationPrefix = 'office-reading-annotations-v1:';
+const explanationPrefix = 'office-reading-ai-v1:';
+const mapPrefix = 'hackson.reading-map.v1:';
 const notePrefix = 'office-reading-note-v1:';
 export const READING_NOTE_LIMIT = 1000;
 const ratio = value => Number.isFinite(value) && value >= 0 && value <= 1;
@@ -8,8 +10,10 @@ export class ReadingMemoryStore {
   constructor(storage) {
     this.storage = storage;
     this.unsaved = new Map();
+    this.unsavedMaps = new Map();
     this.unsavedNotes = new Map();
     this.unsavedAnnotations = new Map();
+    this.unsavedExplanations = new Map();
     this.reconnections = new Map();
   }
 
@@ -50,6 +54,28 @@ export class ReadingMemoryStore {
       if (entry && (!latest || entry.checkpoint.savedAt > latest.checkpoint.savedAt)) latest = entry;
     }
     return latest;
+  }
+
+  getMap(id) {
+    if (this.unsavedMaps.has(id)) return this.unsavedMaps.get(id);
+    try {
+      const saved = JSON.parse((this.storage ?? localStorage).getItem(mapPrefix + id));
+      if (Array.isArray(saved?.seen) && Array.isArray(saved.bookmarks)) return saved;
+    } catch { /* Reading remains available without storage. */ }
+    return { seen: [], bookmarks: [] };
+  }
+
+  saveMap(id, map) {
+    try {
+      const storage = this.storage ?? localStorage;
+      if (map.seen.length || map.bookmarks.length) storage.setItem(mapPrefix + id, JSON.stringify(map));
+      else storage.removeItem(mapPrefix + id);
+      this.unsavedMaps.delete(id);
+      return true;
+    } catch {
+      this.unsavedMaps.set(id, map);
+      return false;
+    }
   }
 
   getNote(id) {
@@ -102,14 +128,39 @@ export class ReadingMemoryStore {
     }
   }
 
+  getExplanations(id) {
+    if (this.unsavedExplanations.has(id)) return this.unsavedExplanations.get(id);
+    try {
+      const records = JSON.parse((this.storage ?? globalThis.localStorage).getItem(explanationPrefix + id));
+      if (Array.isArray(records)) return records.filter(record => record?.kind === 'ai' &&
+        typeof record.id === 'string' && typeof record.note === 'string' && Array.isArray(record.parts));
+    } catch { /* AI explanations remain available from memory when storage fails. */ }
+    return [];
+  }
+
+  saveExplanations(id, records) {
+    try {
+      const storage = this.storage ?? globalThis.localStorage;
+      if (records.length) storage.setItem(explanationPrefix + id, JSON.stringify(records));
+      else storage.removeItem(explanationPrefix + id);
+      this.unsavedExplanations.delete(id);
+      return true;
+    } catch {
+      this.unsavedExplanations.set(id, records);
+      return false;
+    }
+  }
+
   remove(id) {
     this.reconnections.delete(id);
     const noteRemoved = this.saveNote(id, '');
     const annotationsRemoved = this.saveAnnotations(id, []);
+    const explanationsRemoved = this.saveExplanations(id, []);
+    const mapRemoved = this.saveMap(id, { seen: [], bookmarks: [] });
     try {
       (this.storage ?? globalThis.localStorage).removeItem(prefix + id);
       this.unsaved.delete(id);
-      return noteRemoved && annotationsRemoved;
+      return noteRemoved && annotationsRemoved && explanationsRemoved && mapRemoved;
     } catch {
       this.unsaved.set(id, null);
       return false;

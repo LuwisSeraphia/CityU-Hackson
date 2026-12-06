@@ -13,6 +13,7 @@ export function libraryHome(query, agents) {
     <h1 class="article-reader-title">写作台</h1>
     <div class="library-header-actions">
       <div class="writing-actions">
+        <button type="button" class="writing-action" data-recent-extension-import>最近导入</button>
         <button type="button" class="writing-action" data-writing-action="new">新建资料</button>
         <button type="button" class="writing-action" data-writing-action="categories">管理分区</button>
       </div>
@@ -37,62 +38,36 @@ export function libraryHome(query, agents) {
       <h2>添加知识内容</h2>
       <div class="library-import-grid">
         <section class="library-import-card">
-          <div class="library-import-heading"><span class="library-type-icon">${icon('web')}</span><h3>网页导入</h3></div>
-          <p>粘贴知乎或其他网页文章链接，可保存链接或手动粘贴正文。</p>
-          <button class="workspace-primary" type="button" data-web-import aria-expanded="false" aria-controls="library-web-form">添加网页</button>
+          <h3>浏览器导入</h3>
+          <p>在 Chrome 打开原文，在连接页选择并批准该标签页。文章会附到当前对话。</p>
+          <button type="button" class="workspace-primary" data-import-to-chat>从 Chrome 导入聊天</button>
         </section>
         <section class="library-import-card">
-          <div class="library-import-heading"><span class="library-type-icon">${icon('doc')}</span><h3>本地文件导入</h3></div>
-          <p>选择 Word、PDF、PowerPoint 文件。</p>
-          <div class="library-file-types" aria-label="支持的文件类型">${Object.keys(files).map(type => `<span class="library-badge">${type.toUpperCase()}</span>`).join('')}</div>
-          <input type="file" accept=".docx,.pdf,.pptx" data-library-file hidden>
-          <button type="button" class="library-file-drop">
-            ${icon('doc')}<strong>拖拽文件到这里，或者点击选择文件</strong><small>支持 Word、PDF、PowerPoint</small>
-          </button>
-          <div class="library-file-selection">
-            <p role="status" data-file-status></p>
-            <progress data-file-progress aria-label="文件上传进度" max="100" hidden></progress>
-            <button type="button" class="knowledge-secondary" data-remove-file hidden>取消选择</button>
-          </div>
+          <h3>知识星球</h3>
+          <p>浏览知乎热榜或搜索资料，选中后导入写作台。</p>
+          <button type="button" class="workspace-secondary" data-import-planet>打开知识星球 ↗</button>
         </section>
       </div>
-      <section class="library-document-preview" aria-labelledby="library-preview-title" hidden>
-        <h3 id="library-preview-title">文档预览</h3>
-        <div data-document-preview></div>
-        <button type="button" class="workspace-primary" data-save-document>保存到写作台</button>
-      </section>
-      <form class="workspace-form library-web-form" id="library-web-form" hidden>
-        <label>网页链接<input name="url" type="url" required placeholder="https://www.zhihu.com/question/…"></label>
-        <label>网页标题<input name="title" required maxlength="120" placeholder="输入文章或回答标题"></label>
-        <label>作者（可选）<input name="author" maxlength="120"></label>
-        <label>网页正文（可选）<textarea name="text" rows="5" maxlength="100000" placeholder="粘贴正文后，可在写作台阅读"></textarea></label>
-        <button class="workspace-primary" type="submit">保存到写作台</button>
-      </form>
     </section>
     <div class="article-reading-split" data-reader-split>
+      <aside class="reading-memory-map" data-memory-map aria-label="阅读记忆地图" hidden></aside>
       <div class="zhihu-reading-content" id="article-reader-panel" role="tabpanel" aria-label="文章正文"></div>
       <aside class="article-reading-sidebar" aria-label="阅读侧栏">
-        <section class="reading-resume-panel" data-reading-resume-panel aria-label="上次阅读" hidden></section>
-        <section class="reading-highlights" aria-label="刘看山的阅读重点" hidden>
-        <details class="reading-highlights-fold" open>
-          <summary><strong>阅读重点</strong><span data-reading-highlights-count></span></summary>
-          <header><p class="reading-highlights-caption">刘看山 · 本地自动选摘</p><button type="button" data-pause-highlights aria-pressed="false">暂停记录</button></header>
-          <p data-reading-highlights-empty>读到值得回看的段落时，刘看山会记在这里。</p>
-          <ol data-reading-highlights-list aria-label="重点时间线"></ol>
-        </details>
-        </section>
+        <section class="reading-resume-panel hackson-block-notes" data-block-notes hidden><h3>批注和高亮</h3><ol></ol></section>
       </aside>
     </div>
     <div class="knowledge-results" aria-live="polite"></div>
     </div>
+    <div data-desk-chat-host></div>
     <section class="mini-reading-tools" aria-label="阅读桌宠">
-      <div class="mini-reading-target" id="reading-pet-actions" aria-label="刘看山任务" hidden>
-        <p data-pet-quote hidden></p>
-        <div class="reading-pet-agent-list">${agents.map(agent => `<button type="button" data-pet-agent="${escapeText(agent.id)}">
-          <strong>${escapeText(agent.name)}</strong><small>${escapeText(agent.role)}</small>
-        </button>`).join('')}</div>
+      <div class="mini-reading-target" id="reading-pet-actions" aria-label="看山设置" hidden>
+        <label>看山大小 <select data-pet-size><option value="small">小</option><option value="normal">标准</option><option value="large">大</option></select></label>
+        <label><input type="checkbox" data-pet-visible checked>显示看山</label>
+        <button class="knowledge-secondary" data-pet-writing-assistant type="button" hidden>写作助手</button>
+        <button class="knowledge-secondary" data-pet-close-settings type="button">关闭设置</button>
       </div>
-      <button type="button" class="mini-reading-avatar" aria-label="刘看山，选择分身工作流" aria-controls="reading-pet-actions" aria-expanded="false" title="拖动刘看山，或点击选择分身工作流">
+      <button type="button" class="mini-reading-settings" data-pet-settings aria-label="调整看山" aria-controls="reading-pet-actions" aria-expanded="false">⚙</button>
+      <button type="button" class="mini-reading-avatar" aria-label="刘看山，打开共享对话" title="打开共享对话">
         <span class="mini-reading-pet-fallback" aria-hidden="true">${icon('user')}</span><canvas aria-hidden="true"></canvas>
         <span class="mini-reading-pet-name">刘看山</span>
       </button>

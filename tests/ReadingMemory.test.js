@@ -1,3 +1,4 @@
+import { recallMemoryPassages } from '../src/knowledge/ReadingMemoryContext.js';
 import { prepareReadingFocus } from '../src/knowledge/ReadingFocus.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -275,4 +276,28 @@ test('改问全文时使用结构分析，保留末节及原文位置', async t 
   assert.equal(focus.passages.length, 3);
   assert.equal(focus.passages[2].offset, doc.text.indexOf('丙'));
   assert.equal(focus.passages[2].summary, '章节概括');
+});
+
+test('reading-map recall prioritizes bookmarks and ignores deleted or later blocks', () => {
+  const blocks = documentReadingBlocks({
+    structuredBlocks: Array.from({ length: 9 }, (_, index) => ({ id: String(index), type: 'paragraph', text: '段落 ' + index })),
+  });
+  const state = { seen: ['2', '3', '4', '5', '8'], bookmarks: [{ id: '0' }, { id: '7' }, { id: 'deleted' }] };
+  const notes = [{ note: '自定义阅读批注', parts: [{ blockId: '1' }] }];
+  const passages = recallMemoryPassages(blocks, '6', state, notes, [{ blockId: '3', title: '已有阅读重点' }]);
+  assert.deepEqual(passages.map(item => item.text), ['段落 0', '段落 1', '段落 3', '段落 5', '段落 6']);
+  assert.equal(passages[1].summary, '自定义阅读批注');
+  assert.throws(() => recallMemoryPassages(blocks, 'deleted', state), /已删除/);
+});
+
+test('reading-map bookmarks survive closing and are scoped to their document', () => {
+  const data = new Map();
+  const storage = { setItem: (key, value) => data.set(key, value), getItem: key => data.get(key), removeItem: key => data.delete(key) };
+  const map = { seen: ['block-a', 'block-b'], bookmarks: [{ id: 'block-a', quote: '第一段' }] };
+  assert.equal(new ReadingMemoryStore(storage).saveMap('article-a', map), true);
+  const reopened = new ReadingMemoryStore(storage);
+  assert.deepEqual(reopened.getMap('article-a'), map);
+  assert.deepEqual(reopened.getMap('article-b'), { seen: [], bookmarks: [] });
+  reopened.remove('article-a');
+  assert.deepEqual(reopened.getMap('article-a'), { seen: [], bookmarks: [] });
 });

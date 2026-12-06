@@ -79,3 +79,11 @@ python -m uvicorn app.main:app --app-dir apps/api --host 127.0.0.1 --port 8000
 ## 知识星球接入知乎
 
 在知乎开放平台个人中心获取 Access Secret，填入后端 `apps/api/.env` 的 `ZHIHU_ACCESS_SECRET`，然后重启 Vite。知识星球从服务端读取知乎热榜和站内搜索，并把返回内容映射到图谱。热榜结果缓存两分钟。书墙继续读取本地资料。
+
+### 从 Chrome 导入聊天
+
+1. 在 Chrome 安装[官方 Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm)。
+2. 打开原文，从总控台点「导入 Chrome 文章」，或在写作台点「添加知识内容 → 从 Chrome 导入聊天」。
+3. 在连接页选择原文标签页并批准。文章会附到当前对话，并在写作台保留一份图文草稿。
+
+如果 Hackson API 在 WSL 中运行，需能运行 Windows Node.js。可在 `apps/api/.env` 中设置 `PLAYWRIGHT_DESKTOP_NODE`。

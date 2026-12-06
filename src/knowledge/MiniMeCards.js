@@ -55,6 +55,38 @@ export class MiniMeCardStore {
     return card;
   }
 
+  saveCard({ title, quote, tags = [], domain = '分身生成', provenance } = {}) {
+    const source = provenance?.sources?.[0];
+    const card = {
+      id: crypto.randomUUID(),
+      type: 'thought',
+      title: String(title || '知识卡').slice(0, 120),
+      source: source?.title || provenance?.avatarName || '分身白板',
+      domain,
+      tags: Array.isArray(tags) ? tags : [],
+      quote: String(quote || '').slice(0, 2000),
+      documentId: source?.documentId,
+      sourceUrl: source?.url,
+      location: provenance?.runId ? `工作流 ${provenance.runId.slice(0, 8)}` : '分身白板',
+      provenance,
+      savedAt: Date.now(),
+    };
+    this.marks = [card, ...this.marks];
+    try { localStorage.setItem(markKey, JSON.stringify(this.marks)); } catch { /* Keep the card for this session. */ }
+    return card;
+  }
+
+  forAvatar(avatar, demoOverride) {
+    const useDemo = demoOverride ?? Boolean(avatar?.knowledge?.includeDemo);
+    const all = this.list(false);
+    const pool = useDemo ? [...all, ...this.list(true)] : all;
+    if (avatar?.knowledge?.scope === 'categories' && Array.isArray(avatar.knowledge.categories) && avatar.knowledge.categories.length) {
+      const allowed = new Set(avatar.knowledge.categories);
+      return pool.filter(card => allowed.has(card.domain));
+    }
+    return pool;
+  }
+
   locateParagraphs(documentId, keyword, limit) {
     const doc = this.findReaderDocument(documentId);
     if (!doc) return [];
@@ -74,7 +106,8 @@ export class MiniMeCardStore {
 
   list(demo = false) {
     if (demo) return demoCards;
-    return [...this.marks, ...this.knowledge.documents.flatMap(doc => {
+    return [...this.marks, ...this.knowledge.documents.flatMap(source => {
+      const doc = this.knowledge.blockDocuments?.project(source) ?? source;
       const checkpoint = this.readingMemory?.get(doc.id);
       if (doc.isExample || !doc.text || !(checkpoint?.savedAt || doc.lastViewedAt)) return [];
       const block = documentReadingBlocks(doc).find(item => checkpoint?.blockId && item.id === checkpoint.blockId);

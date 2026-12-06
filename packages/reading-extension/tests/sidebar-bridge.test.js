@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { registerSidebarBridge, trustedAppSender } from '../src/sidebar-bridge.js';
-import { READING_EXTENSION_ID } from '../src/bridge-config.js';
+import { READING_EXTENSION_ID, WRITING_IMPORT_KEY, WRITING_APP_KEY } from '../src/bridge-config.js';
 import { ReadingExtensionClient } from '../../../src/knowledge/ReadingExtensionClient.js';
 
 const sender = { url: 'http://127.0.0.1:5175/', frameId: 0, tab: { id: 3 } };
@@ -11,7 +11,7 @@ function fixture() {
   let handler, data = {}, time = 1000; const calls = [];
   const api = { runtime: { getManifest: () => ({ version: '0.2.0' }), onMessageExternal: { addListener(fn) { handler = fn; } } },
     tabs: { async create(options) { calls.push(options); return { id: 8 }; }, async sendMessage(id, message) { calls.push({ id, message }); return { status: 'ready', article: { key: 'https://www.zhihu.com/question/1/answer/2', title: 'Visible article', blocks: [] } }; } },
-    storage: { session: { async get() { return structuredClone(data); }, async set(values) { data = structuredClone(values); } } },
+    storage: { session: { async get() { return structuredClone(data); }, async set(values) { Object.assign(data, structuredClone(values)); }, async remove(key) { delete data[key]; } } },
   };
   const register = () => registerSidebarBridge(api, { now: () => time, randomToken: () => 'random-capability' }); register();
   const send = (message, from = sender) => new Promise(resolve => { if (!handler(message, from, resolve)) resolve(null); });
@@ -49,4 +49,32 @@ test('web client handles absent extension and uses the returned connection token
   await assert.rejects(client.read(), /先点击/); await client.open('https://www.zhihu.com/');
   assert.equal((await client.read()).status, 'ready'); assert.equal(requests.at(-1).token, 'capability');
   runtime.lastError = { message: 'not installed' }; await assert.rejects(client.ping(), /未连接/);
+});
+
+test('writing import delivers a clip only to its intended app tab and clears it after save', async () => {
+  const f = fixture();
+  const token = 'abcdef00-0000-4000-a000-000000000001';
+  const target = { ...sender, url: 'http://127.0.0.1:5173/' };
+  const clip = { key: 'https://example.com/articles/123', text: 'Selected text', images: [{ url: 'https://example.com/image.jpg' }] };
+  await f.api.storage.session.set({ [WRITING_IMPORT_KEY + ':' + token]: { tabId: target.tab.id, expires: 5000, clip } });
+  const get = { type: 'HACKSON_WRITING_IMPORT_GET', token };
+  assert.equal((await f.send(get, sender)).ok, false);
+  assert.equal((await f.send(get, { ...target, tab: { id: 99 } })).ok, false);
+  assert.deepEqual((await f.send(get, target)).clip, clip);
+  assert.equal((await f.send({ ...get, type: 'HACKSON_WRITING_IMPORT_DONE' }, target)).ok, true);
+  assert.equal((await f.send(get, target)).ok, false);
+});
+
+test('writing import remembers the current Hackson origin and grants access only there', async () => {
+  const f = fixture();
+  const origin = 'http://localhost:5175';
+  const target = { ...sender, url: origin + '/' };
+  assert.equal((await f.send({ type: 'HACKSON_WRITING_APP_READY' }, target)).ok, true);
+  assert.equal(f.data[WRITING_APP_KEY], origin);
+  const token = 'abcdef00-0000-4000-a000-000000000001';
+  const clip = { key: 'https://example.com/article' };
+  await f.api.storage.session.set({ [WRITING_IMPORT_KEY + ':' + token]: { tabId: target.tab.id, origin, expires: 5000, clip } });
+  const get = { type: 'HACKSON_WRITING_IMPORT_GET', token };
+  assert.equal((await f.send(get, { ...target, url: 'http://127.0.0.1:5173/' })).ok, false);
+  assert.deepEqual((await f.send(get, target)).clip, clip);
 });

@@ -1,4 +1,5 @@
 import { documentReadingBlocks, fingerprint, readingPositionLabel, structureLocations } from './readingAnchors.js';
+import { recallMemoryPassages } from './ReadingMemoryContext.js';
 import { buildReconnectionExcerpt } from './ReadingReconnection.js';
 
 export function focusFromEntry({ doc, marked, selection, checkpoint }) {
@@ -14,7 +15,8 @@ export function focusFromEntry({ doc, marked, selection, checkpoint }) {
 }
 
 export async function focusDocument(focus, knowledge) {
-  const doc = knowledge.documents.find(item => item.id === focus.document_id);
+  const source = knowledge.resolveReadingDraft?.(focus.document_id) ?? knowledge.documents.find(item => item.id === focus.document_id);
+  const doc = knowledge.blockDocuments?.project(source) ?? source;
   if (!doc) throw new Error('文章已移除，请重新选段或移除原文标签。');
   return { ...doc, version: fingerprint(doc.text) };
 }
@@ -26,7 +28,7 @@ function locate(doc, focus) {
   const known = blocks.find((block, i) => String(block.id ?? i) === String(focus.blockId));
   if (doc.version === focus.version && Number.isInteger(focus.offset) &&
       doc.text.startsWith(quote, focus.offset)) return focus.offset;
-  if (doc.version === focus.version && known && known.text.includes(quote) &&
+  if (known && (doc.blockDocument || doc.version === focus.version) && known.text.includes(quote) &&
       known.text.indexOf(quote) === known.text.lastIndexOf(quote)) return known.offset + known.text.indexOf(quote);
   const index = doc.text.indexOf(quote);
   if (index < 0) throw new Error('新版原文中未找到这句，请重新选段。');
@@ -41,13 +43,18 @@ function locate(doc, focus) {
   return index;
 }
 
-export async function prepareReadingFocus(focus, question, knowledge) {
+export async function prepareReadingFocus(focus, question, knowledge, memory, highlights) {
   const doc = await focusDocument(focus, knowledge);
   if (!doc.text?.trim()) throw new Error('这篇资料尚未保存正文，请移除标签或重新收藏原文。');
   const blocks = documentReadingBlocks(doc);
   const intent = /(?:总结|概括|梳理|分析)(?:这篇文章的?)?(?:全文|整篇)|全文(?:总结|概要|主旨)/.test(question) ? 'overview' : focus.intent;
   const passages = [];
   const add = (offset, text, quote, label, summary = '', quote_offset = text.indexOf(quote)) => passages.push({ offset, text, quote, quote_offset, label, summary });
+  if (intent === 'memory') {
+    passages.push(...recallMemoryPassages(blocks, focus.blockId, memory?.getMap(doc.id),
+      memory?.getAnnotations(doc.id), highlights?.records(doc.id).entries));
+    return { origin: focus.origin, document_id: doc.id, version: doc.version, title: doc.title, intent: 'resume', passages };
+  }
   if (intent === 'overview' && doc.text.length > 6000) {
     const response = await fetch('/api/knowledge/article-structure', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },

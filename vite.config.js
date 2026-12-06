@@ -37,7 +37,13 @@ export default defineConfig(({ mode }) => {
       localNewsApi(),
       localZhihuApi((process.env.ZHIHU_ACCESS_SECRET || backend.ZHIHU_ACCESS_SECRET || '').trim()),
     ],
-    optimizeDeps: { include: ['pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs', 'docx-preview'] },
+    optimizeDeps: {
+      entries: ['index.html'],
+      include: [
+        'pdfjs-dist', 'pdfjs-dist/web/pdf_viewer.mjs', 'docx-preview',
+        'react', 'react-dom', 'react-dom/client', '@blocknote/core', '@blocknote/core/locales', '@blocknote/mantine',
+      ],
+    },
     server: {
       host: '127.0.0.1', port: 5173,
       proxy: {

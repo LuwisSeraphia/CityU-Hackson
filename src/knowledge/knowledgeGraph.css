@@ -943,3 +943,8 @@ body:has(> .app-shell > .knowledge-atlas[data-atlas-mode="graph"]:not([hidden]))
   .zhihu-planet-views { flex:none; }
   .zhihu-planet-actions [data-close] { margin-inline-start:auto; }
 }
+
+.atlas-text-leaf .atlas-book-body { white-space: normal; color: #463923; }
+.atlas-book-body .bn-editor { padding: 0; background: transparent; color: inherit; font-family: inherit; }
+.atlas-book-body .bn-editor a { color: #735022; text-decoration: underline; }
+.atlas-book-body .bn-editor img { max-width: 100%; height: auto; }

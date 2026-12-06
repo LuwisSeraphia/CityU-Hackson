@@ -66,3 +66,23 @@ test('pending memory receipts stay out of synced and cached chat history', () =>
   assert.deepEqual(store.sessions[0].messages, messages.slice(0, 2));
   assert.deepEqual(store.upsertRemote(session).messages.map(m => m.text), [text, '正常回答']);
 });
+
+
+test('switching between the three partners retains the shared thread and prior reply identity', () => {
+  const storage = memory();
+  const store = new ConversationStore(storage);
+  const shared = store.openShared('browser');
+  shared.draft = '保留这个草稿';
+  store.upsertRemote({ id: 'backend-thread', messages: [{ id: 'reply-1', role: 'assistant', text: '一号回答' }] }, 'browser', shared.id);
+  assert.equal(store.openShared('computer').id, shared.id);
+  assert.equal(store.openShared('file').backendId, 'backend-thread');
+  store.upsertRemote({ id: 'backend-thread', messages: [
+    { id: 'reply-1', role: 'assistant', text: '一号回答' },
+    { id: 'reply-2', role: 'assistant', text: '三号回答' },
+  ] }, 'file');
+  const reopened = new ConversationStore(storage);
+  assert.equal(reopened.openShared().id, shared.id);
+  assert.equal(reopened.active.draft, '保留这个草稿');
+  assert.deepEqual(reopened.active.messages.map(message => message.agentId), ['browser', 'file']);
+  assert.equal(reopened.sessions.length, 1);
+});

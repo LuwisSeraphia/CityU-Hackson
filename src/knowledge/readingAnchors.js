@@ -70,10 +70,11 @@ export function fingerprint(text) {
 
 export function restoreAnchor(paragraphs, checkpoint, version, length) {
   if (!paragraphs.length || !checkpoint) return null;
+  const stable = checkpoint.blockId ? paragraphs.findIndex(p => p.id === checkpoint.blockId) : -1;
+  if (stable >= 0) return { index: stable, fraction: checkpoint.fraction, approximate: false };
   const sameVersion = checkpoint.version === version;
   if (sameVersion) {
-    let index = checkpoint.blockId ? paragraphs.findIndex(p => p.id === checkpoint.blockId) : -1;
-    if (index === -1) index = paragraphs.findIndex(p => p.offset === checkpoint.offset);
+    let index = paragraphs.findIndex(p => p.offset === checkpoint.offset);
     if (index !== -1) return { index, fraction: checkpoint.fraction, approximate: false };
     // Prior releases saved offsets inside blocks that were rendered as plain paragraphs.
     index = paragraphs.findIndex(p => p.id && p.offset < checkpoint.offset &&

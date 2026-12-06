@@ -1,3 +1,4 @@
+import { blockTextNodes, restoreBlockPart, selectedBlockPart } from './ReadingTextRanges.js';
 import { READING_NOTE_LIMIT } from './ReadingMemoryStore.js';
 
 function covers(range, event) {
@@ -6,11 +7,11 @@ function covers(range, event) {
     rect.top <= event.clientY && event.clientY <= rect.bottom);
 }
 
-export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStorageError) {
+export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStorageError, onChange = () => {}) {
   const control = new AbortController();
   const { signal } = control;
-  const entries = blocks.map((block, index) => ({ block, node: nodes[index]?.firstChild }));
-  const byId = new Map(entries.map(entry => [entry.block.id, entry.node]));
+  const entries = blocks.map((block, index) => ({ block, nodes: blockTextNodes(nodes[index]) }));
+  const byId = new Map(entries.map(entry => [entry.block.id, entry.nodes]));
   const highlight = typeof Highlight === 'function' ? new Highlight() : null;
   if (highlight) CSS.highlights.set('article-annotations', highlight);
   const dialog = document.createElement('dialog');
@@ -19,10 +20,11 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
   dialog.innerHTML = `<form>
     <h2 id="article-annotation-title"></h2>
     <blockquote></blockquote>
-    <label>批注<textarea required rows="4" maxlength="${READING_NOTE_LIMIT}"></textarea></label>
+    <label>批注<textarea rows="4" maxlength="${READING_NOTE_LIMIT}"></textarea></label>
     <div class="article-annotation-actions">
       <button type="button" class="knowledge-danger" data-delete-annotation hidden>删除批注</button>
       <button type="button" class="knowledge-secondary" data-cancel-annotation>取消</button>
+      <button type="button" class="knowledge-secondary" data-highlight-only>仅高亮</button>
       <button type="submit" class="knowledge-primary">保存</button>
     </div>
   </form>`;
@@ -30,7 +32,7 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
   const form = dialog.querySelector('form');
   const field = dialog.querySelector('textarea');
   const remove = dialog.querySelector('[data-delete-annotation]');
-  let annotations = store.getAnnotations(doc.id);
+  let annotations = [...store.getAnnotations(doc.id), ...(store.getExplanations?.(doc.id) ?? [])];
   let located = [];
   let draft;
 
@@ -39,11 +41,8 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
     located = annotations.map(annotation => ({
       annotation,
       ranges: annotation.parts.flatMap(part => {
-        const node = byId.get(part.blockId);
-        if (node?.nodeType !== Node.TEXT_NODE || node.data.slice(part.start, part.end) !== part.quote) return [];
-        const range = new Range();
-        range.setStart(node, part.start);
-        range.setEnd(node, part.end);
+        const range = restoreBlockPart(byId.get(part.blockId) ?? [], part);
+        if (!range) return [];
         highlight?.add(range);
         return [range];
       }),
@@ -51,13 +50,7 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
   }
 
   function selectionParts(range) {
-    return entries.flatMap(({ block, node }) => {
-      if (node?.nodeType !== Node.TEXT_NODE || !range.intersectsNode(node) ||
-          range.comparePoint(node, node.length) < 0 || range.comparePoint(node, 0) > 0) return [];
-      const start = range.startContainer === node ? range.startOffset : 0;
-      const end = range.endContainer === node ? range.endOffset : node.length;
-      return end > start ? [{ blockId: block.id, start, end, quote: node.data.slice(start, end) }] : [];
-    });
+    return entries.map(({ block, nodes }) => selectedBlockPart(block.id, nodes, range)).filter(Boolean);
   }
 
   function open(annotation, event) {
@@ -65,6 +58,9 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
     dialog.querySelector('h2').textContent = annotation.id ? '编辑批注' : '添加批注';
     dialog.querySelector('blockquote').textContent = annotation.parts.map(({ quote }) => quote).join('\n');
     field.value = annotation.note || '';
+    field.readOnly = annotation.kind === 'ai';
+    form.querySelector('[type=submit]').hidden = field.readOnly;
+    form.querySelector('[data-highlight-only]').hidden = field.readOnly;
     remove.hidden = !annotation.id;
     dialog.showModal();
     dialog.style.left = Math.max(8, Math.min(event.clientX, innerWidth - dialog.offsetWidth - 8)) + 'px';
@@ -76,15 +72,22 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
     return located.findLast(({ ranges }) => ranges.some(range => covers(range, event)))?.annotation;
   }
 
+  function openSelection(event) {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return false;
+    const range = selection.getRangeAt(0);
+    if (!body.contains(range.startContainer) || !body.contains(range.endContainer)) return false;
+    const parts = selectionParts(range);
+    if (!parts.some(part => part.quote.trim())) return false;
+    open({ parts }, event);
+    return true;
+  }
+
   body.addEventListener('contextmenu', event => {
     const selection = window.getSelection();
     if (selection?.rangeCount && !selection.isCollapsed) {
       const range = selection.getRangeAt(0);
-      if (!body.contains(range.startContainer) || !body.contains(range.endContainer) || !covers(range, event)) return;
-      const parts = selectionParts(range);
-      if (!parts.some(part => part.quote.trim())) return;
-      event.preventDefault();
-      open({ parts }, event);
+      if (covers(range, event) && openSelection(event)) event.preventDefault();
       return;
     }
     const annotation = annotationAt(event);
@@ -100,20 +103,27 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
 
   function persist(next) {
     annotations = next;
-    const saved = store.saveAnnotations(doc.id, next);
+    const saved = store.saveAnnotations(doc.id, next.filter(item => item.kind !== 'ai'));
+    const ai = next.filter(item => item.kind === 'ai');
+    const aiSaved = !store.saveExplanations || store.saveExplanations(doc.id, ai);
     repaint();
+    onChange();
     window.getSelection()?.removeAllRanges();
     dialog.close();
-    if (!saved) onStorageError();
+    if (!saved || !aiSaved) onStorageError();
   }
 
+  function saveNote(note) {
+    const annotation = { ...draft, id: draft.id ?? crypto.randomUUID(), note };
+    persist(draft.id ? annotations.map(item => item.id === draft.id ? annotation : item) : [...annotations, annotation]);
+  }
   form.onsubmit = event => {
     event.preventDefault();
     const note = field.value.trim();
     if (!note) { field.focus(); return; }
-    const annotation = { ...draft, id: draft.id ?? crypto.randomUUID(), note };
-    persist(draft.id ? annotations.map(item => item.id === draft.id ? annotation : item) : [...annotations, annotation]);
+    saveNote(note);
   };
+  dialog.querySelector('[data-highlight-only]').onclick = () => saveNote('');
   remove.onclick = () => persist(annotations.filter(item => item.id !== draft.id));
   dialog.querySelector('[data-cancel-annotation]').onclick = () => dialog.close();
   dialog.addEventListener('keydown', event => {
@@ -123,10 +133,12 @@ export function mountArticleAnnotations(body, doc, blocks, nodes, store, onStora
     if (event.target === dialog) dialog.close();
   });
   repaint();
-  return () => {
+  const dispose = () => {
     control.abort();
     if (highlight && CSS.highlights.get('article-annotations') === highlight) CSS.highlights.delete('article-annotations');
     if (dialog.open) dialog.close();
     dialog.remove();
   };
+  dispose.openSelection = openSelection;
+  return dispose;
 }

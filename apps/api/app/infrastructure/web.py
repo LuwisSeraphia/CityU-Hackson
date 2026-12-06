@@ -3,8 +3,9 @@
 import asyncio
 import http.client
 import ipaddress
+import json
 import socket
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -26,24 +27,50 @@ def public_url(url):
     return parts
 
 
+FAKE_DNS_RANGE = ipaddress.ip_network("198.18.0.0/15")
+
+
+def resolve_proxy_dns(hostname):
+    # A trusted resolver's TLS response supplies addresses; the subsequent connection is pinned.
+    connection = http.client.HTTPSConnection("dns.google", timeout=3)
+    try:
+        connection.request("GET", "/resolve?" + urlencode({"name": hostname, "type": "A"}))
+        response = connection.getresponse()
+        if response.status != 200:
+            return set()
+        answers = json.loads(response.read(16384)).get("Answer", [])
+        return {item["data"] for item in answers if item.get("type") == 1}
+    except (OSError, http.client.HTTPException, ValueError):
+        return set()
+    finally:
+        connection.close()
+
+
+def public_connection(url, timeout=10, *, proxy_dns=False):
+    parts = public_url(url)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    addresses = {
+        r[4][0] for r in socket.getaddrinfo(parts.hostname, port, type=socket.SOCK_STREAM)
+    }
+    if proxy_dns and addresses and all(ipaddress.ip_address(ip) in FAKE_DNS_RANGE for ip in addresses):
+        addresses = resolve_proxy_dns(parts.hostname)
+    if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
+        raise AppError("URL_NOT_ALLOWED", "该地址解析到内部或保留网络。")
+    address = sorted(addresses)[0]
+    connection_type = (
+        http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    )
+    connection = connection_type(parts.hostname, port, timeout=timeout)
+    # HTTPSConnection still validates the certificate against the original hostname.
+    connection._create_connection = lambda target, timeout, source_address=None, **kw: (
+        socket.create_connection((address, port), timeout, source_address)
+    )
+    return parts, connection
+
+
 def fetch_page(url):
     for _ in range(4):
-        parts = public_url(url)
-        port = parts.port or (443 if parts.scheme == "https" else 80)
-        addresses = {
-            r[4][0] for r in socket.getaddrinfo(parts.hostname, port, type=socket.SOCK_STREAM)
-        }
-        if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
-            raise AppError("URL_NOT_ALLOWED", "该地址解析到内部或保留网络。")
-        address = sorted(addresses)[0]
-        connection_type = (
-            http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-        )
-        connection = connection_type(parts.hostname, port, timeout=10)
-        # HTTPSConnection still validates the certificate against the original hostname.
-        connection._create_connection = lambda target, timeout, source_address=None, **kw: (
-            socket.create_connection((address, port), timeout, source_address)
-        )
+        parts, connection = public_connection(url)
         try:
             connection.request(
                 "GET",

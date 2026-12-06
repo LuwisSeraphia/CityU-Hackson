@@ -88,13 +88,17 @@ class QwenProvider:
             if recorded is not None:
                 recorded.append(metadata)
 
-    async def chat(self, messages, *, tools=None, model=None, json_mode=False, max_tokens=2000):
+    async def chat(
+        self, messages, *, tools=None, model=None, json_mode=False, max_tokens=2000, temperature=None
+    ):
         payload = {
             "model": model or self.settings.chat_model,
             "messages": messages,
             "max_tokens": max_tokens,
             "enable_thinking": False,
         }
+        if temperature is not None:
+            payload["temperature"] = temperature
         if tools:
             payload.update(tools=tools, tool_choice="auto", parallel_tool_calls=False)
         if json_mode:
